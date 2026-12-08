@@ -17,6 +17,7 @@ export class GameScene extends Phaser.Scene {
 
     this.joystickActive = false;
     this.joystickVector = { x: 0, y: 0 };
+    this.isDragging = false;
 
     this.playerData = null;
 
@@ -92,6 +93,8 @@ export class GameScene extends Phaser.Scene {
     this.setupJoystick();
 
     this.setupMinimap();
+
+    this.setupRecenterButton();
 
     this.updateMoneyDisplay();
     this.loadPlayerData();
@@ -319,17 +322,23 @@ export class GameScene extends Phaser.Scene {
     this.wasd = this.input.keyboard.addKeys('W,A,S,D');
 
     this.input.on('pointerdown', (pointer) => {
-      if (pointer.leftButton && !pointer.alwaysSeen) {
+      if (pointer.leftButtonDown()) {
         this.handleClick(pointer);
       }
     });
 
-    this.input.on('wheel', (pointer, space, deltaY) => {
+    this.input.on('wheel', (pointer, currentlyOver, deltaX, deltaY, deltaZ) => {
       this.handleWheelZoom(deltaY);
     });
 
     this.input.on('pointermove', (pointer) => {
       this.handleDrag(pointer);
+    });
+
+    this.input.on('pointerup', (pointer) => {
+      if (this.isDragging) {
+        this.isDragging = false;
+      }
     });
   }
 
@@ -340,11 +349,16 @@ export class GameScene extends Phaser.Scene {
     this.findPathTo(worldPoint.x, worldPoint.y);
   }
 
-  findPathTo(targetX, targetY) {
+  findPathTo(targetX, targetY, cancelExisting = true) {
     const startX = Math.floor(this.player.x / GAME_CONFIG.tile.width);
     const startY = Math.floor(this.player.y / GAME_CONFIG.tile.height);
     const endX = Math.floor(targetX / GAME_CONFIG.tile.width);
     const endY = Math.floor(targetY / GAME_CONFIG.tile.height);
+
+    if (cancelExisting) {
+      this.path = [];
+      this.pathIndex = 0;
+    }
 
     const cols = GAME_CONFIG.campus.width;
     const rows = GAME_CONFIG.campus.height;
@@ -388,7 +402,6 @@ export class GameScene extends Phaser.Scene {
         }
         this.path.reverse();
         this.pathIndex = 0;
-        this.followPath();
         return;
       }
 
@@ -419,8 +432,13 @@ export class GameScene extends Phaser.Scene {
     return Math.abs(x1 - x2) + Math.abs(y1 - y2);
   }
 
-  followPath() {
-    if (this.pathIndex >= this.path.length) return;
+  processPath() {
+    if (this.pathIndex >= this.path.length) {
+      if (this.player.body.velocity.x === 0 && this.player.body.velocity.y === 0) {
+        this.player.anims.play('idle-down', true);
+      }
+      return;
+    }
 
     const next = this.path[this.pathIndex];
     const targetX = next.x * GAME_CONFIG.tile.width + GAME_CONFIG.tile.width / 2;
@@ -430,26 +448,43 @@ export class GameScene extends Phaser.Scene {
 
     if (distance > 4) {
       this.physics.moveTo(this.player, targetX, targetY, this.moveSpeed);
-      this.time.delayedCall(100, () => this.followPath());
+      const vx = this.player.body.velocity.x;
+      const vy = this.player.body.velocity.y;
+      if (Math.abs(vx) > Math.abs(vy)) {
+        if (vx > 0) {
+          this.player.setFlipX(false);
+          this.player.anims.play('walk-right', true);
+        } else {
+          this.player.anims.play('walk-left', true);
+        }
+      } else {
+        if (vy > 0) {
+          this.player.anims.play('walk-down', true);
+        } else {
+          this.player.anims.play('walk-up', true);
+        }
+      }
     } else {
       this.pathIndex++;
-      this.followPath();
+      if (this.pathIndex >= this.path.length) {
+        this.player.setVelocity(0, 0);
+        this.player.anims.play('idle-down', true);
+      }
     }
   }
 
-  handleWheelZoom(pointer, gameDeltaY) {
+  handleWheelZoom(deltaY) {
     const camera = this.cameras.main;
-    const zoomChange = gameDeltaY > 0 ? 0.9 : 1.1;
+    const zoomChange = deltaY > 0 ? 0.9 : 1.1;
     const newZoom = Phaser.Math.Clamp(camera.zoom * zoomChange, 0.8, 3);
     camera.setZoom(newZoom);
-
-    if (this.path.length > 0 && this.pathIndex < this.path.length) {
-      this.followPath();
-    }
   }
 
   handleDrag(pointer) {
-    if (!pointer.isDown) return;
+    if (!pointer.rightButtonDown() && !pointer.middleButtonDown()) return;
+
+    this.isDragging = true;
+    this.cameras.main.stopFollow();
 
     const camera = this.cameras.main;
     const dragFactor = 0.5;
@@ -493,7 +528,7 @@ export class GameScene extends Phaser.Scene {
       stick.style.transform = 'translate(-50%, -50%)';
       this.joystickVector = { x: 0, y: 0 };
       this.joystickActive = false;
-      if (this.player) {
+      if (this.path.length === 0) {
         this.player.setVelocity(0, 0);
       }
     };
@@ -710,46 +745,82 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  setupRecenterButton() {
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'c' || e.key === 'C') {
+        this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
+      }
+    });
+
+    const recenterBtn = document.getElementById('btn-recenter');
+    if (recenterBtn) {
+      recenterBtn.addEventListener('click', () => {
+        this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
+      });
+    }
+  }
+
+  updatePlayerAnimation() {
+    const vx = this.player.body.velocity.x;
+    const vy = this.player.body.velocity.y;
+
+    if (Math.abs(vx) > Math.abs(vy)) {
+      if (vx > 0) {
+        this.player.setFlipX(false);
+        this.player.anims.play('walk-right', true);
+      } else {
+        this.player.anims.play('walk-left', true);
+      }
+    } else {
+      if (vy > 0) {
+        this.player.anims.play('walk-down', true);
+      } else if (vy < 0) {
+        this.player.anims.play('walk-up', true);
+      }
+    }
+  }
+
   update(time, delta) {
     if (!this.player) return;
 
-    const speed = this.moveSpeed * (delta / 1000);
-    let vx = 0, vy = 0;
+    const keyActive = {
+      left: this.cursors.left.isDown || this.wasd.A.isDown,
+      right: this.cursors.right.isDown || this.wasd.D.isDown,
+      up: this.cursors.up.isDown || this.wasd.W.isDown,
+      down: this.cursors.down.isDown || this.wasd.S.isDown
+    };
 
-    const left = this.cursors.left.isDown || this.wasd.A.isDown;
-    const right = this.cursors.right.isDown || this.wasd.D.isDown;
-    const up = this.cursors.up.isDown || this.wasd.W.isDown;
-    const down = this.cursors.down.isDown || this.wasd.S.isDown;
-
-    if (this.joystickActive) {
-      if (Math.abs(this.joystickVector.x) > 0.1) {
-        vx += this.joystickVector.x * speed;
+    if (keyActive.left || keyActive.right || keyActive.up || keyActive.down) {
+      if (this.path.length > 0) {
+        this.path = [];
+        this.pathIndex = 0;
       }
-      if (Math.abs(this.joystickVector.y) > 0.1) {
-        vy += this.joystickVector.y * speed;
+
+      let vx = 0, vy = 0;
+      if (keyActive.left) vx = -this.moveSpeed;
+      if (keyActive.right) vx = this.moveSpeed;
+      if (keyActive.up) vy = -this.moveSpeed;
+      if (keyActive.down) vy = this.moveSpeed;
+
+      this.player.setVelocity(vx, vy);
+      this.updatePlayerAnimation();
+    } else if (this.joystickActive && (Math.abs(this.joystickVector.x) > 0.1 || Math.abs(this.joystickVector.y) > 0.1)) {
+      if (this.path.length > 0) {
+        this.path = [];
+        this.pathIndex = 0;
       }
-    }
 
-    if (left) { vx = -speed; }
-    if (right) { vx = speed; }
-    if (up) { vy = -speed; }
-    if (down) { vy = speed; }
-
-    this.player.setVelocity(vx, vy);
-
-    if (vx !== 0 || vy !== 0) {
-      if (Math.abs(vx) > Math.abs(vy)) {
-        this.player.setFlipX(vx < 0);
-        this.player.anims.play('walk-right', true);
-      } else {
-        if (vy < 0) {
-          this.player.anims.play('walk-up', true);
-        } else {
-          this.player.anims.play('walk-down', true);
-        }
+      let vx = 0, vy = 0;
+      if (Math.abs(this.joystickVector.x) > 0.1) vx = this.joystickVector.x * this.moveSpeed;
+      if (Math.abs(this.joystickVector.y) > 0.1) vy = this.joystickVector.y * this.moveSpeed;
+      this.player.setVelocity(vx, vy);
+      this.updatePlayerAnimation();
+    } else if (this.path.length > 0 && this.pathIndex < this.path.length) {
+      this.processPath();
+    } else {
+      if (this.player.body.velocity.x === 0 && this.player.body.velocity.y === 0) {
+        this.player.anims.play('idle-down', true);
       }
-    } else if (this.path.length === 0 || this.pathIndex >= this.path.length) {
-      this.player.anims.play('idle-down', true);
     }
 
     this.drawMinimap();
