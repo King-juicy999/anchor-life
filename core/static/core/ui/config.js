@@ -3,8 +3,7 @@ export const GAME_CONFIG = {
   // Player model
   player: {
     modelPath: '/static/core/models/player.glb',
-    scale: 1.5,
-    position: { x: 0, y: 0.5, z: 0 }
+    scale: 1
   },
 
   // Movement

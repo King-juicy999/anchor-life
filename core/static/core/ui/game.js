@@ -4,6 +4,7 @@ import { GAME_CONFIG } from './config.js';
 
 let player = null;
 let mixer = null;
+let actions = {};
 let scene = null;
 let camera = null;
 let renderer = null;
@@ -132,6 +133,14 @@ const init = async () => {
   const playerModel = await loadPlayerModel();
   player = playerModel.model;
   mixer = playerModel.mixer;
+  actions = playerModel.actions;
+
+  if (player) {
+    player.scale.set(1, 1, 1);
+    player.position.set(0, 0, 0);
+    player.rotation.set(0, 0, 0);
+  }
+
   scene.add(player);
 
   if (hudName && hudMoney && playerData) {
@@ -183,13 +192,13 @@ const loadPlayerModel = async () => {
 
     if (gltf.animations && gltf.animations.length > 0) {
       const mixers = new THREE.AnimationMixer(model);
-      const actions = {};
+      const actns = {};
       gltf.animations.forEach((clip) => {
-        actions[clip.name] = mixers.clipAction(clip);
+        actns[clip.name] = mixers.clipAction(clip);
       });
-      if (actions.Idle) actions.Idle.play();
+      if (actns.Idle) actns.Idle.play();
 
-      return { model, mixer: mixers, actions };
+      return { model, mixer: mixers, actions: actns };
     }
 
     return { model, mixer: null, actions: {} };
@@ -347,6 +356,16 @@ const getMoveDirection = () => {
   return dir;
 };
 
+const playAnimation = (name) => {
+  if (!mixer || !actions[name]) return;
+
+  Object.keys(actions).forEach((key) => {
+    if (actions[key].isPlaying) actions[key].stop();
+  });
+
+  actions[name].reset().play();
+};
+
 const animate = () => {
   requestAnimationFrame(animate);
 
@@ -354,27 +373,30 @@ const animate = () => {
 
   const dir = getMoveDirection();
   if (dir.length() > 0) {
-    player.rotation.y = Math.atan2(dir.x, dir.z);
+    const targetAngle = Math.atan2(dir.x, dir.z);
+    let currentAngle = player.rotation.y;
+
+    let angleDiff = targetAngle - currentAngle;
+    while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
+    while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
+
+    const rotationSpeed = 5;
+    player.rotation.y += angleDiff * rotationSpeed * delta;
+    if (Math.abs(angleDiff) < 0.01) player.rotation.y = targetAngle;
 
     const moveSpeed = GAME_CONFIG.moveSpeed;
     const newPos = player.position.clone().add(dir.multiplyScalar(moveSpeed * delta));
 
     if (!isBlocked(newPos)) {
       player.position.copy(newPos);
+      playAnimation('Walk');
 
-      if (mixer) {
-        mixer.timeScale = 1;
-        mixer.update(delta);
-      }
+      if (mixer) mixer.update(delta);
     } else {
-      if (mixer) {
-        mixer.timeScale = 0;
-      }
+      playAnimation('Idle');
     }
   } else {
-    if (mixer) {
-      mixer.timeScale = 0;
-    }
+    playAnimation('Idle');
   }
 
   if (targetPosition) {
@@ -388,6 +410,10 @@ const animate = () => {
         Math.round(player.position.z)
       );
     }
+  }
+
+  if (mixer && !dir || dir.length() === 0) {
+    playAnimation('Idle');
   }
 
   const playerPos = player.position;
