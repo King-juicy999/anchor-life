@@ -1,6 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js';
 import { GAME_CONFIG } from './config.js';
 import { buildCampus } from '/static/core/world/campus.js';
 
@@ -16,6 +15,16 @@ let isMoving = false;
 let azimuth = 0;
 let isDragging = false;
 let obstacles = [];
+
+let GLTFLoader = null;
+(async () => {
+  try {
+    const gltfModule = await import('https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js');
+    GLTFLoader = gltfModule.GLTFLoader;
+  } catch (e) {
+    console.warn('GLTFLoader failed to load, using capsule fallback');
+  }
+})();
 
 const init = async () => {
   const container = document.getElementById('game-container');
@@ -127,6 +136,11 @@ const loadPlayerData = async () => {
 };
 
 const loadPlayerModel = async () => {
+  if (!GLTFLoader) {
+    console.warn('GLTFLoader not available, using capsule placeholder');
+    return { model: createCapsule(), mixer: null, actions: {} };
+  }
+
   const loader = new GLTFLoader();
 
   try {
@@ -251,6 +265,16 @@ const setupInput = (canvas) => {
       isDragging = true;
     }
   });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const delta = GAME_CONFIG.camera.distance / 5;
+    const newDistance = Math.max(
+      GAME_CONFIG.camera.minZoom,
+      Math.min(GAME_CONFIG.camera.maxZoom, camera.position.distanceTo(player.position) - e.deltaY * 0.01 * delta)
+    );
+    GAME_CONFIG.camera.distance = newDistance;
+  }, { passive: false });
 
   canvas.addEventListener('mousemove', (e) => {
     if (isDragging) {
