@@ -321,6 +321,8 @@ export class GameScene extends Phaser.Scene {
     this.cursors = this.input.keyboard.createCursorKeys();
     this.wasd = this.input.keyboard.addKeys('W,A,S,D');
 
+    this.input.mouse.disableContextMenu();
+
     this.input.on('pointerdown', (pointer) => {
       if (pointer.leftButtonDown()) {
         this.handleClick(pointer);
@@ -797,10 +799,16 @@ export class GameScene extends Phaser.Scene {
       }
 
       let vx = 0, vy = 0;
-      if (keyActive.left) vx = -this.moveSpeed;
-      if (keyActive.right) vx = this.moveSpeed;
-      if (keyActive.up) vy = -this.moveSpeed;
-      if (keyActive.down) vy = this.moveSpeed;
+      if (keyActive.left) vx -= 1;
+      if (keyActive.right) vx += 1;
+      if (keyActive.up) vy -= 1;
+      if (keyActive.down) vy += 1;
+
+      const len = Math.sqrt(vx * vx + vy * vy);
+      if (len > 0) {
+        vx = (vx / len) * this.moveSpeed;
+        vy = (vy / len) * this.moveSpeed;
+      }
 
       this.player.setVelocity(vx, vy);
       this.updatePlayerAnimation();
@@ -810,14 +818,24 @@ export class GameScene extends Phaser.Scene {
         this.pathIndex = 0;
       }
 
-      let vx = 0, vy = 0;
-      if (Math.abs(this.joystickVector.x) > 0.1) vx = this.joystickVector.x * this.moveSpeed;
-      if (Math.abs(this.joystickVector.y) > 0.1) vy = this.joystickVector.y * this.moveSpeed;
+      let vx = this.joystickVector.x;
+      let vy = this.joystickVector.y;
+
+      const len = Math.sqrt(vx * vx + vy * vy);
+      if (len > 1) {
+        vx = (vx / len) * this.moveSpeed;
+        vy = (vy / len) * this.moveSpeed;
+      } else {
+        vx *= this.moveSpeed;
+        vy *= this.moveSpeed;
+      }
+
       this.player.setVelocity(vx, vy);
       this.updatePlayerAnimation();
     } else if (this.path.length > 0 && this.pathIndex < this.path.length) {
       this.processPath();
     } else {
+      this.player.setVelocity(0, 0);
       if (this.player.body.velocity.x === 0 && this.player.body.velocity.y === 0) {
         this.player.anims.play('idle-down', true);
       }
