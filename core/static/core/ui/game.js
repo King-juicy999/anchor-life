@@ -1,6 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js';
 import { GAME_CONFIG } from './config.js';
+import { buildCampus } from '/static/core/world/campus.js';
 
 let player = null;
 let mixer = null;
@@ -33,7 +35,7 @@ const init = async () => {
     60,
     container.clientWidth / container.clientHeight,
     0.1,
-    1000
+    2000
   );
 
   renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -54,81 +56,29 @@ const init = async () => {
     };
   });
 
-  const ambient = new THREE.AmbientLight(GAME_CONFIG.lighting.ambient, 0.3);
+  const ambient = new THREE.AmbientLight(0x404040, 0.3);
   scene.add(ambient);
 
-  const sun = new THREE.DirectionalLight(
-    GAME_CONFIG.lighting.sun,
-    GAME_CONFIG.lighting.sunIntensity
-  );
-  sun.position.set(
-    GAME_CONFIG.lighting.sunPosition.x,
-    GAME_CONFIG.lighting.sunPosition.y,
-    GAME_CONFIG.lighting.sunPosition.z
-  );
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  sun.position.set(10, 15, 10);
   sun.castShadow = true;
-  sun.shadow.mapSize.width = GAME_CONFIG.lighting.shadowMapSize;
-  sun.shadow.mapSize.height = GAME_CONFIG.lighting.shadowMapSize;
-  sun.shadow.camera.left = -50;
-  sun.shadow.camera.right = 50;
-  sun.shadow.camera.top = 50;
-  sun.shadow.camera.bottom = -50;
+  sun.shadow.mapSize.width = 2048;
+  sun.shadow.mapSize.height = 2048;
+  sun.shadow.camera.left = -150;
+  sun.shadow.camera.right = 150;
+  sun.shadow.camera.top = 150;
+  sun.shadow.camera.bottom = -150;
   scene.add(sun);
 
-  const groundGeo = new THREE.PlaneGeometry(GAME_CONFIG.ground.size, GAME_CONFIG.ground.size);
-  const groundMat = new THREE.MeshStandardMaterial({
-    color: GAME_CONFIG.ground.color,
-    roughness: 0.8,
-    metalness: 0.2
-  });
-  const ground = new THREE.Mesh(groundGeo, groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  const buildingTypes = {
-    box: {
-      create: (w, h, d) => {
-        const geo = new THREE.BoxGeometry(w, h, d);
-        const mat = new THREE.MeshStandardMaterial({
-          color: 0x8b7355,
-          roughness: 0.7,
-          metalness: 0.1
-        });
-        return new THREE.Mesh(geo, mat);
-      }
-    },
-    cylinder: {
-      create: (w, h, d) => {
-        const radius = Math.min(w, d) / 2;
-        const geo = new THREE.CylinderGeometry(radius, radius, h, 8);
-        const mat = new THREE.MeshStandardMaterial({
-          color: 0x7b68ee,
-          roughness: 0.7,
-          metalness: 0.1
-        });
-        return new THREE.Mesh(geo, mat);
-      }
-    }
-  };
-
-  GAME_CONFIG.buildings.forEach((b) => {
-    const factory = buildingTypes[b.type];
-    if (!factory) return;
-
-    const mesh = factory.create(b.width, b.height, b.depth);
-    mesh.position.set(b.x, b.height / 2, b.z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-
-    obstacles.push({
-      x: b.x,
-      z: b.z,
-      w: b.width,
-      d: b.depth
-    });
-  });
+  const campus = buildCampus(THREE, scene);
+  const perimeterWall = 165;
+  obstacles = [
+    ...campus.colliders,
+    { x: 0, z: -perimeterWall, width: 350, depth: 10 },
+    { x: 0, z: perimeterWall, width: 350, depth: 10 },
+    { x: -perimeterWall, z: 0, width: 10, depth: 350 },
+    { x: perimeterWall, z: 0, width: 10, depth: 350 }
+  ];
 
   const playerModel = await loadPlayerModel();
   player = playerModel.model;
@@ -137,7 +87,7 @@ const init = async () => {
 
   if (player) {
     player.scale.set(1, 1, 1);
-    player.position.set(0, 0, 0);
+    player.position.copy(campus.spawnPoint);
     player.rotation.set(0, 0, 0);
   }
 
@@ -148,7 +98,7 @@ const init = async () => {
     hudMoney.textContent = '₦' + (playerData.money || 0);
   }
 
-  setupInput(renderer.domElement, ground);
+  setupInput(renderer.domElement);
   animate();
 };
 
@@ -177,7 +127,7 @@ const loadPlayerData = async () => {
 };
 
 const loadPlayerModel = async () => {
-  const loader = new THREE.GLTFLoader();
+  const loader = new GLTFLoader();
 
   try {
     const gltf = await loader.loadAsync(GAME_CONFIG.player.modelPath);
@@ -237,7 +187,7 @@ const isBlocked = (position) => {
   for (const obs of obstacles) {
     const distX = Math.abs(position.x - obs.x);
     const distZ = Math.abs(position.z - obs.z);
-    if (distX < obs.w / 2 + 0.5 && distZ < obs.d / 2 + 0.5) {
+    if (distX < obs.width / 2 + 0.5 && distZ < obs.depth / 2 + 0.5) {
       return true;
     }
   }
@@ -264,13 +214,15 @@ const findPath = (start, target) => {
   return path;
 };
 
-const setupInput = (canvas, ground) => {
+const setupInput = (canvas) => {
   canvas.style.cursor = 'grab';
 
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     return false;
   });
+
+  const floorPlane = new THREE.Plane(0, 0, 1, 0);
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button === 0) {
@@ -283,9 +235,10 @@ const setupInput = (canvas, ground) => {
       const raycaster = new THREE.Raycaster();
       raycaster.setFromCamera(mouse, camera);
 
-      const intersections = raycaster.intersectObject(ground);
-      if (intersections.length > 0) {
-        const point = intersections[0].point;
+      const point = new THREE.Vector3();
+      raycaster.ray.intersectPlane(floorPlane, point);
+
+      if (point) {
         const start = player.position.clone();
         const path = findPath(start, point);
 
