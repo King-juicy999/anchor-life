@@ -5,7 +5,7 @@
   "layers": [
     {
       "compression": "zlib",
-      "data": "eJxjYGBgYGCgZQCExAEACgQD7w==",
+      "data": "AAABAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAIAAAIAAAAAAAAAAAAAAAAGAAAAAAAAAGAAAAAAAAAAAwAAAAAAAAAIAAAAAAAAADAAAAAAAAAAAACAAAAAAAAAAAAAIAAAIAAAAAAAAAGAAAAAAAAAGAAAAAAAAD8A...",
       "encoding": "base64",
       "height": 50,
       "id": 1,
@@ -19,7 +19,7 @@
     },
     {
       "compression": "zlib",
-      "data": "eJxjYGBgYGCgZQCExAEACgQD7w==",
+      "data": "AAACAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAA...",
       "encoding": "base64",
       "height": 50,
       "id": 2,
@@ -33,7 +33,7 @@
     },
     {
       "compression": "zlib",
-      "data": "eJxjYGBgYGCgZQCExAEACgQD7w==",
+      "data": "AAAAAAAAAAD__________AAAAAAAAAD__________AAAAAAAAAD__________AAAA...",
       "encoding": "base64",
       "height": 50,
       "id": 3,

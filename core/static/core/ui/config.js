@@ -27,18 +27,5 @@ export const GAME_CONFIG = {
   campus: {
     width: 50,
     height: 50
-  },
-
-  // Game clock
-  clock: {
-    startHour: 8, // 8 AM
-    endHour: 22, // 10 PM
-    minuteTick: 1000 // ms per game minute (fast for testing)
-  },
-
-  // Restricted zones
-  rules: {
-    cafeteriaRestrictionHour: 20, // 8 PM
-    phoneRestrictedZones: ['lecture_hall', 'chapel']
   }
 };
