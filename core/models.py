@@ -23,3 +23,90 @@ class Player(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.background})"
+
+
+class Item(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    description = models.TextField(blank=True)
+    value = models.IntegerField(default=0)
+    rarity = models.CharField(max_length=20, choices=[
+        ('common', 'Common'),
+        ('uncommon', 'Uncommon'),
+        ('rare', 'Rare'),
+        ('epic', 'Epic'),
+    ], default='common')
+
+    def __str__(self):
+        return self.name
+
+
+class Inventory(models.Model):
+    player = models.OneToOneField(Player, on_delete=models.CASCADE, related_name='inventory')
+    items = models.ManyToManyField(Item, through='InventoryItem')
+
+    def __str__(self):
+        return f"Inventory for {self.player.name}"
+
+
+class InventoryItem(models.Model):
+    inventory = models.ForeignKey(Inventory, on_delete=models.CASCADE)
+    item = models.ForeignKey(Item, on_delete=models.CASCADE)
+    quantity = models.IntegerField(default=1)
+
+    class Meta:
+        unique_together = ['inventory', 'item']
+
+    def __str__(self):
+        return f"{self.quantity}x {self.item.name}"
+
+
+class Trade(models.Model):
+    initiator = models.ForeignKey(Player, on_delete=models.CASCADE, related_name='initiated_trades')
+    recipient = models.ForeignKey(Player, on_delete=models.CASCADE, related_name='received_trades')
+    initiator_offered = models.ManyToManyField('InventoryItem', related_name='initiator_offered_set', blank=True)
+    recipient_offered = models.ManyToManyField('InventoryItem', related_name='recipient_offered_set', blank=True)
+    initiator_money_offered = models.IntegerField(default=0)
+    recipient_money_offered = models.IntegerField(default=0)
+    status = models.CharField(max_length=20, choices=[
+        ('pending', 'Pending'),
+        ('accepted', 'Accepted'),
+        ('declined', 'Declined'),
+        ('completed', 'Completed'),
+        ('cancelled', 'Cancelled'),
+    ], default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Trade {self.id}: {self.initiator.name} -> {self.recipient.name} ({self.status})"
+
+    class Meta:
+        unique_together = ['initiator', 'recipient']
+
+
+def create_starter_items():
+    items = [
+        ('Textbook', 'Academic textbook', 100, 'uncommon'),
+        ('Laptop', 'Powerful laptop', 5000, 'rare'),
+        ('Phone', 'Smartphone', 1500, 'uncommon'),
+        ('Headphones', 'Noise cancelling headphones', 300, 'common'),
+        ('Water Bottle', 'Reusable water bottle', 50, 'common'),
+    ]
+    for name, desc, value, rarity in items:
+        Item.objects.get_or_create(name=name, defaults={'description': desc, 'value': value, 'rarity': rarity})
+
+
+def grant_starter_items_to_player(player):
+    create_starter_items()
+    inventory, _ = Inventory.objects.get_or_create(player=player)
+    textbook = Item.objects.get(name='Textbook')
+    water_bottle = Item.objects.get(name='Water Bottle')
+    InventoryItem.objects.get_or_create(
+        inventory=inventory,
+        item=textbook,
+        defaults={'quantity': 1}
+    )
+    InventoryItem.objects.get_or_create(
+        inventory=inventory,
+        item=water_bottle,
+        defaults={'quantity': 2}
+    )
