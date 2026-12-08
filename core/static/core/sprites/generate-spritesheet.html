@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Sprite Sheet Generator</title>
+  <style>
+    body { font-family: system-ui; padding: 20px; background: #1a1a2e; color: #eee; }
+    canvas { border: 2px solid #444; background: #000; display: block; margin: 10px 0; }
+    button { padding: 10px 20px; background: #0f3460; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #16213e; }
+    .info { background: #16213e; padding: 15px; border-radius: 4px; margin: 10px 0; }
+    code { background: #0f3460; padding: 2px 6px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <h1>Placeholder Sprite Sheet Generator</h1>
+  <p>Generates a <code>64x64</code> frame, 4 rows x 4 cols = <code>256x256</code> sprite sheet.</p>
+
+  <button onclick="generate()">Generate Sprite Sheet</button>
+  <button onclick="download()">Download as PNG</button>
+
+  <div class="info">
+    <strong>Row mapping:</strong><br>
+    Row 0 (Down): frames 0-3<br>
+    Row 1 (Left): frames 0-3<br>
+    Row 2 (Right): frames 0-3<br>
+    Row 3 (Up): frames 0-3
+  </div>
+
+  <canvas id="canvas" width="256" height="256"></canvas>
+
+  <script>
+    const CONFIG = {
+      frameWidth: 64,
+      frameHeight: 64,
+      cols: 4,
+      rows: 4,
+      colors: {
+        down: ['#e74c3c', '#c0392b', '#a93226', '#922b21'],
+        left: ['#3498db', '#2980b9', '#2471a3', '#1f618d'],
+        right: ['#2ecc71', '#27ae60', '#229954', '#1e8449'],
+        up: ['#f39c12', '#f1c40f', '#f4d03f', '#f5b041']
+      },
+      rowNames: ['down', 'left', 'right', 'up']
+    };
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    function generate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      CONFIG.rowNames.forEach((rowName, rowIndex) => {
+        const colors = CONFIG.colors[rowName];
+        for (let col = 0; col < CONFIG.cols; col++) {
+          const x = col * CONFIG.frameWidth;
+          const y = rowIndex * CONFIG.frameHeight;
+
+          // Base color for this frame
+          const baseColor = colors[col % colors.length];
+
+          // Draw body
+          ctx.fillStyle = baseColor;
+          ctx.fillRect(x + 16, y + 20, 32, 32);
+
+          // Draw head
+          ctx.fillStyle = lighten(baseColor, 20);
+          ctx.beginPath();
+          ctx.arc(x + 32, y + 16, 12, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Draw direction indicator
+          ctx.fillStyle = '#fff';
+          ctx.font = '10px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(rowName[0].toUpperCase(), x + 32, y + 50);
+
+          // Frame number
+          ctx.font = '8px monospace';
+          ctx.fillText(col.toString(), x + 32, y + 60);
+        }
+      });
+
+      // Grid lines
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= CONFIG.cols; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * CONFIG.frameWidth, 0);
+        ctx.lineTo(i * CONFIG.frameWidth, canvas.height);
+        ctx.stroke();
+      }
+      for (let i = 0; i <= CONFIG.rows; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, i * CONFIG.frameHeight);
+        ctx.lineTo(canvas.width, i * CONFIG.frameHeight);
+        ctx.stroke();
+      }
+    }
+
+    function lighten(hex, percent) {
+      const num = parseInt(hex.replace('#', ''), 16);
+      const r = Math.min(255, ((num >> 16) & 0xFF) + percent);
+      const g = Math.min(255, ((num >> 8) & 0xFF) + percent);
+      const b = Math.min(255, (num & 0xFF) + percent);
+      return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+    }
+
+    function download() {
+      const link = document.createElement('a');
+      link.download = 'player-spritesheet.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    // Generate on load
+    generate();
+  </script>
+</body>
+</html>

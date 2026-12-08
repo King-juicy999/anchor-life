@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Tileset Generator</title>
+  <style>
+    body { font-family: system-ui; padding: 20px; background: #1a1a2e; color: #eee; }
+    canvas { border: 2px solid #444; background: #000; display: block; margin: 10px 0; }
+    button { padding: 10px 20px; background: #0f3460; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #16213e; }
+    .info { background: #16213e; padding: 15px; border-radius: 4px; margin: 10px 0; }
+    code { background: #0f3460; padding: 2px 6px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <h1>Placeholder Tileset Generator</h1>
+  <p>Generates an <code>8x8</code> grid of <code>32x32</code> tiles = <code>256x256</code> tileset.</p>
+
+  <button onclick="generate()">Generate Tileset</button>
+  <button onclick="download()">Download as PNG</button>
+
+  <div class="info">
+    <strong>Tile IDs:</strong><br>
+    0: Empty/Grass<br>
+    1-8: Path variations<br>
+    9-16: Building floors<br>
+    17-24: Walls<br>
+    25-32: Doors/Windows<br>
+    33-40: Trees/Nature<br>
+    41-48: Furniture<br>
+    49-56: Signs/Decor<br>
+    57-63: Special zones
+  </div>
+
+  <canvas id="canvas" width="256" height="256"></canvas>
+
+  <script>
+    const TILE_SIZE = 32;
+    const COLS = 8;
+    const ROWS = 8;
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const tileTypes = [
+      // Grass variations (0-7)
+      { name: 'Grass', base: '#2d5a27', pattern: 'grass' },
+      { name: 'Grass Light', base: '#3a7a32', pattern: 'grass' },
+      { name: 'Grass Dark', base: '#1f421b', pattern: 'grass' },
+      { name: 'Dirt', base: '#8b6914', pattern: 'dirt' },
+      { name: 'Dirt Light', base: '#a07820', pattern: 'dirt' },
+      { name: 'Path H', base: '#c9a84c', pattern: 'path_h' },
+      { name: 'Path V', base: '#c9a84c', pattern: 'path_v' },
+      { name: 'Path Cross', base: '#c9a84c', pattern: 'path_cross' },
+
+      // Building floors (8-15)
+      { name: 'Floor 1', base: '#d4a574', pattern: 'floor' },
+      { name: 'Floor 2', base: '#c8966a', pattern: 'floor' },
+      { name: 'Floor 3', base: '#bc8760', pattern: 'floor' },
+      { name: 'Floor 4', base: '#b07856', pattern: 'floor' },
+      { name: 'Carpet', base: '#8b2500', pattern: 'carpet' },
+      { name: 'Tile 1', base: '#e8e8e8', pattern: 'tile' },
+      { name: 'Tile 2', base: '#d0d0d0', pattern: 'tile' },
+      { name: 'Tile 3', base: '#b8b8b8', pattern: 'tile' },
+
+      // Walls (16-23)
+      { name: 'Wall N', base: '#8b7355', pattern: 'wall_n' },
+      { name: 'Wall S', base: '#7a6448', pattern: 'wall_s' },
+      { name: 'Wall E', base: '#6a583d', pattern: 'wall_e' },
+      { name: 'Wall W', base: '#5a4c35', pattern: 'wall_w' },
+      { name: 'Wall Corner NE', base: '#8b7355', pattern: 'wall_corner' },
+      { name: 'Wall Corner NW', base: '#8b7355', pattern: 'wall_corner' },
+      { name: 'Wall Corner SE', base: '#8b7355', pattern: 'wall_corner' },
+      { name: 'Wall Corner SW', base: '#8b7355', pattern: 'wall_corner' },
+
+      // Doors/Windows (24-31)
+      { name: 'Door Closed', base: '#5d4037', pattern: 'door' },
+      { name: 'Door Open', base: '#4a3228', pattern: 'door_open' },
+      { name: 'Window 1', base: '#87ceeb', pattern: 'window' },
+      { name: 'Window 2', base: '#5dade2', pattern: 'window' },
+      { name: 'Gate', base: '#4a3728', pattern: 'gate' },
+      { name: 'Archway', base: '#6d4c41', pattern: 'arch' },
+      { name: 'Fence H', base: '#5d4e37', pattern: 'fence_h' },
+      { name: 'Fence V', base: '#5d4e37', pattern: 'fence_v' },
+
+      // Trees/Nature (32-39)
+      { name: 'Tree 1', base: '#1b5e20', pattern: 'tree' },
+      { name: 'Tree 2', base: '#2e7d32', pattern: 'tree' },
+      { name: 'Bush 1', base: '#388e3c', pattern: 'bush' },
+      { name: 'Bush 2', base: '#43a047', pattern: 'bush' },
+      { name: 'Flower Bed', base: '#e91e63', pattern: 'flowers' },
+      { name: 'Rock', base: '#757575', pattern: 'rock' },
+      { name: 'Bench', base: '#5d4037', pattern: 'bench' },
+      { name: 'Lamp Post', base: '#37474f', pattern: 'lamp' },
+
+      // Furniture (40-47)
+      { name: 'Table', base: '#6d4c41', pattern: 'table' },
+      { name: 'Chair', base: '#5d4037', pattern: 'chair' },
+      { name: 'Desk', base: '#4e342e', pattern: 'desk' },
+      { name: 'Bookshelf', base: '#3e2723', pattern: 'bookshelf' },
+      { name: 'Bed', base: '#fff', pattern: 'bed' },
+      { name: 'Locker', base: '#455a64', pattern: 'locker' },
+      { name: 'Counter', base: '#5d4037', pattern: 'counter' },
+      { name: 'Stove', base: '#263238', pattern: 'stove' },
+
+      // Signs/Decor (48-55)
+      { name: 'Sign', base: '#c62828', pattern: 'sign' },
+      { name: 'Banner', base: '#b71c1c', pattern: 'banner' },
+      { name: 'Statue', base: '#90a4ae', pattern: 'statue' },
+      { name: 'Fountain', base: '#039be5', pattern: 'fountain' },
+      { name: 'Flag', base: '#e65100', pattern: 'flag' },
+      { name: 'Notice Board', base: '#c62828', pattern: 'board' },
+      { name: 'Trash Can', base: '#37474f', pattern: 'trash' },
+      { name: 'Bike Rack', base: '#455a64', pattern: 'bike' },
+
+      // Special zones (56-63)
+      { name: 'Cafeteria Zone', base: '#ffcc80', pattern: 'zone' },
+      { name: 'Lecture Zone', base: '#81c784', pattern: 'zone' },
+      { name: 'Chapel Zone', base: '#ce93d8', pattern: 'zone' },
+      { name: 'Hostel Zone M', base: '#64b5f6', pattern: 'zone' },
+      { name: 'Hostel Zone F', base: '#f06292', pattern: 'zone' },
+      { name: 'Sports Zone', base: '#ffb74d', pattern: 'zone' },
+      { name: 'Admin Zone', base: '#ff8a65', pattern: 'zone' },
+      { name: 'Library Zone', base: '#9575cd', pattern: 'zone' },
+    ];
+
+    function generate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      tileTypes.forEach((tile, index) => {
+        const col = index % COLS;
+        const row = Math.floor(index / COLS);
+        const x = col * TILE_SIZE;
+        const y = row * TILE_SIZE;
+
+        drawTile(tile, x, y);
+
+        // Tile ID label
+        ctx.fillStyle = '#fff';
+        ctx.font = '8px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(index.toString(), x + 16, y + 12);
+        ctx.fillText(tile.name.substring(0, 8), x + 16, y + 24);
+      });
+
+      // Grid lines
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= COLS; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * TILE_SIZE, 0);
+        ctx.lineTo(i * TILE_SIZE, canvas.height);
+        ctx.stroke();
+      }
+      for (let i = 0; i <= ROWS; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, i * TILE_SIZE);
+        ctx.lineTo(canvas.width, i * TILE_SIZE);
+        ctx.stroke();
+      }
+    }
+
+    function drawTile(tile, x, y) {
+      const s = TILE_SIZE;
+
+      // Base fill
+      ctx.fillStyle = tile.base;
+      ctx.fillRect(x, y, s, s);
+
+      // Pattern details
+      switch (tile.pattern) {
+        case 'grass':
+          drawGrass(x, y, s);
+          break;
+        case 'dirt':
+          drawDirt(x, y, s);
+          break;
+        case 'path_h':
+          drawPathH(x, y, s);
+          break;
+        case 'path_v':
+          drawPathV(x, y, s);
+          break;
+        case 'path_cross':
+          drawPathCross(x, y, s);
+          break;
+        case 'floor':
+          drawFloor(x, y, s);
+          break;
+        case 'carpet':
+          drawCarpet(x, y, s);
+          break;
+        case 'tile':
+          drawTilePattern(x, y, s);
+          break;
+        case 'wall_n':
+          drawWallN(x, y, s);
+          break;
+        case 'wall_s':
+          drawWallS(x, y, s);
+          break;
+        case 'wall_e':
+          drawWallE(x, y, s);
+          break;
+        case 'wall_w':
+          drawWallW(x, y, s);
+          break;
+        case 'wall_corner':
+          drawWallCorner(x, y, s);
+          break;
+        case 'door':
+          drawDoor(x, y, s);
+          break;
+        case 'door_open':
+          drawDoorOpen(x, y, s);
+          break;
+        case 'window':
+          drawWindow(x, y, s);
+          break;
+        case 'gate':
+          drawGate(x, y, s);
+          break;
+        case 'arch':
+          drawArch(x, y, s);
+          break;
+        case 'fence_h':
+          drawFenceH(x, y, s);
+          break;
+        case 'fence_v':
+          drawFenceV(x, y, s);
+          break;
+        case 'tree':
+          drawTree(x, y, s);
+          break;
+        case 'bush':
+          drawBush(x, y, s);
+          break;
+        case 'flowers':
+          drawFlowers(x, y, s);
+          break;
+        case 'rock':
+          drawRock(x, y, s);
+          break;
+        case 'bench':
+          drawBench(x, y, s);
+          break;
+        case 'lamp':
+          drawLamp(x, y, s);
+          break;
+        case 'table':
+          drawTable(x, y, s);
+          break;
+        case 'chair':
+          drawChair(x, y, s);
+          break;
+        case 'desk':
+          drawDesk(x, y, s);
+          break;
+        case 'bookshelf':
+          drawBookshelf(x, y, s);
+          break;
+        case 'bed':
+          drawBed(x, y, s);
+          break;
+        case 'locker':
+          drawLocker(x, y, s);
+          break;
+        case 'counter':
+          drawCounter(x, y, s);
+          break;
+        case 'stove':
+          drawStove(x, y, s);
+          break;
+        case 'sign':
+          drawSign(x, y, s);
+          break;
+        case 'banner':
+          drawBanner(x, y, s);
+          break;
+        case 'statue':
+          drawStatue(x, y, s);
+          break;
+        case 'fountain':
+          drawFountain(x, y, s);
+          break;
+        case 'flag':
+          drawFlag(x, y, s);
+          break;
+        case 'board':
+          drawBoard(x, y, s);
+          break;
+        case 'trash':
+          drawTrash(x, y, s);
+          break;
+        case 'bike':
+          drawBike(x, y, s);
+          break;
+        case 'zone':
+          drawZone(x, y, s);
+          break;
+      }
+    }
+
+    // Pattern drawing functions
+    function drawGrass(x, y, s) {
+      ctx.fillStyle = lighten(tileTypes[0].base, 15);
+      for (let i = 0; i < 8; i++) {
+        const px = x + Math.random() * s;
+        const py = y + Math.random() * s;
+        ctx.fillRect(px, py, 2, 2);
+      }
+    }
+
+    function drawDirt(x, y, s) {
+      ctx.fillStyle = darken(tileTypes[3].base, 15);
+      for (let i = 0; i < 12; i++) {
+        const px = x + Math.random() * s;
+        const py = y + Math.random() * s;
+        ctx.fillRect(px, py, 1, 1);
+      }
+    }
+
+    function drawPathH(x, y, s) {
+      ctx.fillStyle = '#b8963c';
+      ctx.fillRect(x, y + 10, s, 12);
+      ctx.fillStyle = '#d4b85c';
+      ctx.fillRect(x, y + 12, s, 8);
+    }
+
+    function drawPathV(x, y, s) {
+      ctx.fillStyle = '#b8963c';
+      ctx.fillRect(x + 10, y, 12, s);
+      ctx.fillStyle = '#d4b85c';
+      ctx.fillRect(x + 12, y, 8, s);
+    }
+
+    function drawPathCross(x, y, s) {
+      drawPathH(x, y, s);
+      drawPathV(x, y, s);
+    }
+
+    function drawFloor(x, y, s) {
+      ctx.fillStyle = lighten(tileTypes[8].base, 10);
+      for (let i = 0; i < s; i += 8) {
+        ctx.fillRect(x + i, y, 1, s);
+        ctx.fillRect(x, y + i, s, 1);
+      }
+    }
+
+    function drawCarpet(x, y, s) {
+      ctx.fillStyle = '#c0392b';
+      ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
+      ctx.fillStyle = '#e74c3c';
+      for (let i = 4; i < s - 4; i += 8) {
+        ctx.fillRect(x + i, y + 4, 4, s - 8);
+      }
+    }
+
+    function drawTilePattern(x, y, s) {
+      ctx.strokeStyle = '#999';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= s; i += 8) {
+        ctx.beginPath();
+        ctx.moveTo(x + i, y);
+        ctx.lineTo(x + i, y + s);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y + i);
+        ctx.lineTo(x + s, y + i);
+        ctx.stroke();
+      }
+    }
+
+    function drawWallN(x, y, s) {
+      ctx.fillStyle = darken(tileTypes[16].base, 10);
+      ctx.fillRect(x, y, s, 8);
+      ctx.fillStyle = lighten(tileTypes[16].base, 10);
+      ctx.fillRect(x, y + 8, s, s - 8);
+    }
+
+    function drawWallS(x, y, s) {
+      ctx.fillStyle = lighten(tileTypes[17].base, 10);
+      ctx.fillRect(x, y, s, s - 8);
+      ctx.fillStyle = darken(tileTypes[17].base, 10);
+      ctx.fillRect(x, y + s - 8, s, 8);
+    }
+
+    function drawWallE(x, y, s) {
+      ctx.fillStyle = lighten(tileTypes[18].base, 10);
+      ctx.fillRect(x, y, s - 8, s);
+      ctx.fillStyle = darken(tileTypes[18].base, 10);
+      ctx.fillRect(x + s - 8, y, 8, s);
+    }
+
+    function drawWallW(x, y, s) {
+      ctx.fillStyle = darken(tileTypes[19].base, 10);
+      ctx.fillRect(x, y, 8, s);
+      ctx.fillStyle = lighten(tileTypes[19].base, 10);
+      ctx.fillRect(x + 8, y, s - 8, s);
+    }
+
+    function drawWallCorner(x, y, s) {
+      ctx.fillStyle = '#6d4c41';
+      ctx.fillRect(x, y, s, s);
+      ctx.fillStyle = '#8d6e63';
+      ctx.beginPath();
+      ctx.moveTo(x, y + s);
+      ctx.lineTo(x + s, y);
+      ctx.lineTo(x + s, y + s);
+      ctx.fill();
+    }
+
+    function drawDoor(x, y, s) {
+      ctx.fillStyle = '#3e2723';
+      ctx.fillRect(x + 8, y + 4, 16, s - 8);
+      ctx.fillStyle = '#5d4037';
+      ctx.fillRect(x + 8, y + 4, 4, s - 8);
+      ctx.fillRect(x + 20, y + 4, 4, s - 8);
+      ctx.fillStyle = '#ffd700';
+      ctx.beginPath();
+      ctx.arc(x + 18, y + s/2, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawDoorOpen(x, y, s) {
+      ctx.fillStyle = '#212121';
+      ctx.fillRect(x + 12, y + 4, 8, s - 8);
+      ctx.fillStyle = '#5d4037';
+      ctx.fillRect(x + 4, y + 4, 8, s - 8);
+    }
+
+    function drawWindow(x, y, s) {
+      ctx.fillStyle = '#1565c0';
+      ctx.fillRect(x + 4, y + 4, 24, 16);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 4, y + 4, 24, 16);
+      ctx.beginPath();
+      ctx.moveTo(x + 16, y + 4);
+      ctx.lineTo(x + 16, y + 20);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + 12);
+      ctx.lineTo(x + 28, y + 12);
+      ctx.stroke();
+    }
+
+    function drawGate(x, y, s) {
+      ctx.fillStyle = '#3e2723';
+      ctx.fillRect(x + 4, y, 24, s);
+      ctx.fillStyle = '#5d4037';
+      for (let i = 4; i < s; i += 8) {
+        ctx.fillRect(x + 4, y + i, 24, 2);
+      }
+    }
+
+    function drawArch(x, y, s) {
+      ctx.fillStyle = '#4e342e';
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + s);
+      ctx.lineTo(x + 4, y + 8);
+      ctx.quadraticCurveTo(x + s/2, y, x + s - 4, y + 8);
+      ctx.lineTo(x + s - 4, y + s);
+      ctx.fill();
+    }
+
+    function drawFenceH(x, y, s) {
+      ctx.strokeStyle = '#5d4e37';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, y + s/2);
+      ctx.lineTo(x + s, y + s/2);
+      ctx.stroke();
+      for (let i = 4; i < s; i += 8) {
+        ctx.beginPath();
+        ctx.moveTo(x + i, y + 4);
+        ctx.lineTo(x + i, y + s - 4);
+        ctx.stroke();
+      }
+    }
+
+    function drawFenceV(x, y, s) {
+      ctx.strokeStyle = '#5d4e37';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x + s/2, y);
+      ctx.lineTo(x + s/2, y + s);
+      ctx.stroke();
+      for (let i = 4; i < s; i += 8) {
+        ctx.beginPath();
+        ctx.moveTo(x + 4, y + i);
+        ctx.lineTo(x + s - 4, y + i);
+        ctx.stroke();
+      }
+    }
+
+    function drawTree(x, y, s) {
+      ctx.fillStyle = '#3e2723';
+      ctx.fillRect(x + 14, y + 16, 4, 16);
+      ctx.fillStyle = tile.base;
+      ctx.beginPath();
+      ctx.arc(x + 16, y + 12, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = darken(tile.base, 20);
+      ctx.beginPath();
+      ctx.arc(x + 16, y + 12, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawBush(x, y, s) {
+      ctx.fillStyle = tile.base;
+      ctx.beginPath();
+      ctx.arc(x + 16, y + 20, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x + 8, y + 22, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x + 24, y + 22, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawFlowers(x, y, s) {
+      ctx.fillStyle = '#388e3c';
+      ctx.fillRect(x, y + 16, s, 16);
+      const colors = ['#e91e63', '#fff', '#ffeb3b', '#ff9800'];
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.beginPath();
+        ctx.arc(x + 6 + (i % 3) * 10, y + 18 + Math.floor(i / 3) * 8, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawRock(x, y, s) {
+      ctx.fillStyle = '#616161';
+      ctx.beginPath();
+      ctx.moveTo(x + 16, y + 8);
+      ctx.lineTo(x + 24, y + 16);
+      ctx.lineTo(x + 20, y + 28);
+      ctx.lineTo(x + 8, y + 26);
+      ctx.lineTo(x + 4, y + 14);
+      ctx.fill();
+      ctx.fillStyle = '#757575';
+      ctx.beginPath();
+      ctx.arc(x + 14, y + 16, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawBench(x, y, s) {
+      ctx.fillStyle = '#3e2723';
+      ctx.fillRect(x + 4, y + 16, 24, 4);
+      ctx.fillRect(x + 6, y + 8, 2, 8);
+      ctx.fillRect(x + 22, y + 8, 2, 8);
+    }
+
+    function drawLamp(x, y, s) {
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(x + 14, y + 8, 4, 20);
+      ctx.fillStyle = '#ffeb3b';
+      ctx.beginPath();
+      ctx.arc(x + 16, y + 8, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawTable(x, y, s) {
+      ctx.fillStyle = '#5d4037';
+      ctx.fillRect(x + 4, y + 10, 24, 4);
+      ctx.fillRect(x + 6, y + 14, 4, 16);
+      ctx.fillRect(x + 22, y + 14, 4, 16);
+    }
+
+    function drawChair(x, y, s) {
+      ctx.fillStyle = '#4e342e';
+      ctx.fillRect(x + 8, y + 18, 16, 4);
+      ctx.fillRect(x + 8, y + 12, 4, 6);
+      ctx.fillRect(x + 20, y + 12, 4, 6);
+    }
+
+    function drawDesk(x, y, s) {
+      ctx.fillStyle = '#3e2723';
+      ctx.fillRect(x + 2, y + 6, 28, 4);
+      ctx.fillRect(x + 2, y + 10, 4, 22);
+      ctx.fillRect(x + 26, y + 10, 4, 22);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(x + 8, y + 12, 16, 12);
+    }
+
+    function drawBookshelf(x, y, s) {
+      ctx.fillStyle = '#212121';
+      ctx.fillRect(x + 2, y + 2, 28, 28);
+      ctx.fillStyle = '#3e2723';
+      for (let i = 6; i < 26; i += 6) {
+        ctx.fillRect(x + 4, y + i, 24, 3);
+      }
+      const colors = ['#c0392b', '#2980b9', '#27ae60', '#f39c12', '#8e44ad', '#e67e22'];
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 4; col++) {
+          ctx.fillStyle = colors[(row * 4 + col) % colors.length];
+          ctx.fillRect(x + 6 + col * 5, y + 8 + row * 6, 4, 5);
+        }
+      }
+    }
+
+    function drawBed(x, y, s) {
+      ctx.fillStyle = '#f5f5f5';
+      ctx.fillRect(x + 4, y + 4, 24, 24);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(x + 6, y + 6, 20, 16);
+      ctx.fillStyle = '#1565c0';
+      ctx.fillRect(x + 6, y + 6, 20, 4);
+    }
+
+    function drawLocker(x, y, s) {
+      ctx.fillStyle = '#37474f';
+      ctx.fillRect(x + 6, y + 2, 20, 28);
+      ctx.fillStyle = '#546e7a';
+      ctx.fillRect(x + 8, y + 4, 16, 12);
+      ctx.fillRect(x + 8, y + 18, 16, 12);
+      ctx.fillStyle = '#ffd700';
+      ctx.fillRect(x + 20, y + 8, 3, 3);
+      ctx.fillRect(x + 20, y + 22, 3, 3);
+    }
+
+    function drawCounter(x, y, s) {
+      ctx.fillStyle = '#4e342e';
+      ctx.fillRect(x + 2, y + 2, 28, 28);
+      ctx.fillStyle = '#6d4c41';
+      ctx.fillRect(x + 4, y + 4, 24, 12);
+    }
+
+    function drawStove(x, y, s) {
+      ctx.fillStyle = '#1a237e';
+      ctx.fillRect(x + 4, y + 4, 24, 24);
+      ctx.fillStyle = '#e65100';
+      for (let i = 0; i < 2; i++) {
+        for (let j = 0; j < 2; j++) {
+          ctx.beginPath();
+          ctx.arc(x + 10 + i * 10, y + 10 + j * 10, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawSign(x, y, s) {
+      ctx.fillStyle = '#37474f';
+      ctx.fillRect(x + 14, y + 16, 4, 16);
+      ctx.fillStyle = '#c62828';
+      ctx.fillRect(x + 6, y + 4, 20, 14);
+      ctx.fillStyle = '#fff';
+      ctx.font = '8px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('i', x + 16, y + 14);
+    }
+
+    function drawBanner(x, y, s) {
+      ctx.fillStyle = '#37474f';
+      ctx.fillRect(x + 14, y + 4, 4, 12);
+      ctx.fillStyle = '#b71c1c';
+      ctx.beginPath();
+      ctx.moveTo(x + 6, y + 16);
+      ctx.lineTo(x + 18, y + 8);
+      ctx.lineTo(x + 26, y + 16);
+      ctx.fill();
+    }
+
+    function drawStatue(x, y, s) {
+      ctx.fillStyle = '#78909c';
+      ctx.beginPath();
+      ctx.arc(x + 16, y + 10, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(x + 12, y + 16, 8, 14);
+    }
+
+    function drawFountain(x, y, s) {
+      ctx.fillStyle = '#039be5';
+      ctx.beginPath();
+      ctx.arc(x + 16, y + 16, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#81d4fa';
+      ctx.beginPath();
+      ctx.arc(x + 16, y + 16, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawFlag(x, y, s) {
+      ctx.fillStyle = '#37474f';
+      ctx.fillRect(x + 14, y + 4, 4, 24);
+      ctx.fillStyle = '#e65100';
+      ctx.beginPath();
+      ctx.moveTo(x + 18, y + 4);
+      ctx.lineTo(x + 28, y + 8);
+      ctx.lineTo(x + 18, y + 12);
+      ctx.fill();
+    }
+
+    function drawBoard(x, y, s) {
+      ctx.fillStyle = '#4e342e';
+      ctx.fillRect(x + 4, y + 4, 24, 24);
+      ctx.fillStyle = '#c62828';
+      ctx.fillRect(x + 6, y + 6, 20, 20);
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 3; i++) {
+        ctx.fillRect(x + 10, y + 10 + i * 6, 12, 2);
+      }
+    }
+
+    function drawTrash(x, y, s) {
+      ctx.fillStyle = '#263238';
+      ctx.beginPath();
+      ctx.moveTo(x + 10, y + 10);
+      ctx.lineTo(x + 10, y + 24);
+      ctx.lineTo(x + 22, y + 24);
+      ctx.lineTo(x + 22, y + 10);
+      ctx.fill();
+      ctx.fillStyle = '#37474f';
+      ctx.fillRect(x + 10, y + 6, 12, 4);
+    }
+
+    function drawBike(x, y, s) {
+      ctx.strokeStyle = '#455a64';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x + 10, y + 20, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x + 22, y + 20, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + 10, y + 20);
+      ctx.lineTo(x + 16, y + 12);
+      ctx.lineTo(x + 22, y + 20);
+      ctx.stroke();
+    }
+
+    function drawZone(x, y, s) {
+      ctx.fillStyle = tile.base + '80';
+      ctx.fillRect(x, y, s, s);
+      ctx.strokeStyle = tile.base;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(x + 2, y + 2, s - 4, s - 4);
+      ctx.setLineDash([]);
+    }
+
+    function lighten(hex, percent) {
+      const num = parseInt(hex.replace('#', ''), 16);
+      const r = Math.min(255, ((num >> 16) & 0xFF) + percent);
+      const g = Math.min(255, ((num >> 8) & 0xFF) + percent);
+      const b = Math.min(255, (num & 0xFF) + percent);
+      return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+    }
+
+    function darken(hex, percent) {
+      const num = parseInt(hex.replace('#', ''), 16);
+      const r = Math.max(0, ((num >> 16) & 0xFF) - percent);
+      const g = Math.max(0, ((num >> 8) & 0xFF) - percent);
+      const b = Math.max(0, (num & 0xFF) - percent);
+      return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+    }
+
+    function download() {
+      const link = document.createElement('a');
+      link.download = 'tileset.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    generate();
+  </script>
+</body>
+</html>

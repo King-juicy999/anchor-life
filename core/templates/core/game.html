@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Anchor Life</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0d1b2a;
+      color: #e0e0e0;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+    }
+    canvas { display: block; }
+
+    /* UI Overlay */
+    #ui-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .ui-panel {
+      position: absolute;
+      background: rgba(13, 27, 42, 0.95);
+      border: 1px solid #1e3a5f;
+      border-radius: 8px;
+      padding: 12px;
+      color: #e0e0e0;
+      font-size: 13px;
+      pointer-events: auto;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Top bar */
+    #top-bar {
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 24px;
+      align-items: center;
+      min-width: 300px;
+    }
+
+    .clock-display {
+      background: linear-gradient(90deg, #0f3460, #16213e);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 1px;
+    }
+
+    .stat-group {
+      display: flex;
+      gap: 16px;
+    }
+
+    .stat {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-icon { width: 16px; height: 16px; }
+    .stat-value { font-weight: 600; color: #f0f0f0; }
+    .stat-label { opacity: 0.7; font-size: 11px; color: #b0b8c0; }
+
+    .money { color: #f8d24e; }
+    .warning { color: #f57c7c; }
+
+    /* Bottom UI */
+    #bottom-ui {
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn {
+      background: linear-gradient(180deg, #1e3a5f, #0f3460);
+      border: 1px solid #2d5a8a;
+      color: #e0e0e0;
+      padding: 10px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      background: linear-gradient(180deg, #2d5a8a, #1e3a5f);
+      border-color: #3d7ab8;
+      transform: translateY(-1px);
+    }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.primary { background: linear-gradient(180deg, #27ae60, #1e8449); border-color: #2ecc71; }
+    .btn.primary:hover { background: linear-gradient(180deg, #2ecc71, #27ae60); }
+    .btn.danger { background: linear-gradient(180deg, #c0392b, #922b21); border-color: #e74c3c; }
+    .btn.danger:hover { background: linear-gradient(180deg, #e74c3c, #c0392b); }
+
+    /* Minimap */
+    #minimap-container {
+      top: 12px;
+      right: 12px;
+      width: 180px;
+      height: 180px;
+      overflow: hidden;
+    }
+
+    #minimap {
+      width: 100%;
+      height: 100%;
+      border: 2px solid #1e3a5f;
+      border-radius: 4px;
+      background: #05101a;
+      image-rendering: pixelated;
+    }
+
+    /* Joystick for mobile */
+    #joystick-container {
+      bottom: 12px;
+      left: 12px;
+      width: 120px;
+      height: 120px;
+      display: none;
+    }
+
+    @media (pointer: coarse) {
+      #joystick-container { display: block; }
+    }
+
+    #joystick-base {
+      width: 100%;
+      height: 100%;
+      border: 2px solid #1e3a5f;
+      border-radius: 50%;
+      background: rgba(15, 52, 96, 0.5);
+      position: relative;
+    }
+
+    #joystick-stick {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #3d7ab8, #0f3460);
+      border: 2px solid #2d5a8a;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      transition: transform 0.05s ease-out;
+      touch-action: none;
+    }
+
+    /* Rule warnings */
+    #rule-warning {
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(90deg, #a02d2d, #7a1f1f);
+      border-color: #c0392b;
+      color: #fff;
+      font-weight: 600;
+      padding: 10px 20px;
+      border-radius: 6px;
+      display: none;
+      animation: pulse 1.5s ease-in-out infinite;
+      z-index: 200;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); }
+      50% { box-shadow: 0 6px 24px rgba(160, 45, 45, 0.4); }
+    }
+
+    /* Character creation modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal {
+      background: #0d1b2a;
+      border: 2px solid #1e3a5f;
+      border-radius: 12px;
+      padding: 32px;
+      max-width: 500px;
+      width: 90%;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal h2 {
+      text-align: center;
+      margin-bottom: 8px;
+      color: #f39c12;
+    }
+
+    .modal .subtitle {
+      text-align: center;
+      color: #8899aa;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+
+    .bg-options { display: flex; flex-direction: column; gap: 12px; }
+
+    .bg-option {
+      background: #0f3460;
+      border: 2px solid #1e3a5f;
+      border-radius: 8px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bg-option:hover { border-color: #3d7ab8; transform: translateX(4px); }
+    .bg-option.selected { border-color: #f39c12; box-shadow: 0 0 20px rgba(243, 156, 18, 0.3); }
+
+    .bg-name { font-weight: 700; font-size: 16px; color: #f39c12; }
+    .bg-desc { font-size: 12px; color: #8899aa; line-height: 1.5; }
+    .bg-stats { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; }
+    .bg-stat { display: flex; align-items: center; gap: 4px; }
+    .bg-stat-value { font-weight: 700; color: #f39c12; }
+
+    .name-input-group {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .name-input-group label { font-size: 12px; color: #8899aa; }
+
+    #player-name {
+      background: #05101a;
+      border: 2px solid #1e3a5f;
+      border-radius: 6px;
+      padding: 12px;
+      color: #e0e0e0;
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #player-name:focus { border-color: #f39c12; }
+
+    .modal-actions { display: flex; gap: 12px; margin-top: 24px; }
+    .modal-actions .btn { flex: 1; justify-content: center; }
+
+    /* Notification toast */
+    #toast-container {
+      position: fixed;
+      bottom: 160px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: rgba(13, 27, 42, 0.95);
+      border: 1px solid #1e3a5f;
+      border-radius: 6px;
+      padding: 12px 20px;
+      color: #e0e0e0;
+      font-size: 13px;
+      animation: slideUp 0.3s ease-out;
+      pointer-events: auto;
+      max-width: 300px;
+    }
+
+    .toast.warning { border-color: #f39c12; }
+    .toast.error { border-color: #e74c3c; }
+    .toast.success { border-color: #27ae60; }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Save indicator */
+    #save-indicator {
+      top: 12px;
+      left: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #8899aa;
+    }
+
+    .save-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #27ae60;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <div id="ui-overlay">
+      <!-- Top bar -->
+      <div id="top-bar" class="ui-panel">
+        <div class="clock-display" id="clock-display">08:00 AM</div>
+        <div class="stat-group">
+          <div class="stat">
+            <span class="stat-value money" id="money-display">₦0</span>
+            <span class="stat-label">Money</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value warning" id="warnings-display">0</span>
+            <span class="stat-label">Warnings</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Save indicator -->
+      <div id="save-indicator" class="ui-panel">
+        <span class="save-dot"></span>
+        <span id="save-status">Saved</span>
+      </div>
+
+      <!-- Minimap -->
+      <div id="minimap-container" class="ui-panel" style="padding: 4px;">
+        <canvas id="minimap"></canvas>
+      </div>
+
+      <!-- Rule warning -->
+      <div id="rule-warning" class="ui-panel" style="padding: 12px 24px;">⚠ Rule violation detected!</div>
+
+      <!-- Joystick -->
+      <div id="joystick-container" class="ui-panel" style="padding: 0;">
+        <div id="joystick-base">
+          <div id="joystick-stick"></div>
+        </div>
+      </div>
+
+      <!-- Bottom UI -->
+      <div id="bottom-ui" class="ui-panel" style="padding: 8px 12px;">
+        <button id="btn-phone" class="btn" title="Phone">📱 Phone</button>
+        <button id="btn-inventory" class="btn" title="Inventory">🎒 Inventory</button>
+        <button id="btn-map" class="btn" title="Campus Map">🗺 Map</button>
+        <button id="btn-save" class="btn primary" title="Save Game">💾 Save</button>
+        <button id="btn-settings" class="btn" title="Settings">⚙ Settings</button>
+      </div>
+
+      <!-- Toast container -->
+      <div id="toast-container"></div>
+    </div>
+  </div>
+
+  <!-- Character Creation Modal -->
+  <div id="character-modal" class="modal-overlay" style="display: none;">
+    <div class="modal">
+      <h2>Create Your Character</h2>
+      <p class="subtitle">Choose your background - it affects your starting money and stats</p>
+
+      <div class="bg-options" id="bg-options"></div>
+
+      <div class="name-input-group">
+        <label for="player-name">Character Name</label>
+        <input type="text" id="player-name" placeholder="Enter your name" maxlength="20" required>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-create" class="btn primary" disabled>Start Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load Phaser and game scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <script type="module" src="/static/core/ui/config.js"></script>
+  <script type="module" src="/static/core/ui/game.js"></script>
+</body>
+</html>
