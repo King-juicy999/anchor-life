@@ -11,9 +11,11 @@ let camera = null;
 let renderer = null;
 let clock = new THREE.Clock();
 let targetPosition = null;
+let targetPath = [];
 let isMoving = false;
 let azimuth = 0;
 let isDragging = false;
+let currentAction = null;
 let obstacles = [];
 
 let GLTFLoader = null;
@@ -97,6 +99,7 @@ const init = async () => {
   if (player) {
     player.scale.set(1, 1, 1);
     player.position.copy(campus.spawnPoint);
+    player.position.y = 0;
     player.rotation.set(0, 0, 0);
   }
 
@@ -208,6 +211,33 @@ const isBlocked = (position) => {
   return false;
 };
 
+const heuristic = (a, b) => {
+  return Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
+};
+
+const buildGrid = (start, target) => {
+  const gridSize = 1;
+  const campusHalfSize = 165;
+  const cols = Math.ceil(campusHalfSize * 2 / gridSize);
+  const rows = Math.ceil(campusHalfSize * 2 / gridSize);
+
+  const grid = [];
+  for (let i = 0; i < rows; i++) {
+    grid[i] = [];
+    for (let j = 0; j < cols; j++) {
+      const x = (j - cols / 2) * gridSize;
+      const z = (i - rows / 2) * gridSize;
+      grid[i][j] = {
+        x: x,
+        z: z,
+        walkable: !isBlocked(new THREE.Vector3(x, 0, z))
+      };
+    }
+  }
+
+  return grid;
+};
+
 const findPath = (start, target) => {
   const path = [];
   const direct = target.clone().sub(start);
@@ -228,6 +258,147 @@ const findPath = (start, target) => {
   return path;
 };
 
+const pathfindingAStar = (start, target) => {
+  const grid = buildGrid(start, target);
+  const rows = grid.length;
+  const cols = grid[0].length;
+
+  const startCol = Math.round((start.x + 165) / 1);
+  const startRow = Math.round((start.z + 165) / 1);
+  const targetCol = Math.round((target.x + 165) / 1);
+  const targetRow = Math.round((target.z + 165) / 1);
+
+  if (startRow < 0 || startRow >= rows || startCol < 0 || startCol >= cols ||
+      targetRow < 0 || targetRow >= rows || targetCol < 0 || targetCol >= cols) {
+    return findPath(start, target);
+  }
+
+  if (!grid[startRow][startCol].walkable || !grid[targetRow][targetCol].walkable) {
+    const direct = target.clone().sub(start);
+    if (direct.length() < 1) return [];
+    const steps = Math.max(10, Math.floor(direct.length() * 2));
+    const stepSize = direct.clone().normalize().multiplyScalar(0.5);
+    const path = [];
+    for (let i = 0; i < steps; i++) {
+      const pos = start.clone().add(stepSize.clone().multiplyScalar(i));
+      if (!isBlocked(pos)) {
+        path.push(pos.clone());
+      }
+    }
+    if (path.length > 0) path.push(target.clone());
+    return path;
+  }
+
+  const openSet = [];
+  const closedSet = new Set();
+  const cameFrom = {};
+  const gScore = {};
+  const fScore = {};
+
+  const startKey = `${startRow},${startCol}`;
+  openSet.push(startKey);
+  gScore[startKey] = 0;
+  fScore[startKey] = heuristic(start, target);
+
+  while (openSet.length > 0) {
+    openSet.sort((a, b) => (fScore[a] || Infinity) - (fScore[b] || Infinity));
+    const currentKey = openSet.shift();
+    const [cr, cc] = currentKey.split(',').map(Number);
+
+    if (cr === targetRow && cc === targetCol) {
+      const path = [];
+      let current = currentKey;
+      while (current) {
+        const [r, c] = current.split(',').map(Number);
+        path.push(new THREE.Vector3(grid[r][c].x, 0, grid[r][c].z));
+        current = cameFrom[current];
+      }
+      path.reverse();
+      return path;
+    }
+
+    closedSet.add(currentKey);
+
+    const neighbors = [
+      [cr - 1, cc], [cr + 1, cc],
+      [cr, cc - 1], [cr, cc + 1]
+    ];
+
+    for (const [nr, nc] of neighbors) {
+      if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+
+      const neighborKey = `${nr},${nc}`;
+      if (closedSet.has(neighborKey)) continue;
+
+      const neighbor = grid[nr][nc];
+      if (!neighbor.walkable) continue;
+
+      const tentativeGScore = (gScore[currentKey] || Infinity) + heuristic(
+        new THREE.Vector3(grid[cr][cc].x, 0, grid[cr][cc].z),
+        new THREE.Vector3(neighbor.x, 0, neighbor.z)
+      );
+
+      if (tentativeGScore < (gScore[neighborKey] || Infinity)) {
+        cameFrom[neighborKey] = currentKey;
+        gScore[neighborKey] = tentativeGScore;
+        fScore[neighborKey] = tentativeGScore + heuristic(
+          new THREE.Vector3(neighbor.x, 0, neighbor.z),
+          target
+        );
+        if (!openSet.includes(neighborKey)) {
+          openSet.push(neighborKey);
+        }
+      }
+    }
+  }
+
+  return findPath(start, target);
+};
+
+const findNearestFreeCell = (fromPos) => {
+  const searchRadius = 5;
+  for (let r = 1; r <= searchRadius; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        if (Math.abs(dx) === r || Math.abs(dz) === r) {
+          const pos = new THREE.Vector3(
+            fromPos.x + dx,
+            0,
+            fromPos.z + dz
+          );
+          if (!isBlocked(pos)) {
+            return pos;
+          }
+        }
+      }
+    }
+  }
+  return fromPos.clone();
+};
+
+const smoothPath = (path) => {
+  if (path.length < 3) return path;
+
+  const result = [path[0]];
+  for (let i = 1; i < path.length - 1; i++) {
+    const prev = path[i - 1];
+    const curr = path[i];
+    const next = path[i + 1];
+
+    const toPrev = prev.clone().sub(curr);
+    const toNext = next.clone().sub(curr);
+
+    if (toPrev.length() > 0.1 && toNext.length() > 0.1) {
+      const dot = toPrev.normalize().dot(toNext.normalize());
+      if (dot > 0.5) {
+        result.push(curr);
+      }
+    }
+  }
+  result.push(path[path.length - 1]);
+  return result;
+};
+
 const setupInput = (canvas) => {
   canvas.style.cursor = 'grab';
 
@@ -236,7 +407,7 @@ const setupInput = (canvas) => {
     return false;
   });
 
-  const floorPlane = new THREE.Plane(0, 0, 1, 0);
+  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button === 0) {
@@ -250,16 +421,35 @@ const setupInput = (canvas) => {
       raycaster.setFromCamera(mouse, camera);
 
       const point = new THREE.Vector3();
-      raycaster.ray.intersectPlane(floorPlane, point);
+      const intersection = raycaster.ray.intersectPlane(floorPlane, point);
 
-      if (point) {
+      if (intersection) {
         const start = player.position.clone();
-        const path = findPath(start, point);
+        let targetPoint = intersection.clone();
 
-        if (path.length > 0) {
-          targetPosition = point;
+        if (isBlocked(targetPoint)) {
+          const snappedX = Math.round(targetPoint.x);
+          const snappedZ = Math.round(targetPoint.z);
+          const testPos = new THREE.Vector3(snappedX, 0, snappedZ);
+          if (isBlocked(testPos)) {
+            targetPoint = findNearestFreeCell(start);
+          } else {
+            targetPoint = testPos;
+          }
+        }
+
+        const path = pathfindingAStar(start, targetPoint);
+        const smoothed = smoothPath(path);
+
+        if (smoothed.length > 0) {
+          targetPath = smoothed;
+          targetPosition = smoothed[smoothed.length - 1];
           isMoving = true;
         }
+      } else {
+        targetPath = [];
+        targetPosition = null;
+        isMoving = false;
       }
     } else if (e.button === 2) {
       isDragging = true;
@@ -298,20 +488,6 @@ const keys = {
   ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false
 };
 
-window.addEventListener('keydown', (e) => {
-  if (e.code in keys) {
-    keys[e.code] = true;
-    e.preventDefault();
-  }
-});
-
-window.addEventListener('keyup', (e) => {
-  if (e.code in keys) {
-    keys[e.code] = false;
-    e.preventDefault();
-  }
-});
-
 const getMoveDirection = () => {
   const forward = new THREE.Vector3();
   const right = new THREE.Vector3();
@@ -336,11 +512,14 @@ const getMoveDirection = () => {
 const playAnimation = (name) => {
   if (!mixer || !actions[name]) return;
 
-  Object.keys(actions).forEach((key) => {
-    if (actions[key].isPlaying) actions[key].stop();
-  });
+  if (currentAction === name) return;
+
+  if (currentAction && actions[currentAction]) {
+    actions[currentAction].fadeOut(0.2);
+  }
 
   actions[name].reset().play();
+  currentAction = name;
 };
 
 const animate = () => {
@@ -350,6 +529,11 @@ const animate = () => {
 
   const dir = getMoveDirection();
   if (dir.length() > 0) {
+    if (isMoving) {
+      targetPath = [];
+      isMoving = false;
+    }
+
     const targetAngle = Math.atan2(dir.x, dir.z);
     let currentAngle = player.rotation.y;
 
@@ -366,32 +550,56 @@ const animate = () => {
 
     if (!isBlocked(newPos)) {
       player.position.copy(newPos);
+      player.position.y = 0;
       playAnimation('Walk');
-
-      if (mixer) mixer.update(delta);
     } else {
       playAnimation('Idle');
     }
   } else {
-    playAnimation('Idle');
-  }
+    if (targetPath.length > 0) {
+      const nextPos = targetPath[0];
 
-  if (targetPosition) {
-    const toTarget = targetPosition.clone().sub(player.position);
-    if (toTarget.length() < 1) {
-      isMoving = false;
-      targetPosition = null;
-      player.position.set(
-        Math.round(player.position.x),
-        player.position.y,
-        Math.round(player.position.z)
-      );
+      const toTarget = nextPos.clone().sub(player.position);
+      const distance = Math.sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
+
+      if (distance < 0.1) {
+        targetPath.shift();
+        if (targetPath.length === 0) {
+          isMoving = false;
+          targetPosition = null;
+          player.position.set(Math.round(player.position.x), 0, Math.round(player.position.z));
+        }
+      } else {
+        const moveDir = toTarget.clone().normalize();
+        const angleToTarget = Math.atan2(moveDir.x, moveDir.z);
+        let currentAngle = player.rotation.y;
+        let angleDiff = angleToTarget - currentAngle;
+        while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
+        while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
+
+        const rotationSpeed = 5;
+        player.rotation.y += angleDiff * rotationSpeed * delta;
+        if (Math.abs(angleDiff) < 0.01) player.rotation.y = angleToTarget;
+
+        const moveSpeed = GAME_CONFIG.moveSpeed;
+        const newPos = player.position.clone().add(moveDir.multiplyScalar(moveSpeed * delta));
+
+        if (!isBlocked(newPos)) {
+          player.position.copy(newPos);
+          player.position.y = 0;
+          playAnimation('Walk');
+        } else {
+          targetPath = [];
+          isMoving = false;
+          playAnimation('Idle');
+        }
+      }
+    } else {
+      playAnimation('Idle');
     }
   }
 
-  if (mixer && !dir || dir.length() === 0) {
-    playAnimation('Idle');
-  }
+  if (mixer) mixer.update(delta);
 
   const playerPos = player.position;
   const cameraDistance = Math.sqrt(
@@ -414,5 +622,21 @@ const animate = () => {
     renderer.render(scene, camera);
   }
 };
+
+window.addEventListener('keydown', (e) => {
+  if (e.code in keys) {
+    keys[e.code] = true;
+    targetPath = [];
+    isMoving = false;
+    e.preventDefault();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.code in keys) {
+    keys[e.code] = false;
+    e.preventDefault();
+  }
+});
 
 init();
