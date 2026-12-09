@@ -81,7 +81,26 @@ const init = async () => {
   sun.shadow.camera.bottom = -150;
   scene.add(sun);
 
-  const campus = buildCampus(THREE, scene);
+  let campus;
+  try {
+    campus = buildCampus(THREE, scene);
+  } catch (e) {
+    console.error('Failed to build campus:', e);
+    const errorDiv = document.createElement('div');
+    errorDiv.style.position = 'absolute';
+    errorDiv.style.top = '50%';
+    errorDiv.style.left = '50%';
+    errorDiv.style.transform = 'translate(-50%, -50%)';
+    errorDiv.style.backgroundColor = 'rgba(255, 0, 0, 0.8)';
+    errorDiv.style.color = 'white';
+    errorDiv.style.padding = '20px';
+    errorDiv.style.borderRadius = '10px';
+    errorDiv.style.fontFamily = 'Arial, sans-serif';
+    errorDiv.style.zIndex = '1000';
+    errorDiv.textContent = 'Error loading campus: ' + e.message;
+    document.body.appendChild(errorDiv);
+    throw e;
+  }
   const perimeterWall = 165;
   obstacles = [
     ...campus.colliders,
@@ -377,25 +396,57 @@ const findNearestFreeCell = (fromPos) => {
 };
 
 const smoothPath = (path) => {
-  if (path.length < 3) return path;
+  if (path.length < 2) return path;
 
   const result = [path[0]];
-  for (let i = 1; i < path.length - 1; i++) {
-    const prev = path[i - 1];
-    const curr = path[i];
-    const next = path[i + 1];
+  let currentIdx = 0;
 
-    const toPrev = prev.clone().sub(curr);
-    const toNext = next.clone().sub(curr);
+  while (currentIdx < path.length - 1) {
+    let bestIdx = currentIdx + 1;
+    let canExtend = true;
 
-    if (toPrev.length() > 0.1 && toNext.length() > 0.1) {
-      const dot = toPrev.normalize().dot(toNext.normalize());
-      if (dot > 0.5) {
-        result.push(curr);
+    for (let checkIdx = path.length - 1; checkIdx > currentIdx + 1; checkIdx--) {
+      canExtend = true;
+      const start = path[currentIdx];
+      const end = path[checkIdx];
+      const segment = new THREE.Vector3(
+        end.x - start.x,
+        0,
+        end.z - start.z
+      );
+      const segmentLength = segment.length();
+
+      if (segmentLength < 0.01) {
+        canExtend = false;
+        continue;
+      }
+
+      segment.normalize();
+
+      for (let t = 0.25; t < segmentLength; t += 0.25) {
+        const checkPos = new THREE.Vector3(
+          start.x + segment.x * t,
+          0,
+          start.z + segment.z * t
+        );
+        if (isBlocked(checkPos)) {
+          canExtend = false;
+          break;
+        }
+      }
+
+      if (canExtend) {
+        bestIdx = checkIdx;
+        break;
       }
     }
+
+    result.push(path[bestIdx]);
+    currentIdx = bestIdx;
+
+    if (bestIdx === path.length - 1) break;
   }
-  result.push(path[path.length - 1]);
+
   return result;
 };
 

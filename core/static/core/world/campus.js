@@ -52,25 +52,28 @@ const CONFIG = {
     benchScale: 0.8
 };
 
+let THREE_Module = null;
+
 function buildCampus(THREE, scene, options) {
+    THREE_Module = THREE;
     const opts = Object.assign({}, CONFIG, options || {});
-    const spawnPoint = new THREE.Vector3(0, opts.personHeight / 2, 145);
+    const spawnPoint = new THREE_Module.Vector3(0, opts.personHeight / 2, 145);
 
     const materials = {
-        grass: new THREE.MeshLambertMaterial({ color: 0x3a7a3a }),
-        concrete: new THREE.MeshLambertMaterial({ color: 0x8a8a8a }),
-        brick: new THREE.MeshLambertMaterial({ color: 0xa05242 }),
-        white: new THREE.MeshLambertMaterial({ color: 0xffffff }),
-        gray: new THREE.MeshLambertMaterial({ color: 0x696969 }),
-        green: new THREE.MeshLambertMaterial({ color: 0x228b22 }),
-        brown: new THREE.MeshLambertMaterial({ color: 0x8b4513 }),
-        red: new THREE.MeshLambertMaterial({ color: 0xb22222 }),
-        gold: new THREE.MeshLambertMaterial({ color: 0xffd700 }),
-        yellow: new THREE.MeshLambertMaterial({ color: 0xffff00 })
+        grass: new THREE_Module.MeshLambertMaterial({ color: 0x3a7a3a }),
+        concrete: new THREE_Module.MeshLambertMaterial({ color: 0x8a8a8a }),
+        brick: new THREE_Module.MeshLambertMaterial({ color: 0xa05242 }),
+        white: new THREE_Module.MeshLambertMaterial({ color: 0xffffff }),
+        gray: new THREE_Module.MeshLambertMaterial({ color: 0x696969 }),
+        green: new THREE_Module.MeshLambertMaterial({ color: 0x228b22 }),
+        brown: new THREE_Module.MeshLambertMaterial({ color: 0x8b4513 }),
+        red: new THREE_Module.MeshLambertMaterial({ color: 0xb22222 }),
+        gold: new THREE_Module.MeshLambertMaterial({ color: 0xffd700 }),
+        yellow: new THREE_Module.MeshLambertMaterial({ color: 0xffff00 })
     };
 
-    const groundGeo = new THREE.PlaneGeometry(opts.grassSize, opts.grassSize);
-    const ground = new THREE.Mesh(groundGeo, materials.grass);
+    const groundGeo = new THREE_Module.PlaneGeometry(opts.grassSize, opts.grassSize);
+    const ground = new THREE_Module.Mesh(groundGeo, materials.grass);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
@@ -169,14 +172,14 @@ function buildCampus(THREE, scene, options) {
     objects.push(femaleHostelBGroup);
 
     // Faculty Buildings
-    const facultyAGroup = createBuilding(opts, materials.brick, materials.white, 'faculty A');
+    const facultyAGroup = createBuilding(opts, materials.brick, materials.white, 'facultyA');
     facultyAGroup.position.set(opts.facultyA.x, opts.facultyA.height / 2, opts.facultyA.z);
     scene.add(facultyAGroup);
     colliders.push({ x: opts.facultyA.x, z: opts.facultyA.z, width: opts.facultyA.depth + 4, depth: opts.facultyA.width + 4 });
     landmarks.push({ name: 'Faculty A', x: opts.facultyA.x, z: opts.facultyA.z });
     objects.push(facultyAGroup);
 
-    const facultyBGroup = createBuilding(opts, materials.brick, materials.white, 'faculty B');
+    const facultyBGroup = createBuilding(opts, materials.brick, materials.white, 'facultyB');
     facultyBGroup.position.set(opts.facultyB.x, opts.facultyB.height / 2, opts.facultyB.z);
     scene.add(facultyBGroup);
     colliders.push({ x: opts.facultyB.x, z: opts.facultyB.z, width: opts.facultyB.depth + 4, depth: opts.facultyB.width + 4 });
@@ -213,15 +216,15 @@ function buildCampus(THREE, scene, options) {
 }
 
 function createWall(opts, material, width, height, length, y, x, z) {
-    const geometry = new THREE.BoxGeometry(width, height, length);
-    const mesh = new THREE.Mesh(geometry, material);
+    const geometry = new THREE_Module.BoxGeometry(width, height, length);
+    const mesh = new THREE_Module.Mesh(geometry, material);
     mesh.position.set(x || 0, height / 2, z || 0);
     mesh.castShadow = true;
     return mesh;
 }
 
 function createBuilding(opts, material, accentMaterial, type) {
-    const group = new THREE.Group();
+    const group = new THREE_Module.Group();
     const scale = opts.buildingScale || 1;
 
     let width, depth, height;
@@ -229,16 +232,16 @@ function createBuilding(opts, material, accentMaterial, type) {
     width = opts[type].width * scale;
     depth = opts[type].depth * scale;
 
-    const bodyGeometry = new THREE.BoxGeometry(width, height, depth);
-    const body = new THREE.Mesh(bodyGeometry, material);
+    const bodyGeometry = new THREE_Module.BoxGeometry(width, height, depth);
+    const body = new THREE_Module.Mesh(bodyGeometry, material);
     body.castShadow = true;
     group.add(body);
 
-    const windowGeometry = new THREE.PlaneGeometry(width * 0.4, 2, 0.1);
+    const windowGeometry = new THREE_Module.PlaneGeometry(width * 0.4, 2, 0.1);
     for (let i = -1; i <= 1; i++) {
         for (let j = -1; j <= 1; j++) {
             if (i !== 0 || j !== 0) {
-                const win = new THREE.Mesh(windowGeometry, accentMaterial);
+                const win = new THREE_Module.Mesh(windowGeometry, accentMaterial);
                 win.position.set((width / 2 + 0.15) * (i > 0 ? 1 : -1), 3 + j * 2, 0);
                 win.rotation.y = 0;
                 group.add(win);
@@ -246,8 +249,8 @@ function createBuilding(opts, material, accentMaterial, type) {
         }
     }
 
-    const roofGeometry = new THREE.BoxGeometry(width, height * 0.3, depth, 1, 1, 1);
-    const roof = new THREE.Mesh(roofGeometry, material);
+    const roofGeometry = new THREE_Module.BoxGeometry(width, height * 0.3, depth, 1, 1, 1);
+    const roof = new THREE_Module.Mesh(roofGeometry, material);
     roof.position.set(0, height + height * 0.15, 0);
     group.add(roof);
 
@@ -255,24 +258,24 @@ function createBuilding(opts, material, accentMaterial, type) {
 }
 
 function createMainGate(opts, materials) {
-    const group = new THREE.Group();
+    const group = new THREE_Module.Group();
 
-    const gatehouseGeo = new THREE.BoxGeometry(opts.gatehouse.width, opts.gatehouse.height, opts.gatehouse.depth);
-    const gatehouse = new THREE.Mesh(gatehouseGeo, materials.brick);
+    const gatehouseGeo = new THREE_Module.BoxGeometry(opts.gatehouse.width, opts.gatehouse.height, opts.gatehouse.depth);
+    const gatehouse = new THREE_Module.Mesh(gatehouseGeo, materials.brick);
     gatehouse.position.set(0, opts.gatehouse.height / 2, -10);
     gatehouse.castShadow = true;
     group.add(gatehouse);
 
-    const barrierGeo = new THREE.BoxGeometry(opts.boomBarrier.width, opts.boomBarrier.height, opts.boomBarrier.depth);
-    const barrier = new THREE.Mesh(barrierGeo, materials.gray);
+    const barrierGeo = new THREE_Module.BoxGeometry(opts.boomBarrier.width, opts.boomBarrier.height, opts.boomBarrier.depth);
+    const barrier = new THREE_Module.Mesh(barrierGeo, materials.gray);
     barrier.position.set(16, opts.boomBarrier.height / 2, -10);
     barrier.castShadow = true;
     group.add(barrier);
 
-    const gateGeo = new THREE.BoxGeometry(4, 3, 1);
-    const leftGate = new THREE.Mesh(gateGeo, materials.concrete);
+    const gateGeo = new THREE_Module.BoxGeometry(4, 3, 1);
+    const leftGate = new THREE_Module.Mesh(gateGeo, materials.concrete);
     leftGate.position.set(-2, 1.5, -9.5);
-    const rightGate = new THREE.Mesh(gateGeo, materials.concrete);
+    const rightGate = new THREE_Module.Mesh(gateGeo, materials.concrete);
     rightGate.position.set(6, 1.5, -9.5);
     group.add(leftGate, rightGate);
 
@@ -280,20 +283,20 @@ function createMainGate(opts, materials) {
 }
 
 function createChapel(opts, materials) {
-    const group = new THREE.Group();
+    const group = new THREE_Module.Group();
 
-    const bodyGeo = new THREE.BoxGeometry(opts.chapel.width, opts.chapel.height, opts.chapel.depth);
-    const body = new THREE.Mesh(bodyGeo, materials.red);
+    const bodyGeo = new THREE_Module.BoxGeometry(opts.chapel.width, opts.chapel.height, opts.chapel.depth);
+    const body = new THREE_Module.Mesh(bodyGeo, materials.red);
     body.castShadow = true;
     group.add(body);
 
-    const towerGeo = new THREE.BoxGeometry(opts.chapel.width * 0.6, opts.chapel.towerHeight, opts.chapel.depth * 0.6);
-    const tower = new THREE.Mesh(towerGeo, materials.gold);
+    const towerGeo = new THREE_Module.BoxGeometry(opts.chapel.width * 0.6, opts.chapel.towerHeight, opts.chapel.depth * 0.6);
+    const tower = new THREE_Module.Mesh(towerGeo, materials.gold);
     tower.position.set(0, opts.chapel.height + opts.chapel.towerHeight / 2, 0);
     group.add(tower);
 
-    const spireGeo = new THREE.CylinderGeometry(0.3, 0.3, 5, 8);
-    const spire = new THREE.Mesh(spireGeo, materials.gold);
+    const spireGeo = new THREE_Module.CylinderGeometry(0.3, 0.3, 5, 8);
+    const spire = new THREE_Module.Mesh(spireGeo, materials.gold);
     spire.position.set(0, opts.chapel.height + opts.chapel.towerHeight + 2.5, 0);
     group.add(spire);
 
@@ -301,15 +304,15 @@ function createChapel(opts, materials) {
 }
 
 function createCafeteria(opts, materials) {
-    const group = new THREE.Group();
+    const group = new THREE_Module.Group();
 
-    const mainGeo = new THREE.BoxGeometry(opts.cafeteria.width, opts.cafeteria.height, opts.cafeteria.depth);
-    const mainBody = new THREE.Mesh(mainGeo, materials.brick);
+    const mainGeo = new THREE_Module.BoxGeometry(opts.cafeteria.width, opts.cafeteria.height, opts.cafeteria.depth);
+    const mainBody = new THREE_Module.Mesh(mainGeo, materials.brick);
     mainBody.castShadow = true;
     group.add(mainBody);
 
-    const outdoorGeo = new THREE.BoxGeometry(opts.cafeteriaOutdoor.width, 0.5, opts.cafeteriaOutdoor.depth);
-    const outdoor = new THREE.Mesh(outdoorGeo, materials.concrete);
+    const outdoorGeo = new THREE_Module.BoxGeometry(opts.cafeteriaOutdoor.width, 0.5, opts.cafeteriaOutdoor.depth);
+    const outdoor = new THREE_Module.Mesh(outdoorGeo, materials.concrete);
     outdoor.position.set(0, 0.3, 5);
     group.add(outdoor);
 
@@ -325,17 +328,17 @@ function createCafeteria(opts, materials) {
 }
 
 function createTable(opts, materials) {
-    const group = new THREE.Group();
+    const group = new THREE_Module.Group();
 
-    const topGeo = new THREE.BoxGeometry(2, 0.2, 1);
-    const top = new THREE.Mesh(topGeo, materials.brown);
+    const topGeo = new THREE_Module.BoxGeometry(2, 0.2, 1);
+    const top = new THREE_Module.Mesh(topGeo, materials.brown);
     top.castShadow = true;
     group.add(top);
 
-    const legGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.3, 6);
+    const legGeo = new THREE_Module.CylinderGeometry(0.1, 0.1, 0.3, 6);
     for (let i = 0; i < 2; i++) {
         for (let j = 0; j < 2; j++) {
-            const leg = new THREE.Mesh(legGeo, materials.brown);
+            const leg = new THREE_Module.Mesh(legGeo, materials.brown);
             leg.position.set((i === 0) ? -0.5 : 0.5, 0.15, (j === 0) ? -0.3 : 0.3);
             leg.castShadow = true;
             group.add(leg);
@@ -346,10 +349,10 @@ function createTable(opts, materials) {
 }
 
 function createSportsField(opts, materials) {
-    const group = new THREE.Group();
+    const group = new THREE_Module.Group();
 
-    const fieldGeo = new THREE.BoxGeometry(opts.sportsField.width, 0.2, opts.sportsField.depth);
-    const field = new THREE.Mesh(fieldGeo, materials.green);
+    const fieldGeo = new THREE_Module.BoxGeometry(opts.sportsField.width, 0.2, opts.sportsField.depth);
+    const field = new THREE_Module.Mesh(fieldGeo, materials.green);
     field.position.set(0, 0.1, 0);
     group.add(field);
 
@@ -357,18 +360,18 @@ function createSportsField(opts, materials) {
     const goalHeight = 4;
     const goalDepth = 1;
 
-    const leftGoalGeo = new THREE.BoxGeometry(goalDepth, goalHeight, goalWidth);
-    const leftGoal = new THREE.Mesh(leftGoalGeo, materials.red);
+    const leftGoalGeo = new THREE_Module.BoxGeometry(goalDepth, goalHeight, goalWidth);
+    const leftGoal = new THREE_Module.Mesh(leftGoalGeo, materials.red);
     leftGoal.position.set(-opts.sportsField.width / 2 - goalDepth / 2 - 1, goalHeight / 2, 0);
     group.add(leftGoal);
 
-    const rightGoalGeo = new THREE.BoxGeometry(goalDepth, goalHeight, goalWidth);
-    const rightGoal = new THREE.Mesh(rightGoalGeo, materials.red);
+    const rightGoalGeo = new THREE_Module.BoxGeometry(goalDepth, goalHeight, goalWidth);
+    const rightGoal = new THREE_Module.Mesh(rightGoalGeo, materials.red);
     rightGoal.position.set(opts.sportsField.width / 2 + goalDepth / 2 + 1, goalHeight / 2, 0);
     group.add(rightGoal);
 
-    const centerCircleGeo = new THREE.CircleGeometry(3, 32);
-    const centerCircle = new THREE.Mesh(centerCircleGeo, materials.white);
+    const centerCircleGeo = new THREE_Module.CircleGeometry(3, 32);
+    const centerCircle = new THREE_Module.Mesh(centerCircleGeo, materials.white);
     centerCircle.rotation.x = -Math.PI / 2;
     centerCircle.position.set(0, 0.11, 0);
     group.add(centerCircle);
@@ -377,22 +380,22 @@ function createSportsField(opts, materials) {
 }
 
 function createHostel(opts, materials, name) {
-    const group = new THREE.Group();
+    const group = new THREE_Module.Group();
 
-    const bodyGeo = new THREE.BoxGeometry(20, 10, 20);
-    const body = new THREE.Mesh(bodyGeo, materials.gray);
+    const bodyGeo = new THREE_Module.BoxGeometry(20, 10, 20);
+    const body = new THREE_Module.Mesh(bodyGeo, materials.gray);
     body.castShadow = true;
     group.add(body);
 
-    const balconyGeo = new THREE.BoxGeometry(22, 0.3, 22);
-    const balcony = new THREE.Mesh(balconyGeo, materials.white);
+    const balconyGeo = new THREE_Module.BoxGeometry(22, 0.3, 22);
+    const balcony = new THREE_Module.Mesh(balconyGeo, materials.white);
     balcony.position.set(0, 5.5, 0);
     group.add(balcony);
 
-    const winGeo = new THREE.PlaneGeometry(2, 1.5, 0.1);
+    const winGeo = new THREE_Module.PlaneGeometry(2, 1.5, 0.1);
     for (let i = -7; i <= 7; i += 3.5) {
         for (let j = -3; j <= 3; j += 3) {
-            const win = new THREE.Mesh(winGeo, materials.white);
+            const win = new THREE_Module.Mesh(winGeo, materials.white);
             win.position.set(i, 3.5 + j, 10.05);
             group.add(win);
         }
@@ -405,23 +408,23 @@ function createPaths(opts, material) {
     const paths = [];
 
     const pathWidth = opts.pathWidth;
-    const pathGeo = new THREE.BoxGeometry(200, 0.3, pathWidth);
-    const mainPath = new THREE.Mesh(pathGeo, material);
+    const pathGeo = new THREE_Module.BoxGeometry(200, 0.3, pathWidth);
+    const mainPath = new THREE_Module.Mesh(pathGeo, material);
     mainPath.position.set(0, 0.15, 0);
     paths.push(mainPath);
 
-    const crossPathGeo = new THREE.BoxGeometry(pathWidth, 0.3, 80);
-    const crossPath = new THREE.Mesh(crossPathGeo, material);
+    const crossPathGeo = new THREE_Module.BoxGeometry(pathWidth, 0.3, 80);
+    const crossPath = new THREE_Module.Mesh(crossPathGeo, material);
     crossPath.position.set(0, 0.15, 0);
     paths.push(crossPath);
 
-    const gatePathGeo = new THREE.BoxGeometry(pathWidth, 0.3, 30);
-    const gatePath = new THREE.Mesh(gatePathGeo, material);
+    const gatePathGeo = new THREE_Module.BoxGeometry(pathWidth, 0.3, 30);
+    const gatePath = new THREE_Module.Mesh(gatePathGeo, material);
     gatePath.position.set(0, 0.15, 100);
     paths.push(gatePath);
 
-    const adminPathGeo = new THREE.BoxGeometry(20, 0.3, pathWidth);
-    const adminPath = new THREE.Mesh(adminPathGeo, material);
+    const adminPathGeo = new THREE_Module.BoxGeometry(20, 0.3, pathWidth);
+    const adminPath = new THREE_Module.Mesh(adminPathGeo, material);
     adminPath.position.set(-60, 0.15, 70);
     paths.push(adminPath);
 
@@ -439,26 +442,26 @@ function createPathColliders(opts) {
 }
 
 function createTrees(opts, materials, scene) {
-    const treeGeometry = new THREE.CylinderGeometry(0.3, 0.5, 3, 8);
-    const trunkGeometry = new THREE.CylinderGeometry(0.1, 0.15, 1.5, 6);
+    const treeGeometry = new THREE_Module.CylinderGeometry(0.3, 0.5, 3, 8);
+    const trunkGeometry = new THREE_Module.CylinderGeometry(0.1, 0.15, 1.5, 6);
 
     const instances = [];
     for (let i = 0; i < opts.treeCount; i++) {
         const x = (Math.random() - 0.5) * 280;
         const z = (Math.random() - 0.5) * 280;
 
-        const tree = new THREE.Group();
+        const tree = new THREE_Module.Group();
 
-        const trunk = new THREE.Mesh(trunkGeometry, materials.brown);
+        const trunk = new THREE_Module.Mesh(trunkGeometry, materials.brown);
         trunk.position.set(0, 0.75, 0);
         tree.add(trunk);
 
-        const foliage = new THREE.Mesh(treeGeometry, materials.green);
+        const foliage = new THREE_Module.Mesh(treeGeometry, materials.green);
         foliage.position.set(0, 2, 0);
         tree.add(foliage);
 
-        const cone = new THREE.ConeGeometry(0.4, 1.5, 6);
-        const topFoliage = new THREE.Mesh(cone, materials.green);
+        const cone = new THREE_Module.ConeGeometry(0.4, 1.5, 6);
+        const topFoliage = new THREE_Module.Mesh(cone, materials.green);
         topFoliage.position.set(0, 4, 0);
         tree.add(topFoliage);
 
@@ -473,24 +476,24 @@ function createTrees(opts, materials, scene) {
 
 function createLampPosts(opts, materials) {
     const posts = [];
-    const postGeo = new THREE.CylinderGeometry(0.15, 0.15, 5, 8);
-    const headGeo = new THREE.CylinderGeometry(0.3, 0.3, 1, 8);
+    const postGeo = new THREE_Module.CylinderGeometry(0.15, 0.15, 5, 8);
+    const headGeo = new THREE_Module.CylinderGeometry(0.3, 0.3, 1, 8);
 
     for (let i = 0; i < opts.lampPostCount; i++) {
         const x = (Math.random() - 0.5) * 260;
         const z = (Math.random() - 0.5) * 260;
 
-        const post = new THREE.Group();
-        const pole = new THREE.Mesh(postGeo, materials.gray);
+        const post = new THREE_Module.Group();
+        const pole = new THREE_Module.Mesh(postGeo, materials.gray);
         pole.position.set(0, 2.5, 0);
         post.add(pole);
 
-        const head = new THREE.Mesh(headGeo, materials.white);
+        const head = new THREE_Module.Mesh(headGeo, materials.white);
         head.position.set(0, 4.5, 0);
         post.add(head);
 
-        const bulbGeo = new THREE.SphereGeometry(0.2, 8, 8);
-        const bulb = new THREE.Mesh(bulbGeo, materials.yellow);
+        const bulbGeo = new THREE_Module.SphereGeometry(0.2, 8, 8);
+        const bulb = new THREE_Module.Mesh(bulbGeo, materials.yellow);
         bulb.position.set(0, 5.5, 0);
         post.add(bulb);
 
@@ -503,25 +506,25 @@ function createLampPosts(opts, materials) {
 
 function createBenches(opts, materials) {
     const benches = [];
-    const seatGeo = new THREE.BoxGeometry(3, 0.2, 0.4);
-    const backGeo = new THREE.BoxGeometry(3, 0.5, 0.1);
-    const legGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.5, 6);
+    const seatGeo = new THREE_Module.BoxGeometry(3, 0.2, 0.4);
+    const backGeo = new THREE_Module.BoxGeometry(3, 0.5, 0.1);
+    const legGeo = new THREE_Module.CylinderGeometry(0.08, 0.08, 0.5, 6);
 
     for (let i = 0; i < opts.benchCount; i++) {
-        const bench = new THREE.Group();
+        const bench = new THREE_Module.Group();
 
-        const seat = new THREE.Mesh(seatGeo, materials.brown);
+        const seat = new THREE_Module.Mesh(seatGeo, materials.brown);
         seat.castShadow = true;
         bench.add(seat);
 
-        const back = new THREE.Mesh(backGeo, materials.brown);
+        const back = new THREE_Module.Mesh(backGeo, materials.brown);
         back.position.set(0, 0.45, -0.3);
         bench.add(back);
 
         for (let j = -1; j <= 1; j += 2) {
-            const frontLeg = new THREE.Mesh(legGeo, materials.brown);
+            const frontLeg = new THREE_Module.Mesh(legGeo, materials.brown);
             frontLeg.position.set(j, 0.25, 0.1);
-            const backLeg = new THREE.Mesh(legGeo, materials.brown);
+            const backLeg = new THREE_Module.Mesh(legGeo, materials.brown);
             backLeg.position.set(j, 0.25, -0.1);
             bench.add(frontLeg, backLeg);
         }
@@ -540,13 +543,13 @@ function createTrack(opts, materials) {
     const trackElements = [];
     const trackWidth = 2;
 
-    const innerGeo = new THREE.BoxGeometry(110, 0.1, trackWidth);
-    const innerTrack = new THREE.Mesh(innerGeo, materials.concrete);
+    const innerGeo = new THREE_Module.BoxGeometry(110, 0.1, trackWidth);
+    const innerTrack = new THREE_Module.Mesh(innerGeo, materials.concrete);
     innerTrack.position.set(0, 0.05, 0);
     trackElements.push(innerTrack);
 
-    const midGeo = new THREE.BoxGeometry(70, 0.1, trackWidth);
-    const midTrack = new THREE.Mesh(midGeo, materials.concrete);
+    const midGeo = new THREE_Module.BoxGeometry(70, 0.1, trackWidth);
+    const midTrack = new THREE_Module.Mesh(midGeo, materials.concrete);
     midTrack.position.set(0, 0.05, 0);
     trackElements.push(midTrack);
 
