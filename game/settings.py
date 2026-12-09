@@ -36,6 +36,8 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
+    'daphne',
+    'channels',
     'django.contrib.staticfiles',
     'rest_framework',
     'core',
@@ -132,5 +134,3 @@ CHANNEL_LAYERS = {
 }
 
 ASGI_APPLICATION = 'game.asgi.application'
-
-INSTALLED_APPS.append('channels')

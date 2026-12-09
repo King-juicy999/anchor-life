@@ -73,21 +73,27 @@ def execute_trade(trade):
     initiator.save()
     recipient.save()
 
-    initiator_inventory = initiator.inventory
-    for item in initiator_items:
-        new_inv_item = InventoryItem.objects.create(
-            inventory=initiator_inventory,
-            item=item.item,
-            quantity=1
-        )
-
     recipient_inventory = recipient.inventory
-    for item in recipient_items:
-        new_inv_item = InventoryItem.objects.create(
+    for item in initiator_items:
+        new_inv_item, created = InventoryItem.objects.get_or_create(
             inventory=recipient_inventory,
             item=item.item,
-            quantity=1
+            defaults={'quantity': 1}
         )
+        if not created:
+            new_inv_item.quantity += 1
+            new_inv_item.save()
+
+    initiator_inventory = initiator.inventory
+    for item in recipient_items:
+        new_inv_item, created = InventoryItem.objects.get_or_create(
+            inventory=initiator_inventory,
+            item=item.item,
+            defaults={'quantity': 1}
+        )
+        if not created:
+            new_inv_item.quantity += 1
+            new_inv_item.save()
 
     trade.status = 'completed'
     trade.save()

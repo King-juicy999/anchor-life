@@ -1,7 +1,6 @@
 from django.test import TestCase
 from django.db import transaction
-from core.models import Player
-from core.models_trade import Item, Inventory, InventoryItem, Trade
+from core.models import Player, Item, Inventory, InventoryItem, Trade
 from core.trading import (
     validate_trade_offer,
     execute_trade,
@@ -78,7 +77,14 @@ class TradeTestCase(TestCase):
 
     def test_validate_trade_invalid_item(self):
         with self.assertRaises(TradeError) as context:
-            validate_trade_offer(self.initiator, self.recipient, [999], 0, [], 0)
+            validate_trade_offer(
+                self.initiator,
+                self.recipient,
+                [999],
+                [self.recipient_item1.id],
+                0,
+                0
+            )
         self.assertIn("Invalid item", str(context.exception))
 
     def test_validate_trade_valid_offer(self):
@@ -86,7 +92,7 @@ class TradeTestCase(TestCase):
             self.initiator,
             self.recipient,
             [self.initiator_item1.id],
-            100,
+            [],
             [self.recipient_item1.id],
             50
         )
@@ -99,6 +105,8 @@ class TradeTestCase(TestCase):
             initiator_money_offered=300,
             recipient_money_offered=200
         )
+        trade.status = 'accepted'
+        trade.save()
 
         original_initiator_money = self.initiator.money
         original_recipient_money = self.recipient.money
@@ -120,6 +128,8 @@ class TradeTestCase(TestCase):
         )
         trade.initiator_offered.add(self.initiator_item1)
         trade.recipient_offered.add(self.recipient_item1)
+        trade.status = 'accepted'
+        trade.save()
 
         execute_trade(trade)
 
@@ -130,17 +140,17 @@ class TradeTestCase(TestCase):
         self.assertEqual(self.initiator.money, 1000 + 200 - 300)
         self.assertEqual(self.recipient.money, 500 + 300 - 200)
 
-        initiator_textbook_count = InventoryItem.objects.filter(
+        initiator_laptop_count = InventoryItem.objects.filter(
             inventory=self.initiator.inventory,
-            item=self.textbook
-        ).count()
-        recipient_laptop_count = InventoryItem.objects.filter(
-            inventory=self.recipient.inventory,
             item=self.laptop
         ).count()
+        recipient_textbook_count = InventoryItem.objects.filter(
+            inventory=self.recipient.inventory,
+            item=self.textbook
+        ).count()
 
-        self.assertEqual(initiator_textbook_count, 1)
-        self.assertEqual(recipient_laptop_count, 1)
+        self.assertEqual(initiator_laptop_count, 1)
+        self.assertEqual(recipient_textbook_count, 1)
 
     def test_cancel_trade(self):
         trade = Trade.objects.create(
@@ -218,6 +228,8 @@ class TradeTestCase(TestCase):
             recipient_money_offered=100
         )
         trade.initiator_offered.add(self.initiator_item2)
+        trade.status = 'accepted'
+        trade.save()
 
         execute_trade(trade)
 
@@ -230,8 +242,8 @@ class TradeTestCase(TestCase):
         self.assertIsNotNone(initiator_item_after)
         self.assertEqual(initiator_item_after.quantity, 4)
 
-        recipient_textbook_after = InventoryItem.objects.filter(
+        recipient_water_after = InventoryItem.objects.filter(
             inventory=self.recipient.inventory,
-            item=self.textbook
+            item=self.water
         )
-        self.assertEqual(recipient_textbook_after.count(), 1)
+        self.assertEqual(recipient_water_after.count(), 1)
