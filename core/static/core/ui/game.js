@@ -1,7 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/controls/OrbitControls.js';
-import { GAME_CONFIG } from './config.js';
+import { GAME_CONFIG, CAMPUS_WIDTH } from './config.js';
 import { buildCampus } from '/static/core/world/campus.js';
+import { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath } from './pathfinding.js';
 
 let player = null;
 let mixer = null;
@@ -17,6 +18,7 @@ let azimuth = 0;
 let isDragging = false;
 let currentAction = null;
 let obstacles = [];
+let campusHalfSize = 0;
 
 let GLTFLoader = null;
 (async () => {
@@ -27,88 +29,6 @@ let GLTFLoader = null;
     console.warn('GLTFLoader failed to load, using capsule fallback');
   }
 })();
-
-class BinaryHeap {
-  constructor() {
-    this.heap = [];
-    this.positionMap = new Map();
-  }
-
-  push(item, priority) {
-    this.heap.push({ item, priority });
-    this.positionMap.set(item, this.heap.length - 1);
-    this.bubbleUp(this.heap.length - 1);
-  }
-
-  pop() {
-    if (this.heap.length === 0) return null;
-    const top = this.heap[0].item;
-    this.positionMap.delete(top);
-    const end = this.heap.pop();
-    if (this.heap.length > 0) {
-      this.heap[0] = end;
-      this.positionMap.set(end.item, 0);
-      this.sinkDown(0);
-    }
-    return top;
-  }
-
-  has(item) {
-    return this.positionMap.has(item);
-  }
-
-  update(item, newPriority) {
-    const idx = this.positionMap.get(item);
-    if (idx === undefined) {
-      this.push(item, newPriority);
-      return;
-    }
-    const oldPriority = this.heap[idx].priority;
-    this.heap[idx].priority = newPriority;
-    if (newPriority < oldPriority) {
-      this.bubbleUp(idx);
-    } else {
-      this.sinkDown(idx);
-    }
-  }
-
-  isEmpty() {
-    return this.heap.length === 0;
-  }
-
-  bubbleUp(idx) {
-    while (idx > 0) {
-      const parentIdx = Math.floor((idx - 1) / 2);
-      if (this.heap[idx].priority >= this.heap[parentIdx].priority) break;
-      [this.heap[idx], this.heap[parentIdx]] = [this.heap[parentIdx], this.heap[idx]];
-      this.positionMap.set(this.heap[idx].item, idx);
-      this.positionMap.set(this.heap[parentIdx].item, parentIdx);
-      idx = parentIdx;
-    }
-  }
-
-  sinkDown(idx) {
-    const length = this.heap.length;
-    while (true) {
-      const leftIdx = 2 * idx + 1;
-      const rightIdx = 2 * idx + 2;
-      let smallest = idx;
-
-      if (leftIdx < length && this.heap[leftIdx].priority < this.heap[smallest].priority) {
-        smallest = leftIdx;
-      }
-      if (rightIdx < length && this.heap[rightIdx].priority < this.heap[smallest].priority) {
-        smallest = rightIdx;
-      }
-      if (smallest === idx) break;
-
-      [this.heap[idx], this.heap[smallest]] = [this.heap[smallest], this.heap[idx]];
-      this.positionMap.set(this.heap[idx].item, idx);
-      this.positionMap.set(this.heap[smallest].item, smallest);
-      idx = smallest;
-    }
-  }
-}
 
 const init = async () => {
   const container = document.getElementById('game-container');
@@ -125,7 +45,7 @@ const init = async () => {
   scene.background = new THREE.Color(0x1a2a4a);
 
   const campusPerimeter = GAME_CONFIG.campus.perimeter;
-  const campusHalfSize = campusPerimeter / 2;
+  campusHalfSize = CAMPUS_WIDTH / 2;
 
   camera = new THREE.PerspectiveCamera(
     60,
@@ -311,246 +231,6 @@ const createCapsule = () => {
   return group;
 };
 
-const isBlocked = (position) => {
-  for (const obs of obstacles) {
-    const distX = Math.abs(position.x - obs.x);
-    const distZ = Math.abs(position.z - obs.z);
-    if (distX < obs.width / 2 + 0.5 && distZ < obs.depth / 2 + 0.5) {
-      return true;
-    }
-  }
-  return false;
-};
-
-const heuristic = (a, b) => {
-  return Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
-};
-
-let cachedGrid = null;
-let cachedGridSize = null;
-
-const buildGrid = (campusHalfSize) => {
-  const gridSize = 1;
-  const cols = Math.ceil(campusHalfSize * 2 / gridSize);
-  const rows = Math.ceil(campusHalfSize * 2 / gridSize);
-
-  const grid = [];
-  for (let i = 0; i < rows; i++) {
-    grid[i] = [];
-    for (let j = 0; j < cols; j++) {
-      const x = (j - cols / 2 + 0.5) * gridSize;
-      const z = (i - rows / 2 + 0.5) * gridSize;
-      grid[i][j] = {
-        x: x,
-        z: z,
-        walkable: !isBlocked(new THREE.Vector3(x, 0, z))
-      };
-    }
-  }
-
-  return grid;
-};
-
-const findPath = (start, target) => {
-  const path = [];
-  const direct = target.clone().sub(start);
-
-  if (direct.length() < 1) return path;
-
-  const steps = Math.ceil(direct.length() * 2);
-  const stepSize = direct.clone().normalize().multiplyScalar(0.5);
-
-  for (let i = 0; i < steps; i++) {
-    const pos = start.clone().add(stepSize.clone().multiplyScalar(i));
-    if (!isBlocked(pos)) {
-      path.push(pos.clone());
-    }
-  }
-
-  if (path.length > 0) path.push(target.clone());
-  return path;
-};
-
-const pathfindingAStar = (start, target) => {
-  const campusHalfSize = GAME_CONFIG.campus.size / 2;
-
-  if (cachedGrid === null || cachedGridSize !== campusHalfSize) {
-    cachedGrid = buildGrid(campusHalfSize);
-    cachedGridSize = campusHalfSize;
-  }
-
-  const grid = cachedGrid;
-  const rows = grid.length;
-  const cols = grid[0].length;
-
-  const startCol = Math.round((start.x + campusHalfSize));
-  const startRow = Math.round((start.z + campusHalfSize));
-  const targetCol = Math.round((target.x + campusHalfSize));
-  const targetRow = Math.round((target.z + campusHalfSize));
-
-  if (startRow < 0 || startRow >= rows || startCol < 0 || startCol >= cols ||
-      targetRow < 0 || targetRow >= rows || targetCol < 0 || targetCol >= cols) {
-    return findPath(start, target);
-  }
-
-  if (!grid[startRow][startCol].walkable || !grid[targetRow][targetCol].walkable) {
-    const direct = target.clone().sub(start);
-    if (direct.length() < 1) return [];
-    const steps = Math.max(10, Math.floor(direct.length() * 2));
-    const stepSize = direct.clone().normalize().multiplyScalar(0.5);
-    const path = [];
-    for (let i = 0; i < steps; i++) {
-      const pos = start.clone().add(stepSize.clone().multiplyScalar(i));
-      if (!isBlocked(pos)) {
-        path.push(pos.clone());
-      }
-    }
-    if (path.length > 0) path.push(target.clone());
-    return path;
-  }
-
-  const openSet = new BinaryHeap();
-  const closedSet = new Set();
-  const cameFrom = {};
-  const gScore = {};
-  const fScore = {};
-
-  const startKey = `${startRow},${startCol}`;
-  gScore[startKey] = 0;
-  openSet.push(startKey, fScore[startKey] = heuristic(start, target));
-
-  while (!openSet.isEmpty()) {
-    const currentKey = openSet.pop();
-    const [cr, cc] = currentKey.split(',').map(Number);
-
-    if (cr === targetRow && cc === targetCol) {
-      const path = [];
-      let current = currentKey;
-      while (current) {
-        const [r, c] = current.split(',').map(Number);
-        path.push(new THREE.Vector3(grid[r][c].x, 0, grid[r][c].z));
-        current = cameFrom[current];
-      }
-      path.reverse();
-      return path;
-    }
-
-    closedSet.add(currentKey);
-
-    const neighbors = [
-      [cr - 1, cc], [cr + 1, cc],
-      [cr, cc - 1], [cr, cc + 1]
-    ];
-
-    for (const [nr, nc] of neighbors) {
-      if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
-
-      const neighborKey = `${nr},${nc}`;
-      if (closedSet.has(neighborKey)) continue;
-
-      const neighbor = grid[nr][nc];
-      if (!neighbor.walkable) continue;
-
-      const tentativeGScore = (gScore[currentKey] ?? Infinity) + heuristic(
-        new THREE.Vector3(grid[cr][cc].x, 0, grid[cr][cc].z),
-        new THREE.Vector3(neighbor.x, 0, neighbor.z)
-      );
-
-      if (tentativeGScore < (gScore[neighborKey] ?? Infinity)) {
-        cameFrom[neighborKey] = currentKey;
-        gScore[neighborKey] = tentativeGScore;
-        fScore[neighborKey] = tentativeGScore + heuristic(
-          new THREE.Vector3(neighbor.x, 0, neighbor.z),
-          target
-        );
-        if (openSet.has(neighborKey)) {
-          openSet.update(neighborKey, fScore[neighborKey]);
-        } else {
-          openSet.push(neighborKey, fScore[neighborKey]);
-        }
-      }
-    }
-  }
-
-  return findPath(start, target);
-};
-
-const findNearestFreeCell = (fromPos) => {
-  const searchRadius = 5;
-  for (let r = 1; r <= searchRadius; r++) {
-    for (let dx = -r; dx <= r; dx++) {
-      for (let dz = -r; dz <= r; dz++) {
-        if (Math.abs(dx) === r || Math.abs(dz) === r) {
-          const pos = new THREE.Vector3(
-            fromPos.x + dx,
-            0,
-            fromPos.z + dz
-          );
-          if (!isBlocked(pos)) {
-            return pos;
-          }
-        }
-      }
-    }
-  }
-  return fromPos.clone();
-};
-
-const smoothPath = (path) => {
-  if (path.length < 2) return path;
-
-  const result = [path[0]];
-  let currentIdx = 0;
-
-  while (currentIdx < path.length - 1) {
-    let bestIdx = currentIdx + 1;
-    let canExtend = true;
-
-    for (let checkIdx = path.length - 1; checkIdx > currentIdx + 1; checkIdx--) {
-      canExtend = true;
-      const start = path[currentIdx];
-      const end = path[checkIdx];
-      const segment = new THREE.Vector3(
-        end.x - start.x,
-        0,
-        end.z - start.z
-      );
-      const segmentLength = segment.length();
-
-      if (segmentLength < 0.01) {
-        canExtend = false;
-        continue;
-      }
-
-      segment.normalize();
-
-      for (let t = 0.25; t < segmentLength; t += 0.25) {
-        const checkPos = new THREE.Vector3(
-          start.x + segment.x * t,
-          0,
-          start.z + segment.z * t
-        );
-        if (isBlocked(checkPos)) {
-          canExtend = false;
-          break;
-        }
-      }
-
-      if (canExtend) {
-        bestIdx = checkIdx;
-        break;
-      }
-    }
-
-    result.push(path[bestIdx]);
-    currentIdx = bestIdx;
-
-    if (bestIdx === path.length - 1) break;
-  }
-
-  return result;
-};
-
 const setupInput = (canvas) => {
   canvas.style.cursor = 'grab';
 
@@ -579,19 +259,19 @@ const setupInput = (canvas) => {
         const start = player.position.clone();
         let targetPoint = intersection.clone();
 
-        if (isBlocked(targetPoint)) {
+        if (isBlocked(targetPoint, obstacles)) {
           const snappedX = Math.round(targetPoint.x);
           const snappedZ = Math.round(targetPoint.z);
           const testPos = new THREE.Vector3(snappedX, 0, snappedZ);
-          if (isBlocked(testPos)) {
-            targetPoint = findNearestFreeCell(start);
+          if (isBlocked(testPos, obstacles)) {
+            targetPoint = findNearestFreeCell(start, obstacles);
           } else {
             targetPoint = testPos;
           }
         }
 
-        const path = pathfindingAStar(start, targetPoint);
-        const smoothed = smoothPath(path);
+        const path = pathfindingAStar(start, targetPoint, obstacles, campusHalfSize);
+        const smoothed = smoothPath(path, obstacles);
 
         if (smoothed.length > 0) {
           targetPath = smoothed;
@@ -700,7 +380,7 @@ const animate = () => {
     const moveSpeed = GAME_CONFIG.moveSpeed;
     const newPos = player.position.clone().add(dir.multiplyScalar(moveSpeed * delta));
 
-    if (!isBlocked(newPos)) {
+    if (!isBlocked(newPos, obstacles)) {
       player.position.copy(newPos);
       player.position.y = 0;
       playAnimation('Walk');
@@ -736,7 +416,7 @@ const animate = () => {
         const moveSpeed = GAME_CONFIG.moveSpeed;
         const newPos = player.position.clone().add(moveDir.multiplyScalar(moveSpeed * delta));
 
-        if (!isBlocked(newPos)) {
+        if (!isBlocked(newPos, obstacles)) {
           player.position.copy(newPos);
           player.position.y = 0;
           playAnimation('Walk');

@@ -1,7 +1,7 @@
-import { CAMPUS_SIZE, CAMPUS_PERIMETER } from '/static/core/ui/config.js';
+import { CAMPUS_WIDTH, CAMPUS_PERIMETER } from '../ui/config.js';
 
 const CONFIG = {
-    campusSize: CAMPUS_SIZE,
+    campusSize: CAMPUS_WIDTH,
     personHeight: 1.7,
     buildingScale: 1,
 
@@ -82,7 +82,7 @@ function buildCampus(THREE, scene, options) {
 
     const wallHeight = 8;
     const wallThickness = 4;
-    const perimeter = CAMPUS_PERIMETER / 2;
+    const perimeter = opts.campusSize / 2;
 
     const walls = [];
     walls.push(createWall(opts, materials.gray, perimeter * 2, wallHeight, wallThickness, 8, 0, perimeter));
