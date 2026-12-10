@@ -28,6 +28,88 @@ let GLTFLoader = null;
   }
 })();
 
+class BinaryHeap {
+  constructor() {
+    this.heap = [];
+    this.positionMap = new Map();
+  }
+
+  push(item, priority) {
+    this.heap.push({ item, priority });
+    this.positionMap.set(item, this.heap.length - 1);
+    this.bubbleUp(this.heap.length - 1);
+  }
+
+  pop() {
+    if (this.heap.length === 0) return null;
+    const top = this.heap[0].item;
+    this.positionMap.delete(top);
+    const end = this.heap.pop();
+    if (this.heap.length > 0) {
+      this.heap[0] = end;
+      this.positionMap.set(end.item, 0);
+      this.sinkDown(0);
+    }
+    return top;
+  }
+
+  has(item) {
+    return this.positionMap.has(item);
+  }
+
+  update(item, newPriority) {
+    const idx = this.positionMap.get(item);
+    if (idx === undefined) {
+      this.push(item, newPriority);
+      return;
+    }
+    const oldPriority = this.heap[idx].priority;
+    this.heap[idx].priority = newPriority;
+    if (newPriority < oldPriority) {
+      this.bubbleUp(idx);
+    } else {
+      this.sinkDown(idx);
+    }
+  }
+
+  isEmpty() {
+    return this.heap.length === 0;
+  }
+
+  bubbleUp(idx) {
+    while (idx > 0) {
+      const parentIdx = Math.floor((idx - 1) / 2);
+      if (this.heap[idx].priority >= this.heap[parentIdx].priority) break;
+      [this.heap[idx], this.heap[parentIdx]] = [this.heap[parentIdx], this.heap[idx]];
+      this.positionMap.set(this.heap[idx].item, idx);
+      this.positionMap.set(this.heap[parentIdx].item, parentIdx);
+      idx = parentIdx;
+    }
+  }
+
+  sinkDown(idx) {
+    const length = this.heap.length;
+    while (true) {
+      const leftIdx = 2 * idx + 1;
+      const rightIdx = 2 * idx + 2;
+      let smallest = idx;
+
+      if (leftIdx < length && this.heap[leftIdx].priority < this.heap[smallest].priority) {
+        smallest = leftIdx;
+      }
+      if (rightIdx < length && this.heap[rightIdx].priority < this.heap[smallest].priority) {
+        smallest = rightIdx;
+      }
+      if (smallest === idx) break;
+
+      [this.heap[idx], this.heap[smallest]] = [this.heap[smallest], this.heap[idx]];
+      this.positionMap.set(this.heap[idx].item, idx);
+      this.positionMap.set(this.heap[smallest].item, smallest);
+      idx = smallest;
+    }
+  }
+}
+
 const init = async () => {
   const container = document.getElementById('game-container');
   const hudName = document.getElementById('player-name');
@@ -42,11 +124,14 @@ const init = async () => {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x1a2a4a);
 
+  const campusPerimeter = GAME_CONFIG.campus.perimeter;
+  const campusHalfSize = campusPerimeter / 2;
+
   camera = new THREE.PerspectiveCamera(
     60,
     container.clientWidth / container.clientHeight,
     0.1,
-    2000
+    GAME_CONFIG.campus.cameraFar
   );
 
   renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -75,10 +160,10 @@ const init = async () => {
   sun.castShadow = true;
   sun.shadow.mapSize.width = 2048;
   sun.shadow.mapSize.height = 2048;
-  sun.shadow.camera.left = -150;
-  sun.shadow.camera.right = 150;
-  sun.shadow.camera.top = 150;
-  sun.shadow.camera.bottom = -150;
+  sun.shadow.camera.left = -campusPerimeter;
+  sun.shadow.camera.right = campusPerimeter;
+  sun.shadow.camera.top = campusPerimeter;
+  sun.shadow.camera.bottom = -campusPerimeter;
   scene.add(sun);
 
   let campus;
@@ -101,13 +186,20 @@ const init = async () => {
     document.body.appendChild(errorDiv);
     throw e;
   }
-  const perimeterWall = 165;
+
+  const shadowArea = campusPerimeter * 1.2;
+  const fogDistance = campusPerimeter * 1.5;
+
+  scene.fog = new THREE.FogExp2(0x1a2a4a, 0.001);
+
+  renderer.setClearColor(0x1a2a4a);
+
   obstacles = [
     ...campus.colliders,
-    { x: 0, z: -perimeterWall, width: 350, depth: 10 },
-    { x: 0, z: perimeterWall, width: 350, depth: 10 },
-    { x: -perimeterWall, z: 0, width: 10, depth: 350 },
-    { x: perimeterWall, z: 0, width: 10, depth: 350 }
+    { x: 0, z: -campusHalfSize, width: 350, depth: 10 },
+    { x: 0, z: campusHalfSize, width: 350, depth: 10 },
+    { x: -campusHalfSize, z: 0, width: 10, depth: 350 },
+    { x: campusHalfSize, z: 0, width: 10, depth: 350 }
   ];
 
   const playerModel = await loadPlayerModel();
@@ -234,9 +326,11 @@ const heuristic = (a, b) => {
   return Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
 };
 
-const buildGrid = (start, target) => {
+let cachedGrid = null;
+let cachedGridSize = null;
+
+const buildGrid = (campusHalfSize) => {
   const gridSize = 1;
-  const campusHalfSize = 165;
   const cols = Math.ceil(campusHalfSize * 2 / gridSize);
   const rows = Math.ceil(campusHalfSize * 2 / gridSize);
 
@@ -244,8 +338,8 @@ const buildGrid = (start, target) => {
   for (let i = 0; i < rows; i++) {
     grid[i] = [];
     for (let j = 0; j < cols; j++) {
-      const x = (j - cols / 2) * gridSize;
-      const z = (i - rows / 2) * gridSize;
+      const x = (j - cols / 2 + 0.5) * gridSize;
+      const z = (i - rows / 2 + 0.5) * gridSize;
       grid[i][j] = {
         x: x,
         z: z,
@@ -278,14 +372,21 @@ const findPath = (start, target) => {
 };
 
 const pathfindingAStar = (start, target) => {
-  const grid = buildGrid(start, target);
+  const campusHalfSize = GAME_CONFIG.campus.size / 2;
+
+  if (cachedGrid === null || cachedGridSize !== campusHalfSize) {
+    cachedGrid = buildGrid(campusHalfSize);
+    cachedGridSize = campusHalfSize;
+  }
+
+  const grid = cachedGrid;
   const rows = grid.length;
   const cols = grid[0].length;
 
-  const startCol = Math.round((start.x + 165) / 1);
-  const startRow = Math.round((start.z + 165) / 1);
-  const targetCol = Math.round((target.x + 165) / 1);
-  const targetRow = Math.round((target.z + 165) / 1);
+  const startCol = Math.round((start.x + campusHalfSize));
+  const startRow = Math.round((start.z + campusHalfSize));
+  const targetCol = Math.round((target.x + campusHalfSize));
+  const targetRow = Math.round((target.z + campusHalfSize));
 
   if (startRow < 0 || startRow >= rows || startCol < 0 || startCol >= cols ||
       targetRow < 0 || targetRow >= rows || targetCol < 0 || targetCol >= cols) {
@@ -308,20 +409,18 @@ const pathfindingAStar = (start, target) => {
     return path;
   }
 
-  const openSet = [];
+  const openSet = new BinaryHeap();
   const closedSet = new Set();
   const cameFrom = {};
   const gScore = {};
   const fScore = {};
 
   const startKey = `${startRow},${startCol}`;
-  openSet.push(startKey);
   gScore[startKey] = 0;
-  fScore[startKey] = heuristic(start, target);
+  openSet.push(startKey, fScore[startKey] = heuristic(start, target));
 
-  while (openSet.length > 0) {
-    openSet.sort((a, b) => (fScore[a] || Infinity) - (fScore[b] || Infinity));
-    const currentKey = openSet.shift();
+  while (!openSet.isEmpty()) {
+    const currentKey = openSet.pop();
     const [cr, cc] = currentKey.split(',').map(Number);
 
     if (cr === targetRow && cc === targetCol) {
@@ -352,20 +451,22 @@ const pathfindingAStar = (start, target) => {
       const neighbor = grid[nr][nc];
       if (!neighbor.walkable) continue;
 
-      const tentativeGScore = (gScore[currentKey] || Infinity) + heuristic(
+      const tentativeGScore = (gScore[currentKey] ?? Infinity) + heuristic(
         new THREE.Vector3(grid[cr][cc].x, 0, grid[cr][cc].z),
         new THREE.Vector3(neighbor.x, 0, neighbor.z)
       );
 
-      if (tentativeGScore < (gScore[neighborKey] || Infinity)) {
+      if (tentativeGScore < (gScore[neighborKey] ?? Infinity)) {
         cameFrom[neighborKey] = currentKey;
         gScore[neighborKey] = tentativeGScore;
         fScore[neighborKey] = tentativeGScore + heuristic(
           new THREE.Vector3(neighbor.x, 0, neighbor.z),
           target
         );
-        if (!openSet.includes(neighborKey)) {
-          openSet.push(neighborKey);
+        if (openSet.has(neighborKey)) {
+          openSet.update(neighborKey, fScore[neighborKey]);
+        } else {
+          openSet.push(neighborKey, fScore[neighborKey]);
         }
       }
     }

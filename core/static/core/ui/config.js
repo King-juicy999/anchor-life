@@ -1,3 +1,7 @@
+// Campus configuration - shared between game, pathfinding, and campus building
+export const CAMPUS_SIZE = 210;
+export const CAMPUS_PERIMETER = 210;
+
 // Game configuration - single source of truth for 3D settings
 export const GAME_CONFIG = {
   // Player model
@@ -16,6 +20,13 @@ export const GAME_CONFIG = {
     minZoom: 2,
     maxZoom: 10,
     resetDelay: 0.1
+  },
+
+  // Campus
+  campus: {
+    perimeter: CAMPUS_PERIMETER,
+    cameraFar: 440,
+    size: CAMPUS_SIZE
   },
 
   // Lighting

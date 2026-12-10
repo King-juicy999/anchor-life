@@ -1,5 +1,7 @@
+import { CAMPUS_SIZE, CAMPUS_PERIMETER } from '/static/core/ui/config.js';
+
 const CONFIG = {
-    campusSize: 300,
+    campusSize: CAMPUS_SIZE,
     personHeight: 1.7,
     buildingScale: 1,
 
@@ -23,11 +25,11 @@ const CONFIG = {
 
     // Male hostels (back right, separated)
     maleHostelA: { x: 150, z: -70, width: 18, depth: 20, height: 10 },
-    maleHostelB: { x: 180, z: -40, width: 18, depth: 20, height: 10 },
+    maleHostelB: { x: 180, z: -50, width: 18, depth: 20, height: 10 },
 
     // Female hostels (back left, separated from males)
     femaleHostelA: { x: -150, z: -70, width: 18, depth: 20, height: 10 },
-    femaleHostelB: { x: -180, z: -40, width: 18, depth: 20, height: 10 },
+    femaleHostelB: { x: -180, z: -50, width: 18, depth: 20, height: 10 },
 
     // Sports field (bottom center)
     sportsField: { x: 0, z: -150, width: 100, depth: 60 },
@@ -47,7 +49,7 @@ const CONFIG = {
 
     // Path width
     pathWidth: 4,
-    grassSize: 300,
+    grassSize: 440,
     treeScale: 1.2,
     benchScale: 0.8
 };
@@ -80,12 +82,13 @@ function buildCampus(THREE, scene, options) {
 
     const wallHeight = 8;
     const wallThickness = 4;
+    const perimeter = CAMPUS_PERIMETER / 2;
 
     const walls = [];
-    walls.push(createWall(opts, materials.gray, wallThickness, wallHeight, opts.grassSize + 30, 8, 150, 0, -wallThickness / 2));
-    walls.push(createWall(opts, materials.gray, wallThickness, wallHeight, opts.grassSize + 30, 8, -150, 0, wallThickness / 2));
-    walls.push(createWall(opts, materials.gray, wallHeight, wallThickness, opts.grassSize + 30, 150, 0, -wallThickness / 2, 0));
-    walls.push(createWall(opts, materials.gray, wallHeight, wallThickness, opts.grassSize + 30, -150, 0, wallThickness / 2, 0));
+    walls.push(createWall(opts, materials.gray, perimeter * 2, wallHeight, wallThickness, 8, 0, perimeter));
+    walls.push(createWall(opts, materials.gray, perimeter * 2, wallHeight, wallThickness, 8, 0, -perimeter));
+    walls.push(createWall(opts, materials.gray, wallThickness, wallHeight, perimeter * 2, 8, perimeter, 0));
+    walls.push(createWall(opts, materials.gray, wallThickness, wallHeight, perimeter * 2, 8, -perimeter, 0));
 
     walls.forEach(w => scene.add(w));
 
@@ -447,8 +450,8 @@ function createTrees(opts, materials, scene) {
 
     const instances = [];
     for (let i = 0; i < opts.treeCount; i++) {
-        const x = (Math.random() - 0.5) * 280;
-        const z = (Math.random() - 0.5) * 280;
+        const x = (Math.random() - 0.5) * opts.grassSize * 0.9;
+        const z = (Math.random() - 0.5) * opts.grassSize * 0.9;
 
         const tree = new THREE_Module.Group();
 
@@ -480,8 +483,8 @@ function createLampPosts(opts, materials) {
     const headGeo = new THREE_Module.CylinderGeometry(0.3, 0.3, 1, 8);
 
     for (let i = 0; i < opts.lampPostCount; i++) {
-        const x = (Math.random() - 0.5) * 260;
-        const z = (Math.random() - 0.5) * 260;
+        const x = (Math.random() - 0.5) * opts.grassSize * 0.9;
+        const z = (Math.random() - 0.5) * opts.grassSize * 0.9;
 
         const post = new THREE_Module.Group();
         const pole = new THREE_Module.Mesh(postGeo, materials.gray);
@@ -529,8 +532,8 @@ function createBenches(opts, materials) {
             bench.add(frontLeg, backLeg);
         }
 
-        const x = (Math.random() - 0.5) * 260;
-        const z = (Math.random() - 0.5) * 260;
+        const x = (Math.random() - 0.5) * opts.grassSize * 0.9;
+        const z = (Math.random() - 0.5) * opts.grassSize * 0.9;
         bench.position.set(x, 0, z);
         bench.rotation.y = (Math.random() - 0.5) * 0.5;
         benches.push(bench);
