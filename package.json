@@ -1,0 +1,13 @@
+{
+  "name": "anchor-life",
+  "version": "1.0.0",
+  "description": "Anchor Life Campus Navigation Game",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/pathfinding.test.mjs",
+    "test:watch": "node --test tests/**/*.test.js --watch"
+  },
+  "devDependencies": {
+    "three": "^0.165.0"
+  }
+}
