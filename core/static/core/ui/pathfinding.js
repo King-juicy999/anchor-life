@@ -1,4 +1,8 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
+let THREE_Module = null;
+
+const initPathfinding = (THREE) => {
+  THREE_Module = THREE;
+};
 
 class BinaryHeap {
   constructor() {
@@ -82,16 +86,21 @@ class BinaryHeap {
   }
 }
 
-const isBlocked = (position, obstacles) => {
+const isBlocked = (position, obstacles, clearance = 0) => {
   for (const obs of obstacles) {
     const distX = Math.abs(position.x - obs.x);
     const distZ = Math.abs(position.z - obs.z);
-    if (distX < obs.width / 2 + 0.5 && distZ < obs.depth / 2 + 0.5) {
+    const safeWidth = obs.width / 2 + 0.5 + clearance;
+    const safeDepth = obs.depth / 2 + 0.5 + clearance;
+    if (distX < safeWidth && distZ < safeDepth) {
       return true;
     }
   }
   return false;
 };
+
+let cachedGrid = null;
+let cachedGridSize = null;
 
 const buildGrid = (campusHalfSize, obstacles) => {
   const gridSize = 1;
@@ -104,10 +113,11 @@ const buildGrid = (campusHalfSize, obstacles) => {
     for (let j = 0; j < cols; j++) {
       const x = (j - cols / 2 + 0.5) * gridSize;
       const z = (i - rows / 2 + 0.5) * gridSize;
+      const vec = new THREE_Module.Vector3(x, 0, z);
       grid[i][j] = {
         x: x,
         z: z,
-        walkable: !isBlocked(new THREE.Vector3(x, 0, z), obstacles)
+        walkable: !isBlocked(vec, obstacles, 0.35)
       };
     }
   }
@@ -116,9 +126,6 @@ const buildGrid = (campusHalfSize, obstacles) => {
 };
 
 const pathfindingAStar = (start, target, obstacles, campusHalfSize) => {
-  let cachedGrid = null;
-  let cachedGridSize = null;
-
   if (cachedGrid === null || cachedGridSize !== campusHalfSize) {
     cachedGrid = buildGrid(campusHalfSize, obstacles);
     cachedGridSize = campusHalfSize;
@@ -147,7 +154,7 @@ const pathfindingAStar = (start, target, obstacles, campusHalfSize) => {
   const gScore = {};
   const fScore = {};
 
-  const heuristic = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
+  const heuristic = (a, b) => Math.abs(a.x - b.x) + Math.abs(b.z - b.z);
 
   const startKey = `${startRow},${startCol}`;
   gScore[startKey] = 0;
@@ -162,7 +169,7 @@ const pathfindingAStar = (start, target, obstacles, campusHalfSize) => {
       let current = currentKey;
       while (current) {
         const [r, c] = current.split(',').map(Number);
-        path.push(new THREE.Vector3(grid[r][c].x, 0, grid[r][c].z));
+        path.push(new THREE_Module.Vector3(grid[r][c].x, 0, grid[r][c].z));
         current = cameFrom[current];
       }
       path.reverse();
@@ -183,15 +190,15 @@ const pathfindingAStar = (start, target, obstacles, campusHalfSize) => {
       if (!neighbor.walkable) continue;
 
       const tentativeGScore = (gScore[currentKey] ?? Infinity) + heuristic(
-        new THREE.Vector3(grid[cr][cc].x, 0, grid[cr][cc].z),
-        new THREE.Vector3(neighbor.x, 0, neighbor.z)
+        new THREE_Module.Vector3(grid[cr][cc].x, 0, grid[cr][cc].z),
+        new THREE_Module.Vector3(neighbor.x, 0, neighbor.z)
       );
 
       if (tentativeGScore < (gScore[neighborKey] ?? Infinity)) {
         cameFrom[neighborKey] = currentKey;
         gScore[neighborKey] = tentativeGScore;
         fScore[neighborKey] = tentativeGScore + heuristic(
-          new THREE.Vector3(neighbor.x, 0, neighbor.z),
+          new THREE_Module.Vector3(neighbor.x, 0, neighbor.z),
           target
         );
         if (openSet.has(neighborKey)) {
@@ -232,7 +239,7 @@ const findNearestFreeCell = (fromPos, obstacles) => {
     for (let dx = -r; dx <= r; dx++) {
       for (let dz = -r; dz <= r; dz++) {
         if (Math.abs(dx) === r || Math.abs(dz) === r) {
-          const pos = new THREE.Vector3(
+          const pos = new THREE_Module.Vector3(
             fromPos.x + dx,
             0,
             fromPos.z + dz
@@ -253,6 +260,8 @@ const smoothPath = (path, obstacles) => {
   const result = [path[0]];
   let currentIdx = 0;
 
+  const CLEARANCE = 0.35;
+
   while (currentIdx < path.length - 1) {
     let bestIdx = currentIdx + 1;
     let canExtend = true;
@@ -261,7 +270,7 @@ const smoothPath = (path, obstacles) => {
       canExtend = true;
       const start = path[currentIdx];
       const end = path[checkIdx];
-      const segment = new THREE.Vector3(
+      const segment = new THREE_Module.Vector3(
         end.x - start.x,
         0,
         end.z - start.z
@@ -275,13 +284,13 @@ const smoothPath = (path, obstacles) => {
 
       segment.normalize();
 
-      for (let t = 0.13; t < segmentLength; t += 0.13) {
-        const checkPos = new THREE.Vector3(
+      for (let t = 0.1; t < segmentLength; t += 0.1) {
+        const checkPos = new THREE_Module.Vector3(
           start.x + segment.x * t,
           0,
           start.z + segment.z * t
         );
-        if (isBlocked(checkPos, obstacles)) {
+        if (isBlocked(checkPos, obstacles, CLEARANCE)) {
           canExtend = false;
           break;
         }
@@ -302,4 +311,4 @@ const smoothPath = (path, obstacles) => {
   return result;
 };
 
-export { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath };
+export { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding };

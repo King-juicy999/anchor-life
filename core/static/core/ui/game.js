@@ -1,8 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/controls/OrbitControls.js';
 import { GAME_CONFIG, CAMPUS_WIDTH } from './config.js';
-import { buildCampus } from '/static/core/world/campus.js';
-import { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath } from './pathfinding.js';
+import { buildCampus } from '../world/campus.js';
+import { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding } from './pathfinding.js';
 
 let player = null;
 let mixer = null;
@@ -31,6 +31,8 @@ let GLTFLoader = null;
 })();
 
 const init = async () => {
+  initPathfinding(THREE);
+
   const container = document.getElementById('game-container');
   const hudName = document.getElementById('player-name');
   const hudMoney = document.getElementById('player-money');
@@ -414,17 +416,27 @@ const animate = () => {
         if (Math.abs(angleDiff) < 0.01) player.rotation.y = angleToTarget;
 
         const moveSpeed = GAME_CONFIG.moveSpeed;
-        const newPos = player.position.clone().add(moveDir.multiplyScalar(moveSpeed * delta));
+        const moveDelta = moveSpeed * delta;
+        const newPos = player.position.clone().add(moveDir.multiplyScalar(moveDelta));
 
-        if (!isBlocked(newPos, obstacles)) {
+        const moveX = new THREE.Vector3(newPos.x, 0, player.position.z);
+        const moveZ = new THREE.Vector3(player.position.x, 0, newPos.z);
+
+        let canMoveX = !isBlocked(moveX, obstacles);
+        let canMoveZ = !isBlocked(moveZ, obstacles);
+
+        if (canMoveX && canMoveZ) {
           player.position.copy(newPos);
-          player.position.y = 0;
-          playAnimation('Walk');
+        } else if (canMoveX) {
+          player.position.x = newPos.x;
+        } else if (canMoveZ) {
+          player.position.z = newPos.z;
         } else {
           targetPath = [];
           isMoving = false;
-          playAnimation('Idle');
         }
+        player.position.y = 0;
+        playAnimation('Walk');
       }
     } else {
       playAnimation('Idle');
