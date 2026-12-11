@@ -30,6 +30,7 @@ let GLTFLoader = null;
 let isRealModel = false;
 let startTime = null;
 let targetAzimuth = 0;
+let hasShownEmptySceneError = false;
 (async () => {
   try {
     const gltfModule = await import('https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js');
@@ -126,7 +127,13 @@ const init = async () => {
 
   renderer.setClearColor(0x1a2a4a);
 
-  obstacles = [...campusResult.colliders];
+  obstacles = [
+    ...campusResult.colliders,
+    { x: 0, z: -campusHalfSize, width: 350, depth: 10 },
+    { x: 0, z: campusHalfSize, width: 350, depth: 10 },
+    { x: -campusHalfSize, z: 0, width: 10, depth: 350 },
+    { x: campusHalfSize, z: 0, width: 10, depth: 350 }
+  ];
 
   const playerModel = await loadPlayerModel();
   player = playerModel.model;
@@ -551,11 +558,12 @@ const animate = () => {
     );
   }
 
+  const triangleCount = renderer.info?.render?.triangles || 0;
+
   // Update debug panel every 10 frames
   framesSinceLastUpdate++;
   if (framesSinceLastUpdate >= 10) {
     framesSinceLastUpdate = 0;
-    const triangleCount = renderer.info?.render?.triangles || 0;
     const callCount = renderer.info?.render?.calls || 0;
     const glbLoaded = GLTFLoader !== null;
 
@@ -606,7 +614,8 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}
   }
 
   const elapsed = (performance.now() - startTime) / 1000;
-  if (elapsed >= 3 && triangleCount === 0) {
+  if (elapsed >= 3 && triangleCount === 0 && !hasShownEmptySceneError) {
+    hasShownEmptySceneError = true;
     showErrorBox(new Error(`Scene drew nothing. Player: (${playerPos.x.toFixed(1)}, ${playerPos.y.toFixed(1)}, ${playerPos.z.toFixed(1)}), Camera: (${cameraPos.x.toFixed(1)}, ${cameraPos.y.toFixed(1)}, ${cameraPos.z.toFixed(1)}), Scene children: ${scene.children.length}`));
   }
 };
