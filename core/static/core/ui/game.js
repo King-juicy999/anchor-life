@@ -17,7 +17,6 @@ let targetPath = [];
 let isMoving = false;
 let azimuth = 0;
 let polarAngle = Math.PI / 4;
-let isDragging = false;
 let currentAction = null;
 let obstacles = [];
 let campusHalfSize = 0;
@@ -28,6 +27,9 @@ let isSprinting = false;
 let debugPanelVisible = true;
 let framesSinceLastUpdate = 0;
 let GLTFLoader = null;
+let isRealModel = false;
+let startTime = null;
+let targetAzimuth = 0;
 (async () => {
   try {
     const gltfModule = await import('https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js');
@@ -124,13 +126,7 @@ const init = async () => {
 
   renderer.setClearColor(0x1a2a4a);
 
-  obstacles = [
-    ...campusResult.colliders,
-    { x: 0, z: -campusHalfSize, width: 350, depth: 10 },
-    { x: 0, z: campusHalfSize, width: 350, depth: 10 },
-    { x: -campusHalfSize, z: 0, width: 10, depth: 350 },
-    { x: campusHalfSize, z: 0, width: 10, depth: 350 }
-  ];
+  obstacles = [...campusResult.colliders];
 
   const playerModel = await loadPlayerModel();
   player = playerModel.model;
@@ -202,6 +198,7 @@ const loadPlayerData = async () => {
 const loadPlayerModel = async () => {
   if (!GLTFLoader) {
     console.warn('GLTFLoader not available, using capsule placeholder');
+    isRealModel = false;
     return { model: createCapsule(), mixer: null, actions: {} };
   }
 
@@ -218,6 +215,8 @@ const loadPlayerModel = async () => {
       }
     });
 
+    isRealModel = true;
+
     if (gltf.animations && gltf.animations.length > 0) {
       const mixers = new THREE.AnimationMixer(model);
       const actns = {};
@@ -232,6 +231,7 @@ const loadPlayerModel = async () => {
     return { model, mixer: null, actions: {} };
   } catch (e) {
     console.warn('Player model not found, using capsule placeholder');
+    isRealModel = false;
     return { model: createCapsule(), mixer: null, actions: {} };
   }
 };
@@ -270,6 +270,8 @@ const setupInput = (canvas) => {
   });
 
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+  let isCameraRotating = false;
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button === 0) {
@@ -313,9 +315,19 @@ const setupInput = (canvas) => {
         targetPosition = null;
         isMoving = false;
       }
-    } else if (e.button === 2) {
-      isDragging = true;
+    } else if (e.button === 1 || e.button === 2) {
+      isCameraRotating = true;
     }
+  });
+
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.button === 1 || e.button === 2) {
+      isCameraRotating = false;
+    }
+  });
+
+  canvas.addEventListener('pointercancel', () => {
+    isCameraRotating = false;
   });
 
   canvas.addEventListener('wheel', (e) => {
@@ -328,19 +340,20 @@ const setupInput = (canvas) => {
     GAME_CONFIG.camera.distance = newDistance;
   }, { passive: false });
 
-canvas.addEventListener('mousemove', (e) => {
-    azimuth += e.movementX * 0.01;
-    polarAngle = Math.max(0.1, Math.min(Math.PI / 2 - 0.1, polarAngle - e.movementY * 0.01));
-  });
-
-  canvas.addEventListener('mouseup', () => {
-    isDragging = false;
+  canvas.addEventListener('mousemove', (e) => {
+    if (!isCameraRotating) return;
+    targetAzimuth += e.movementX * 0.01;
+    const newPolarAngle = Math.max(0.1, Math.min(Math.PI / 2 - 0.1, polarAngle - e.movementY * 0.01));
+    if (isFinite(newPolarAngle)) {
+      polarAngle = newPolarAngle;
+    }
   });
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'c' || e.key === 'C') {
       azimuth = 0;
       polarAngle = Math.PI / 4;
+      targetAzimuth = 0;
     }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       isSprinting = true;
@@ -406,6 +419,8 @@ const playAnimation = (name) => {
 
 const animate = () => {
   requestAnimationFrame(animate);
+
+  if (!startTime) startTime = performance.now();
 
   const delta = clock.getDelta();
 
@@ -523,10 +538,12 @@ const animate = () => {
   if (playerNaN) {
     player.position.copy(campus.spawnPoint);
     player.position.y = 0;
+    verticalVelocity = 0;
   }
   if (cameraNaN) {
     polarAngle = Math.PI / 4;
     azimuth = 0;
+    targetAzimuth = 0;
     camera.position.set(
       playerPos.x + GAME_CONFIG.camera.distance * Math.sin(polarAngle) * Math.cos(azimuth),
       playerPos.y + GAME_CONFIG.camera.distance * Math.cos(polarAngle),
@@ -541,7 +558,6 @@ const animate = () => {
     const triangleCount = renderer.info?.render?.triangles || 0;
     const callCount = renderer.info?.render?.calls || 0;
     const glbLoaded = GLTFLoader !== null;
-    const isRealPlayer = !!(player && player.model !== undefined);
 
     let display = `
 FPS: ${Math.round(1 / delta)}
@@ -551,7 +567,7 @@ Scene children: ${scene.children.length}
 Render calls: ${callCount}
 Triangles: ${triangleCount}
 GLTF loaded: ${glbLoaded}
-Player: ${isRealPlayer ? 'GLB' : 'Capsule'}
+Player: ${isRealModel ? 'GLB' : 'Capsule'}
 `;
 
     // Show NaN warnings
@@ -566,14 +582,19 @@ Player: ${isRealPlayer ? 'GLB' : 'Capsule'}
   // Note: keydown handler is registered separately below
 
   const targetDistance = GAME_CONFIG.camera.distance;
-  const camX = playerPos.x + targetDistance * Math.sin(polarAngle) * Math.cos(azimuth);
-  const camZ = playerPos.z + targetDistance * Math.sin(polarAngle) * Math.sin(azimuth);
-  const camY = playerPos.y + targetDistance * Math.cos(polarAngle);
+  const targetCamX = playerPos.x + targetDistance * Math.sin(polarAngle) * Math.cos(targetAzimuth);
+  const targetCamZ = playerPos.z + targetDistance * Math.sin(polarAngle) * Math.sin(targetAzimuth);
+  const targetCamY = playerPos.y + targetDistance * Math.cos(polarAngle);
 
-  camera.position.lerp(
-    new THREE.Vector3(camX, camY, camZ),
-    0.1
-  );
+  const smoothFactor = 1 - Math.exp(-delta * 10);
+  const camX = THREE.MathUtils.lerp(camera.position.x, targetCamX, smoothFactor);
+  const camZ = THREE.MathUtils.lerp(camera.position.z, targetCamZ, smoothFactor);
+  const camY = THREE.MathUtils.lerp(camera.position.y, targetCamY, smoothFactor);
+
+  const easeFactor = 1 - Math.exp(-delta * 10);
+  azimuth = THREE.MathUtils.lerp(azimuth, targetAzimuth, easeFactor);
+
+  camera.position.set(camX, camY, camZ);
   camera.lookAt(playerPos.x, playerPos.y + 1.2, playerPos.z);
 
   try {
@@ -582,6 +603,11 @@ Player: ${isRealPlayer ? 'GLB' : 'Capsule'}
     }
   } catch (e) {
     showErrorBox(e);
+  }
+
+  const elapsed = (performance.now() - startTime) / 1000;
+  if (elapsed >= 3 && triangleCount === 0) {
+    showErrorBox(new Error(`Scene drew nothing. Player: (${playerPos.x.toFixed(1)}, ${playerPos.y.toFixed(1)}, ${playerPos.z.toFixed(1)}), Camera: (${cameraPos.x.toFixed(1)}, ${cameraPos.y.toFixed(1)}, ${cameraPos.z.toFixed(1)}), Scene children: ${scene.children.length}`));
   }
 };
 
