@@ -66,6 +66,7 @@ function buildCampus(THREE, scene, options) {
         concrete: new THREE_Module.MeshLambertMaterial({ color: 0x8a8a8a }),
         brick: new THREE_Module.MeshLambertMaterial({ color: 0xa05242 }),
         white: new THREE_Module.MeshLambertMaterial({ color: 0xffffff }),
+        gray: new THREE_Module.MeshLambertMaterial({ color: 0x696969 }),
         green: new THREE_Module.MeshLambertMaterial({ color: 0x228b22 }),
         brown: new THREE_Module.MeshLambertMaterial({ color: 0x8b4513 }),
         red: new THREE_Module.MeshLambertMaterial({ color: 0xb22222 }),
@@ -211,158 +212,266 @@ function buildCampus(THREE, scene, options) {
     track.forEach(t => scene.add(t));
 
     return {
-        colliders,
-        landmarks,
-        objects,
-        spawnPoint
+        spawnPoint: spawnPoint,
+        colliders: colliders,
+        landmarks: landmarks
     };
 }
 
-function createWall(opts, material, length, height, thickness, detailSegments, offsetX, offsetZ) {
-    const wallGeo = new THREE_Module.BoxGeometry(length, height, thickness);
-    const wall = new THREE_Module.Mesh(wallGeo, material);
-    wall.position.set(offsetX, height / 2, offsetZ);
-    wall.castShadow = true;
-    wall.receiveShadow = true;
-    return wall;
+function createWall(opts, material, width, height, length, y, x, z) {
+    const geometry = new THREE_Module.BoxGeometry(width, height, length);
+    const mesh = new THREE_Module.Mesh(geometry, material);
+    mesh.position.set(x || 0, height / 2, z || 0);
+    mesh.castShadow = true;
+    return mesh;
+}
+
+function createBuilding(opts, material, accentMaterial, type) {
+    const group = new THREE_Module.Group();
+    const scale = opts.buildingScale || 1;
+
+    let width, depth, height;
+    height = opts[type].height * scale;
+    width = opts[type].width * scale;
+    depth = opts[type].depth * scale;
+
+    const bodyGeometry = new THREE_Module.BoxGeometry(width, height, depth);
+    const body = new THREE_Module.Mesh(bodyGeometry, material);
+    body.castShadow = true;
+    group.add(body);
+
+    const windowGeometry = new THREE_Module.PlaneGeometry(width * 0.4, 2, 0.1);
+    for (let i = -1; i <= 1; i++) {
+        for (let j = -1; j <= 1; j++) {
+            if (i !== 0 || j !== 0) {
+                const win = new THREE_Module.Mesh(windowGeometry, accentMaterial);
+                win.position.set((width / 2 + 0.15) * (i > 0 ? 1 : -1), 3 + j * 2, 0);
+                win.rotation.y = 0;
+                group.add(win);
+            }
+        }
+    }
+
+    const roofGeometry = new THREE_Module.BoxGeometry(width, height * 0.3, depth, 1, 1, 1);
+    const roof = new THREE_Module.Mesh(roofGeometry, material);
+    roof.position.set(0, height + height * 0.15, 0);
+    group.add(roof);
+
+    return group;
 }
 
 function createMainGate(opts, materials) {
-    const gateGroup = new THREE_Module.Group();
+    const group = new THREE_Module.Group();
 
     const gatehouseGeo = new THREE_Module.BoxGeometry(opts.gatehouse.width, opts.gatehouse.height, opts.gatehouse.depth);
     const gatehouse = new THREE_Module.Mesh(gatehouseGeo, materials.brick);
     gatehouse.position.set(0, opts.gatehouse.height / 2, -10);
     gatehouse.castShadow = true;
-    gatehouse.receiveShadow = true;
-    gateGroup.add(gatehouse);
+    group.add(gatehouse);
 
     const barrierGeo = new THREE_Module.BoxGeometry(opts.boomBarrier.width, opts.boomBarrier.height, opts.boomBarrier.depth);
     const barrier = new THREE_Module.Mesh(barrierGeo, materials.gray);
     barrier.position.set(16, opts.boomBarrier.height / 2, -10);
     barrier.castShadow = true;
-    barrier.receiveShadow = true;
-    gateGroup.add(barrier);
+    group.add(barrier);
 
-    return gateGroup;
+    const gateGeo = new THREE_Module.BoxGeometry(4, 3, 1);
+    const leftGate = new THREE_Module.Mesh(gateGeo, materials.concrete);
+    leftGate.position.set(-2, 1.5, -9.5);
+    const rightGate = new THREE_Module.Mesh(gateGeo, materials.concrete);
+    rightGate.position.set(6, 1.5, -9.5);
+    group.add(leftGate, rightGate);
+
+    return group;
 }
 
 function createChapel(opts, materials) {
-    const chapelGroup = new THREE_Module.Group();
+    const group = new THREE_Module.Group();
 
-    const chapelBodyGeo = new THREE_Module.BoxGeometry(opts.chapel.width, opts.chapel.height, opts.chapel.depth);
-    const chapelBody = new THREE_Module.Mesh(chapelBodyGeo, materials.brick);
-    chapelBody.position.set(opts.chapel.x, opts.chapel.height / 2, opts.chapel.z);
-    chapelBody.castShadow = true;
-    chapelBody.receiveShadow = true;
-    chapelGroup.add(chapelBody);
+    const bodyGeo = new THREE_Module.BoxGeometry(opts.chapel.width, opts.chapel.height, opts.chapel.depth);
+    const body = new THREE_Module.Mesh(bodyGeo, materials.red);
+    body.castShadow = true;
+    group.add(body);
 
-    const towerGeo = new THREE_Module.BoxGeometry(8, opts.chapel.towerHeight, 8);
-    const tower = new THREE_Module.Mesh(towerGeo, materials.brick);
-    tower.position.set(opts.chapel.x, opts.chapel.height / 2 + opts.chapel.towerHeight / 2, opts.chapel.z);
-    tower.castShadow = true;
-    tower.receiveShadow = true;
-    chapelGroup.add(tower);
+    const towerGeo = new THREE_Module.BoxGeometry(opts.chapel.width * 0.6, opts.chapel.towerHeight, opts.chapel.depth * 0.6);
+    const tower = new THREE_Module.Mesh(towerGeo, materials.gold);
+    tower.position.set(0, opts.chapel.height + opts.chapel.towerHeight / 2, 0);
+    group.add(tower);
 
-    return chapelGroup;
+    const spireGeo = new THREE_Module.CylinderGeometry(0.3, 0.3, 5, 8);
+    const spire = new THREE_Module.Mesh(spireGeo, materials.gold);
+    spire.position.set(0, opts.chapel.height + opts.chapel.towerHeight + 2.5, 0);
+    group.add(spire);
+
+    return group;
 }
 
 function createCafeteria(opts, materials) {
-    const cafeteriaGroup = new THREE_Module.Group();
+    const group = new THREE_Module.Group();
 
-    const cafeteriaBodyGeo = new THREE_Module.BoxGeometry(opts.cafeteria.width, opts.cafeteria.height, opts.cafeteria.depth);
-    const cafeteriaBody = new THREE_Module.Mesh(cafeteriaBodyGeo, materials.brick);
-    cafeteriaBody.position.set(opts.cafeteria.x, opts.cafeteria.height / 2, opts.cafeteria.z);
-    cafeteriaBody.castShadow = true;
-    cafeteriaBody.receiveShadow = true;
-    cafeteriaGroup.add(cafeteriaBody);
+    const mainGeo = new THREE_Module.BoxGeometry(opts.cafeteria.width, opts.cafeteria.height, opts.cafeteria.depth);
+    const mainBody = new THREE_Module.Mesh(mainGeo, materials.brick);
+    mainBody.castShadow = true;
+    group.add(mainBody);
 
-    return cafeteriaGroup;
+    const outdoorGeo = new THREE_Module.BoxGeometry(opts.cafeteriaOutdoor.width, 0.5, opts.cafeteriaOutdoor.depth);
+    const outdoor = new THREE_Module.Mesh(outdoorGeo, materials.concrete);
+    outdoor.position.set(0, 0.3, 5);
+    group.add(outdoor);
+
+    for (let i = -3; i <= 3; i += 2) {
+        for (let j = -2; j <= 2; j += 2) {
+            const table = createTable(opts, materials);
+            table.position.set(i, 0.35, 7 + j);
+            group.add(table);
+        }
+    }
+
+    return group;
+}
+
+function createTable(opts, materials) {
+    const group = new THREE_Module.Group();
+
+    const topGeo = new THREE_Module.BoxGeometry(2, 0.2, 1);
+    const top = new THREE_Module.Mesh(topGeo, materials.brown);
+    top.castShadow = true;
+    group.add(top);
+
+    const legGeo = new THREE_Module.CylinderGeometry(0.1, 0.1, 0.3, 6);
+    for (let i = 0; i < 2; i++) {
+        for (let j = 0; j < 2; j++) {
+            const leg = new THREE_Module.Mesh(legGeo, materials.brown);
+            leg.position.set((i === 0) ? -0.5 : 0.5, 0.15, (j === 0) ? -0.3 : 0.3);
+            leg.castShadow = true;
+            group.add(leg);
+        }
+    }
+
+    return group;
 }
 
 function createSportsField(opts, materials) {
-    const fieldGroup = new THREE_Module.Group();
+    const group = new THREE_Module.Group();
 
-    const fieldGeo = new THREE_Module.BoxGeometry(opts.sportsField.width, 8, opts.sportsField.depth);
-    const field = new THREE_Module.Mesh(fieldGeo, materials.concrete);
-    field.position.set(0, 4, 0);
-    field.castShadow = true;
-    field.receiveShadow = true;
-    fieldGroup.add(field);
+    const fieldGeo = new THREE_Module.BoxGeometry(opts.sportsField.width, 0.2, opts.sportsField.depth);
+    const field = new THREE_Module.Mesh(fieldGeo, materials.green);
+    field.position.set(0, 0.1, 0);
+    group.add(field);
 
-    return fieldGroup;
+    const goalWidth = 3;
+    const goalHeight = 4;
+    const goalDepth = 1;
+
+    const leftGoalGeo = new THREE_Module.BoxGeometry(goalDepth, goalHeight, goalWidth);
+    const leftGoal = new THREE_Module.Mesh(leftGoalGeo, materials.red);
+    leftGoal.position.set(-opts.sportsField.width / 2 - goalDepth / 2 - 1, goalHeight / 2, 0);
+    group.add(leftGoal);
+
+    const rightGoalGeo = new THREE_Module.BoxGeometry(goalDepth, goalHeight, goalWidth);
+    const rightGoal = new THREE_Module.Mesh(rightGoalGeo, materials.red);
+    rightGoal.position.set(opts.sportsField.width / 2 + goalDepth / 2 + 1, goalHeight / 2, 0);
+    group.add(rightGoal);
+
+    const centerCircleGeo = new THREE_Module.CircleGeometry(3, 32);
+    const centerCircle = new THREE_Module.Mesh(centerCircleGeo, materials.white);
+    centerCircle.rotation.x = -Math.PI / 2;
+    centerCircle.position.set(0, 0.11, 0);
+    group.add(centerCircle);
+
+    return group;
 }
 
-function createHostel(opts, materials, type) {
-    const hostelGroup = new THREE_Module.Group();
+function createHostel(opts, materials, name) {
+    const group = new THREE_Module.Group();
 
-    const hostelGeo = new THREE_Module.BoxGeometry(opts[`maleHostelA`].width, opts[`maleHostelA`].height, opts[`maleHostelA`].depth);
-    const hostel = new THREE_Module.Mesh(hostelGeo, materials.brick);
-    hostel.position.set(0, opts[`maleHostelA`].height / 2, 0);
-    hostel.castShadow = true;
-    hostel.receiveShadow = true;
-    hostelGroup.add(hostel);
+    const bodyGeo = new THREE_Module.BoxGeometry(20, 10, 20);
+    const body = new THREE_Module.Mesh(bodyGeo, materials.gray);
+    body.castShadow = true;
+    group.add(body);
 
-    return hostelGroup;
+    const balconyGeo = new THREE_Module.BoxGeometry(22, 0.3, 22);
+    const balcony = new THREE_Module.Mesh(balconyGeo, materials.white);
+    balcony.position.set(0, 5.5, 0);
+    group.add(balcony);
+
+    const winGeo = new THREE_Module.PlaneGeometry(2, 1.5, 0.1);
+    for (let i = -7; i <= 7; i += 3.5) {
+        for (let j = -3; j <= 3; j += 3) {
+            const win = new THREE_Module.Mesh(winGeo, materials.white);
+            win.position.set(i, 3.5 + j, 10.05);
+            group.add(win);
+        }
+    }
+
+    return group;
 }
 
 function createPaths(opts, material) {
     const paths = [];
 
-    // Main path
-    const pathGeo = new THREE_Module.BoxGeometry(opts.pathWidth, 8, opts.grassSize);
-    const path = new THREE_Module.Mesh(pathGeo, material);
-    path.position.set(0, 4, 0);
-    path.castShadow = true;
-    path.receiveShadow = true;
-    paths.push(path);
+    const pathWidth = opts.pathWidth;
+    const pathGeo = new THREE_Module.BoxGeometry(200, 0.3, pathWidth);
+    const mainPath = new THREE_Module.Mesh(pathGeo, material);
+    mainPath.position.set(0, 0.15, 0);
+    paths.push(mainPath);
+
+    const crossPathGeo = new THREE_Module.BoxGeometry(pathWidth, 0.3, 80);
+    const crossPath = new THREE_Module.Mesh(crossPathGeo, material);
+    crossPath.position.set(0, 0.15, 0);
+    paths.push(crossPath);
+
+    const gatePathGeo = new THREE_Module.BoxGeometry(pathWidth, 0.3, 30);
+    const gatePath = new THREE_Module.Mesh(gatePathGeo, material);
+    gatePath.position.set(0, 0.15, 100);
+    paths.push(gatePath);
+
+    const adminPathGeo = new THREE_Module.BoxGeometry(20, 0.3, pathWidth);
+    const adminPath = new THREE_Module.Mesh(adminPathGeo, material);
+    adminPath.position.set(-60, 0.15, 70);
+    paths.push(adminPath);
 
     return paths;
 }
 
 function createPathColliders(opts) {
     const colliders = [];
+    const pathWidth = opts.pathWidth;
 
-    // Outer perimeter path collider
-    colliders.push({ x: 0, z: -150, width: opts.sportsField.width, depth: 10 });
-    // Inner path collider
-    colliders.push({ x: 0, z: -140, width: opts.sportsField.width, depth: 10 });
+    colliders.push({ x: -30, z: 0, width: 200, depth: pathWidth + 2 });
+    colliders.push({ x: 0, z: -40, width: pathWidth + 2, depth: 80 });
 
     return colliders;
 }
 
 function createTrees(opts, materials, scene) {
+    const treeGeometry = new THREE_Module.CylinderGeometry(0.3, 0.5, 3, 8);
+    const trunkGeometry = new THREE_Module.CylinderGeometry(0.1, 0.15, 1.5, 6);
+
     const instances = [];
-
     for (let i = 0; i < opts.treeCount; i++) {
-        const treeGroup = new THREE_Module.Group();
+        const x = (Math.random() - 0.5) * opts.grassSize * 0.9;
+        const z = (Math.random() - 0.5) * opts.grassSize * 0.9;
 
-        const trunkGeo = new THREE_Module.CylinderGeometry(0.5, 0.5, 3, 16);
-        const trunk = new THREE_Module.Mesh(trunkGeo, materials.brown);
-        trunk.position.set(
-            (Math.random() - 0.5) * opts.grassSize,
-            1.5,
-            (Math.random() - 0.5) * opts.grassSize
-        );
-        trunk.castShadow = true;
-        trunk.receiveShadow = true;
-        treeGroup.add(trunk);
+        const tree = new THREE_Module.Group();
 
-        const leavesGeo = new THREE_Module.SphereGeometry(1.5, 16, 16);
-        const leaves = new THREE_Module.Mesh(leavesGeo, materials.green);
-        leaves.position.set(0, 2.5, 0);
-        leaves.castShadow = true;
-        leaves.receiveShadow = true;
-        treeGroup.add(leaves);
+        const trunk = new THREE_Module.Mesh(trunkGeometry, materials.brown);
+        trunk.position.set(0, 0.75, 0);
+        tree.add(trunk);
 
-        treeGroup.position.set(
-            (Math.random() - 0.5) * opts.grassSize,
-            0,
-            (Math.random() - 0.5) * opts.grassSize
-        );
+        const foliage = new THREE_Module.Mesh(treeGeometry, materials.green);
+        foliage.position.set(0, 2, 0);
+        tree.add(foliage);
 
-        scene.add(treeGroup);
-        instances.push(treeGroup);
+        const cone = new THREE_Module.ConeGeometry(0.4, 1.5, 6);
+        const topFoliage = new THREE_Module.Mesh(cone, materials.green);
+        topFoliage.position.set(0, 4, 0);
+        tree.add(topFoliage);
+
+        tree.position.set(x, 0, z);
+        tree.scale.setScalar(opts.treeScale * (0.7 + Math.random() * 0.6));
+        scene.add(tree);
+        instances.push(tree);
     }
 
     return instances;
@@ -370,36 +479,29 @@ function createTrees(opts, materials, scene) {
 
 function createLampPosts(opts, materials) {
     const posts = [];
+    const postGeo = new THREE_Module.CylinderGeometry(0.15, 0.15, 5, 8);
+    const headGeo = new THREE_Module.CylinderGeometry(0.3, 0.3, 1, 8);
 
     for (let i = 0; i < opts.lampPostCount; i++) {
-        const postGroup = new THREE_Module.Group();
+        const x = (Math.random() - 0.5) * opts.grassSize * 0.9;
+        const z = (Math.random() - 0.5) * opts.grassSize * 0.9;
 
-        const postGeo = new THREE_Module.CylinderGeometry(0.2, 0.2, 4, 16);
-        const post = new THREE_Module.Mesh(postGeo, materials.gray);
-        post.position.set(
-            (Math.random() - 0.5) * opts.grassSize,
-            2,
-            (Math.random() - 0.5) * opts.grassSize
-        );
-        post.castShadow = true;
-        post.receiveShadow = true;
-        postGroup.add(post);
+        const post = new THREE_Module.Group();
+        const pole = new THREE_Module.Mesh(postGeo, materials.gray);
+        pole.position.set(0, 2.5, 0);
+        post.add(pole);
 
-        const shadeGeo = new THREE_Module.SphereGeometry(0.8, 16, 16);
-        const shade = new THREE_Module.Mesh(shadeGeo, materials.yellow);
-        shade.position.set(0, 3.5, 0);
-        shade.castShadow = true;
-        shade.receiveShadow = true;
-        postGroup.add(shade);
+        const head = new THREE_Module.Mesh(headGeo, materials.white);
+        head.position.set(0, 4.5, 0);
+        post.add(head);
 
-        postGroup.position.set(
-            (Math.random() - 0.5) * opts.grassSize,
-            0,
-            (Math.random() - 0.5) * opts.grassSize
-        );
+        const bulbGeo = new THREE_Module.SphereGeometry(0.2, 8, 8);
+        const bulb = new THREE_Module.Mesh(bulbGeo, materials.yellow);
+        bulb.position.set(0, 5.5, 0);
+        post.add(bulb);
 
-        scene.add(postGroup);
-        posts.push(postGroup);
+        post.position.set(x, 0, z);
+        posts.push(post);
     }
 
     return posts;
@@ -407,33 +509,54 @@ function createLampPosts(opts, materials) {
 
 function createBenches(opts, materials) {
     const benches = [];
+    const seatGeo = new THREE_Module.BoxGeometry(3, 0.2, 0.4);
+    const backGeo = new THREE_Module.BoxGeometry(3, 0.5, 0.1);
+    const legGeo = new THREE_Module.CylinderGeometry(0.08, 0.08, 0.5, 6);
 
     for (let i = 0; i < opts.benchCount; i++) {
-        const benchGroup = new THREE_Module.Group();
+        const bench = new THREE_Module.Group();
 
-        const benchSeatGeo = new THREE_Module.BoxGeometry(2, 0.5, 1);
-        const benchSeat = new THREE_Module.Mesh(benchSeatGeo, materials.brown);
-        benchSeat.position.set(0, 0.25, 0);
-        benchSeat.castShadow = true;
-        benchSeat.receiveShadow = true;
-        benchGroup.add(benchSeat);
+        const seat = new THREE_Module.Mesh(seatGeo, materials.brown);
+        seat.castShadow = true;
+        bench.add(seat);
 
-        const benchBackGeo = new THREE_Module.BoxGeometry(2, 1.5, 0.3);
-        const benchBack = new THREE_Module.Mesh(benchBackGeo, materials.brown);
-        benchBack.position.set(0, 1, -0.6);
-        benchBack.castShadow = true;
-        benchBack.receiveShadow = true;
-        benchGroup.add(benchBack);
+        const back = new THREE_Module.Mesh(backGeo, materials.brown);
+        back.position.set(0, 0.45, -0.3);
+        bench.add(back);
 
-        benchGroup.position.set(
-            (Math.random() - 0.5) * (opts.grassSize - 40),
-            0,
-            (Math.random() - 0.5) * (opts.grassSize - 40)
-        );
+        for (let j = -1; j <= 1; j += 2) {
+            const frontLeg = new THREE_Module.Mesh(legGeo, materials.brown);
+            frontLeg.position.set(j, 0.25, 0.1);
+            const backLeg = new THREE_Module.Mesh(legGeo, materials.brown);
+            backLeg.position.set(j, 0.25, -0.1);
+            bench.add(frontLeg, backLeg);
+        }
 
-        scene.add(benchGroup);
-        benches.push(benchGroup);
+        const x = (Math.random() - 0.5) * opts.grassSize * 0.9;
+        const z = (Math.random() - 0.5) * opts.grassSize * 0.9;
+        bench.position.set(x, 0, z);
+        bench.rotation.y = (Math.random() - 0.5) * 0.5;
+        benches.push(bench);
     }
 
     return benches;
 }
+
+function createTrack(opts, materials) {
+    const trackElements = [];
+    const trackWidth = 2;
+
+    const innerGeo = new THREE_Module.BoxGeometry(110, 0.1, trackWidth);
+    const innerTrack = new THREE_Module.Mesh(innerGeo, materials.concrete);
+    innerTrack.position.set(0, 0.05, 0);
+    trackElements.push(innerTrack);
+
+    const midGeo = new THREE_Module.BoxGeometry(70, 0.1, trackWidth);
+    const midTrack = new THREE_Module.Mesh(midGeo, materials.concrete);
+    midTrack.position.set(0, 0.05, 0);
+    trackElements.push(midTrack);
+
+    return trackElements;
+}
+
+export { buildCampus };
