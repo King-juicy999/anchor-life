@@ -187,6 +187,8 @@ const init = async () => {
 
   // Track first render time for auto-hide startup log
   window._firstRenderTime = null;
+
+  animate();
 };
 
 const loadPlayerData = async () => {
