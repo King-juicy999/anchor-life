@@ -536,14 +536,12 @@ try {
 
 // Global error handlers
 window.addEventListener('error', (e) => {
-  // Only show error box for errors from our own files
+  // Only show error box for errors from our own files or current page
   if (e.message && e.filename) {
-    const ourFiles = [
-      'core/static/core/ui/game.js',
-      'core/static/core/ui/config.js',
-      'core/templates/core/game.html'
-    ];
-    if (ourFiles.some(f => e.filename.includes(f) || e.filename.includes('anchor-life'))) {
+    const isOurCode = e.filename.includes('/static/core/');
+    const isCurrentPage = e.filename.includes(location.href) || e.filename.includes(window.location.href);
+    const isBrowserExt = e.filename && !e.filename.includes('/static/') && !e.filename.includes('anchor-life');
+    if (isOurCode || isCurrentPage) {
       showErrorBox(e);
     }
   }
@@ -589,10 +587,12 @@ function showErrorBox(error) {
   const title = document.createElement('strong');
   title.textContent = 'Game Error';
 
-  // Message container
+  // Message container with line breaks between message, file, and line number
   const msgDiv = document.createElement('div');
   msgDiv.textContent = errorMsg;
+  msgDiv.appendChild(document.createElement('br'));
   if (fileInfo) msgDiv.appendChild(fileInfo);
+  msgDiv.appendChild(document.createElement('br'));
   if (lineInfo) msgDiv.appendChild(lineInfo);
 
   // Close button
