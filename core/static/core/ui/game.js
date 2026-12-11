@@ -16,6 +16,7 @@ let targetPosition = null;
 let targetPath = [];
 let isMoving = false;
 let azimuth = 0;
+let polarAngle = Math.PI / 4;
 let isDragging = false;
 let currentAction = null;
 let obstacles = [];
@@ -327,9 +328,10 @@ const setupInput = (canvas) => {
     GAME_CONFIG.camera.distance = newDistance;
   }, { passive: false });
 
-  canvas.addEventListener('mousemove', (e) => {
-      azimuth += e.movementX * 0.01;
-    });
+canvas.addEventListener('mousemove', (e) => {
+    azimuth += e.movementX * 0.01;
+    polarAngle = Math.max(0.1, Math.min(Math.PI / 2 - 0.1, polarAngle - e.movementY * 0.01));
+  });
 
   canvas.addEventListener('mouseup', () => {
     isDragging = false;
@@ -338,6 +340,7 @@ const setupInput = (canvas) => {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'c' || e.key === 'C') {
       azimuth = 0;
+      polarAngle = Math.PI / 4;
     }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       isSprinting = true;
@@ -522,10 +525,12 @@ const animate = () => {
     player.position.y = 0;
   }
   if (cameraNaN) {
-    camera.position.copy(
-      playerPos.x + Math.cos(azimuth) * GAME_CONFIG.camera.distance,
-      playerPos.y + GAME_CONFIG.camera.height,
-      playerPos.z + Math.sin(azimuth) * GAME_CONFIG.camera.distance
+    polarAngle = Math.PI / 4;
+    azimuth = 0;
+    camera.position.set(
+      playerPos.x + GAME_CONFIG.camera.distance * Math.sin(polarAngle) * Math.cos(azimuth),
+      playerPos.y + GAME_CONFIG.camera.distance * Math.cos(polarAngle),
+      playerPos.z + GAME_CONFIG.camera.distance * Math.sin(polarAngle) * Math.sin(azimuth)
     );
   }
 
@@ -561,15 +566,15 @@ Player: ${isRealPlayer ? 'GLB' : 'Capsule'}
   // Note: keydown handler is registered separately below
 
   const targetDistance = GAME_CONFIG.camera.distance;
-  const camX = playerPos.x + Math.cos(azimuth) * targetDistance;
-  const camZ = playerPos.z + Math.sin(azimuth) * targetDistance;
-  const camY = playerPos.y + GAME_CONFIG.camera.height;
+  const camX = playerPos.x + targetDistance * Math.sin(polarAngle) * Math.cos(azimuth);
+  const camZ = playerPos.z + targetDistance * Math.sin(polarAngle) * Math.sin(azimuth);
+  const camY = playerPos.y + targetDistance * Math.cos(polarAngle);
 
   camera.position.lerp(
     new THREE.Vector3(camX, camY, camZ),
     0.1
   );
-  camera.lookAt(playerPos.x, playerPos.y, playerPos.z);
+  camera.lookAt(playerPos.x, playerPos.y + 1.2, playerPos.z);
 
   try {
     if (scene.background) {
