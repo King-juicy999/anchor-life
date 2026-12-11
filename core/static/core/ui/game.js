@@ -328,10 +328,8 @@ const setupInput = (canvas) => {
   }, { passive: false });
 
   canvas.addEventListener('mousemove', (e) => {
-    if (isDragging) {
       azimuth += e.movementX * 0.01;
-    }
-  });
+    });
 
   canvas.addEventListener('mouseup', () => {
     isDragging = false;
