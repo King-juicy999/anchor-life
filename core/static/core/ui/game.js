@@ -577,9 +577,9 @@ function showErrorBox(error) {
   errorDiv.style.maxWidth = '90vw';
   errorDiv.style.wordBreak = 'break-all';
   errorDiv.style.display = 'flex';
-  errorDiv.style.flexDirection = "column";
-  errorDiv.style alignItems = 'center';
-  errorDiv.style justifyContent = 'center';
+  errorDiv.style.flexDirection = 'column';
+  errorDiv.style.alignItems = 'center';
+  errorDiv.style.justifyContent = 'center';
 
   const errorMsg = error.message || String(error);
   const fileInfo = error.filename ? document.createTextNode(`File: ${error.filename}`) : null;
