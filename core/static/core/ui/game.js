@@ -1,8 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
-import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/controls/OrbitControls.js';
 import { GAME_CONFIG, CAMPUS_WIDTH } from './config.js';
 import { buildCampus } from '../world/campus.js';
 import { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding } from './pathfinding.js';
+import { createCameraRig } from './cameraRig.js';
 
 let player = null;
 let mixer = null;
@@ -31,6 +31,11 @@ let isRealModel = false;
 let startTime = null;
 let targetAzimuth = 0;
 let hasShownEmptySceneError = false;
+let cameraRig = null;
+
+const CAMERA_MIN_PITCH = 8 * Math.PI / 180;
+const CAMERA_MAX_PITCH = 80 * Math.PI / 180;
+const CAMERA_DEFAULT_PITCH = 45 * Math.PI / 180;
 
 // GLTFLoader ready promise with 8-second timeout
 const gltfLoaderReady = new Promise((resolve) => {
@@ -101,6 +106,9 @@ const init = async () => {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
+
+  cameraRig = createCameraRig(THREE, GAME_CONFIG.camera);
+  cameraRig.setTarget(player.position);
 
   window.addEventListener('resize', () => {
     camera.aspect = container.clientWidth / container.clientHeight;
@@ -337,89 +345,109 @@ const setupInput = (canvas) => {
 
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-  let isCameraRotating = false;
+  let isPointerLocked = false;
+  let isRmbDown = false;
+  let isTouchDragging = false;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let initialPinchDistance = 0;
+  let initialCameraDistance = 0;
 
-  canvas.addEventListener('pointerdown', (e) => {
-    if (e.button === 0) {
-      const rect = canvas.getBoundingClientRect();
-      const mouse = new THREE.Vector2(
-        ((e.clientX - rect.left) / rect.width) * 2 - 1,
-        -((e.clientY - rect.top) / rect.height) * 2 + 1
-      );
+  document.addEventListener('pointerlockchange', () => {
+    isPointerLocked = document.pointerLockElement === canvas;
+  });
 
-      const raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(mouse, camera);
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 2) {
+      isRmbDown = true;
+      canvas.requestPointerLock();
+    }
+  });
 
-      const point = new THREE.Vector3();
-      const intersection = raycaster.ray.intersectPlane(floorPlane, point);
-
-      if (intersection) {
-        const start = player.position.clone();
-        let targetPoint = intersection.clone();
-
-        if (isBlocked(targetPoint, obstacles)) {
-          const snappedX = Math.round(targetPoint.x);
-          const snappedZ = Math.round(targetPoint.z);
-          const testPos = new THREE.Vector3(snappedX, 0, snappedZ);
-          if (isBlocked(testPos, obstacles)) {
-            targetPoint = findNearestFreeCell(start, obstacles);
-          } else {
-            targetPoint = testPos;
-          }
-        }
-
-        const path = pathfindingAStar(start, targetPoint, obstacles, campusHalfSize);
-        const smoothed = smoothPath(path, obstacles);
-
-        if (smoothed.length > 0) {
-          targetPath = smoothed;
-          targetPosition = smoothed[smoothed.length - 1];
-          isMoving = true;
-        }
-      } else {
-        targetPath = [];
-        targetPosition = null;
-        isMoving = false;
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 2) {
+      isRmbDown = false;
+      if (document.pointerLockElement === canvas) {
+        document.exitPointerLock();
       }
-    } else if (e.button === 1 || e.button === 2) {
-      isCameraRotating = true;
     }
   });
 
-  canvas.addEventListener('pointerup', (e) => {
-    if (e.button === 1 || e.button === 2) {
-      isCameraRotating = false;
+  window.addEventListener('mousemove', (e) => {
+    if (isPointerLocked || isRmbDown) {
+      const sensitivity = GAME_CONFIG.camera.sensitivity || 0.0025;
+      const invertY = GAME_CONFIG.camera.invertY ? -1 : 1;
+      if (cameraRig) {
+        cameraRig.rotate(-e.movementX * sensitivity, -e.movementY * sensitivity * invertY, 1 / 60);
+      }
     }
-  });
-
-  canvas.addEventListener('pointercancel', () => {
-    isCameraRotating = false;
   });
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const delta = GAME_CONFIG.camera.distance / 5;
-    const newDistance = Math.max(
-      GAME_CONFIG.camera.minZoom,
-      Math.min(GAME_CONFIG.camera.maxZoom, camera.position.distanceTo(player.position) - e.deltaY * 0.01 * delta)
-    );
-    GAME_CONFIG.camera.distance = newDistance;
+    if (cameraRig) {
+      const zoomFactor = e.deltaY * 0.005;
+      cameraRig.zoom(zoomFactor);
+    }
   }, { passive: false });
 
-  canvas.addEventListener('mousemove', (e) => {
-    if (!isCameraRotating) return;
-    targetAzimuth += e.movementX * 0.01;
-    const newPolarAngle = Math.max(0.1, Math.min(Math.PI / 2 - 0.1, polarAngle - e.movementY * 0.01));
-    if (isFinite(newPolarAngle)) {
-      polarAngle = newPolarAngle;
+  // Touch support
+  canvas.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      isTouchDragging = true;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    } else if (e.touches.length === 2) {
+      isTouchDragging = false;
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      initialPinchDistance = Math.hypot(dx, dy);
+      initialCameraDistance = cameraRig ? cameraRig.currentDistance : GAME_CONFIG.camera.defaultDistance;
     }
-  });
+  }, { passive: true });
+
+  canvas.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1 && isTouchDragging && cameraRig) {
+      const touchX = e.touches[0].clientX;
+      const touchY = e.touches[0].clientY;
+      const dx = touchX - touchStartX;
+      const dy = touchY - touchStartY;
+      touchStartX = touchX;
+      touchStartY = touchY;
+
+      const sensitivity = GAME_CONFIG.camera.sensitivity || 0.0025;
+      const invertY = GAME_CONFIG.camera.invertY ? -1 : 1;
+      cameraRig.rotate(-dx * sensitivity, -dy * sensitivity * invertY, 1 / 60);
+    } else if (e.touches.length === 2 && initialPinchDistance > 0 && cameraRig) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const currentPinchDistance = Math.hypot(dx, dy);
+      const pinchDelta = initialPinchDistance - currentPinchDistance;
+      cameraRig.zoom(pinchDelta * 0.01);
+      initialPinchDistance = currentPinchDistance;
+    }
+  }, { passive: true });
+
+  canvas.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) {
+      initialPinchDistance = 0;
+    }
+    if (e.touches.length === 0) {
+      isTouchDragging = false;
+    }
+  }, { passive: true });
 
   window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyQ') {
+      keys.KeyQ = true;
+    }
+    if (e.code === 'KeyE') {
+      keys.KeyE = true;
+    }
     if (e.key === 'c' || e.key === 'C') {
-      azimuth = 0;
-      polarAngle = Math.PI / 4;
-      targetAzimuth = 0;
+      if (cameraRig) {
+        cameraRig.resetBehind();
+      }
     }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       isSprinting = true;
@@ -436,16 +464,35 @@ const setupInput = (canvas) => {
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       isSprinting = false;
     }
+    if (e.code === 'KeyQ') {
+      keys.KeyQ = false;
+    }
+    if (e.code === 'KeyE') {
+      keys.KeyE = false;
+    }
   });
 
   window.addEventListener('blur', () => {
     isSprinting = false;
   });
+
+  canvas.addEventListener('dblclick', () => {
+    if (document.pointerLockElement !== canvas) {
+      canvas.requestPointerLock();
+    }
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0) {
+      canvas.requestPointerLock();
+    }
+  });
 };
 
 const keys = {
   KeyW: false, KeyA: false, KeyS: false, KeyD: false,
-  ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false
+  ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false,
+  KeyQ: false, KeyE: false
 };
 
 const getMoveDirection = () => {
@@ -648,21 +695,41 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}
   // F3 key to toggle debug panel
   // Note: keydown handler is registered separately below
 
-  const targetDistance = GAME_CONFIG.camera.distance;
-  const targetCamX = playerPos.x + targetDistance * Math.sin(polarAngle) * Math.cos(targetAzimuth);
-  const targetCamZ = playerPos.z + targetDistance * Math.sin(polarAngle) * Math.sin(targetAzimuth);
-  const targetCamY = playerPos.y + targetDistance * Math.cos(polarAngle);
+  // Handle Q/E camera turning at 100 deg/sec
+  if (keys.KeyQ && cameraRig) {
+    cameraRig.rotate(-100 * Math.PI / 180 * delta, 0, delta);
+  }
+  if (keys.KeyE && cameraRig) {
+    cameraRig.rotate(100 * Math.PI / 180 * delta, 0, delta);
+  }
 
-  const smoothFactor = 1 - Math.exp(-delta * 10);
-  const camX = THREE.MathUtils.lerp(camera.position.x, targetCamX, smoothFactor);
-  const camZ = THREE.MathUtils.lerp(camera.position.z, targetCamZ, smoothFactor);
-  const camY = THREE.MathUtils.lerp(camera.position.y, targetCamY, smoothFactor);
+  if (cameraRig) {
+    cameraRig.applyToCamera(camera, delta, playerPos, obstacles);
+    camera.lookAt(
+      playerPos.x,
+      playerPos.y + GAME_CONFIG.camera.targetOffsetY,
+      playerPos.z
+    );
 
-  const easeFactor = 1 - Math.exp(-delta * 10);
-  azimuth = THREE.MathUtils.lerp(azimuth, targetAzimuth, easeFactor);
-
-  camera.position.set(camX, camY, camZ);
-  camera.lookAt(playerPos.x, playerPos.y + 1.2, playerPos.z);
+    // Character transparency when camera pushed in closer than 1.2 units
+    const cameraDistance = camera.position.distanceTo(player.position);
+    const shouldFade = cameraDistance < 1.2;
+    if (player && cameraRig.currentDistance < 3.5 && shouldFade) {
+      player.traverse((child) => {
+        if (child.isMesh && child.material) {
+          child.material.transparent = true;
+          child.material.opacity = Math.max(0.2, cameraDistance / 1.2 * 0.7);
+        }
+      });
+    } else if (player) {
+      player.traverse((child) => {
+        if (child.isMesh && child.material) {
+          child.material.transparent = false;
+          child.material.opacity = 1;
+        }
+      });
+    }
+  }
 
   try {
     if (scene.background) {

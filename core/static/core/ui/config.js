@@ -22,7 +22,15 @@ export const GAME_CONFIG = {
     height: 2.5,
     minZoom: 2,
     maxZoom: 10,
-    resetDelay: 0.1
+    resetDelay: 0.1,
+    sensitivity: 0.0025,
+    invertY: false,
+    minDistance: 2.5,
+    maxDistance: 14,
+    defaultDistance: 6,
+    zoomSpeed: 0.5,
+    targetOffsetY: 1.5,
+    turnSpeed: 100
   },
 
   // Campus
