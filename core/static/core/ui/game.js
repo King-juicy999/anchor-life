@@ -324,10 +324,20 @@ const setupInput = (canvas) => {
     }
     if (e.code === 'Space') {
       if (isOnGround) {
-        verticalVelocity = jumpVelocity;
+        verticalVelocity = Math.sqrt(2 * GAME_CONFIG.jumpHeight * GAME_CONFIG.gravity);
         isOnGround = false;
       }
     }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      isSprinting = false;
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    isSprinting = false;
   });
 };
 
@@ -445,7 +455,7 @@ const animate = () => {
         player.rotation.y += angleDiff * rotationSpeed * delta;
         if (Math.abs(angleDiff) < 0.01) player.rotation.y = angleToTarget;
 
-        const moveSpeed = GAME_CONFIG.moveSpeed;
+        const moveSpeed = isSprinting ? GAME_CONFIG.moveSpeed * GAME_CONFIG.sprintMultiplier : GAME_CONFIG.moveSpeed;
         const moveDelta = moveSpeed * delta;
         const newPos = player.position.clone().add(moveDir.multiplyScalar(moveDelta));
 
@@ -518,4 +528,103 @@ window.addEventListener('keyup', (e) => {
   }
 });
 
-init();
+try {
+  init();
+} catch (e) {
+  showErrorBox(e);
+}
+
+// Global error handlers
+window.addEventListener('error', (e) => {
+  // Only show error box for errors from our own files
+  if (e.message && e.filename) {
+    const ourFiles = [
+      'core/static/core/ui/game.js',
+      'core/static/core/ui/config.js',
+      'core/templates/core/game.html'
+    ];
+    if (ourFiles.some(f => e.filename.includes(f) || e.filename.includes('anchor-life'))) {
+      showErrorBox(e);
+    }
+  }
+});
+
+window.addEventListener('unhandledrejection', (e) => {
+  console.error('Unhandled promise rejection:', e.reason);
+  if (e.reason && e.reason.message) {
+    showErrorBox({ message: e.reason.message, filename: 'unhandledrejection' });
+  }
+});
+
+function showErrorBox(error) {
+  // Remove any existing error box
+  const existing = document.getElementById('global-error-box');
+  if (existing) existing.remove();
+
+  const errorDiv = document.createElement('div');
+  errorDiv.id = 'global-error-box';
+  errorDiv.style.position = 'fixed';
+  errorDiv.style.top = '50%';
+  errorDiv.style.left = '50%';
+  errorDiv.style.transform = 'translate(-50%, -50%)';
+  errorDiv.style.backgroundColor = 'rgba(255, 0, 0, 0.9)';
+  errorDiv.style.color = 'white';
+  errorDiv.style.padding = '20px 40px';
+  errorDiv.style.borderRadius = '10px';
+  errorDiv.style.zIndex = '10000';
+  errorDiv.style.fontFamily = 'Arial, sans-serif';
+  errorDiv.style.boxShadow = '0 0 20px rgba(0,0,0,0.5)';
+  errorDiv.style.maxWidth = '90vw';
+  errorDiv.style.wordBreak = 'break-all';
+  errorDiv.style.display = 'flex';
+  errorDiv.style.flexDirection = "column";
+  errorDiv.style alignItems = 'center';
+  errorDiv.style justifyContent = 'center';
+
+  const errorMsg = error.message || String(error);
+  const fileInfo = error.filename ? document.createTextNode(`File: ${error.filename}`) : null;
+  const lineInfo = error.lineno ? document.createTextNode(`Line: ${error.lineno}`) : null;
+
+  // Error title
+  const title = document.createElement('strong');
+  title.textContent = 'Game Error';
+
+  // Message container
+  const msgDiv = document.createElement('div');
+  msgDiv.textContent = errorMsg;
+  if (fileInfo) msgDiv.appendChild(fileInfo);
+  if (lineInfo) msgDiv.appendChild(lineInfo);
+
+  // Close button
+  const closeBtn = document.createElement('button');
+  closeBtn.textContent = 'Close';
+  closeBtn.style.marginTop = '10px';
+  closeBtn.style.padding = '5px 10px';
+  closeBtn.style.background = 'white';
+  closeBtn.style.color = '#ff0000';
+  closeBtn.style.border = 'none';
+  closeBtn.style.borderRadius = '4px';
+  closeBtn.style.cursor = 'pointer';
+  closeBtn.style.fontFamily = 'Arial, sans-serif';
+
+  // Append in order: title, message, button
+  errorDiv.appendChild(title);
+  errorDiv.appendChild(msgDiv);
+  errorDiv.appendChild(closeBtn);
+
+  document.body.appendChild(errorDiv);
+
+  // Add close button listener
+  closeBtn.addEventListener('click', () => {
+    errorDiv.remove();
+  });
+
+  // Also close on ESC key
+  const escHandler = (e) => {
+    if (e.key === 'Escape') {
+      errorDiv.remove();
+      window.removeEventListener('keydown', escHandler);
+    }
+  };
+  window.addEventListener('keydown', escHandler);
+}
