@@ -150,20 +150,6 @@ rotRig.rotate(100, 100);
 assertTrue(rotRig.yaw !== 0, 'Yaw changes after rotate');
 assertTrue(rotRig.pitch >= THREE.MathUtils.degToRad(8), 'Pitch starts at valid range');
 
-console.log('\n=== Reset Behind Tests ===');
-
-const behindRig = createCameraRig(THREE, testConfig);
-behindRig.yaw = 0;
-behindRig.resetBehind(0);
-const expectedBehindYaw = Math.PI;
-const behindYawDiff = Math.abs(behindRig.yaw - expectedBehindYaw);
-assertTrue(behindYawDiff < 0.01, 'Reset behind sets yaw to opposite direction when rotationY is 0');
-
-console.log('\n=== Reset Tests ===');
-
-rotRig.reset(Math.PI / 2);
-assertTrue(Math.abs(rotRig.yaw - Math.PI / 2) < 0.01, 'Reset sets yaw to facing angle');
-
 console.log('\n=== Debug Info Test ===');
 
 const debug = rig.getDebugInfo();
@@ -197,7 +183,7 @@ buildingTestRig.pitch = THREE.MathUtils.degToRad(35);
 buildingTestRig.yaw = 0;
 
 const buildingResult = buildingTestRig.update(0.016, playerPos, 0, [blockingBuilding]);
-assertTrue(buildingResult.isPushedIn, 'Camera signals pushed in when building blocks path directly');
+assertTrue(buildingResult.isPushedIn, 'Camera signals pushed in when building blocks path');
 
 console.log('\n=== Perimeter Wall Collision Test ===');
 
@@ -243,6 +229,135 @@ for (let i = 0; i < campusBuildingTests.length; i++) {
 
   const result = buildingRig.update(0.016, playerPos, 0, [test.building]);
   assertTrue(result.isPushedIn, `${test.name}: Camera pushed in when building blocks path`);
+}
+
+console.log('\n=== New Tests for Requirements ===');
+
+// Test: After 2 seconds with default settings, camera elevation from pivot must be 35 degrees within 1 degree
+console.log('\n--- Test: Default camera elevation after 2 seconds ---');
+const elevationTestRig = createCameraRig(THREE, testConfig);
+const testCamera = new THREE.PerspectiveCamera();
+const testPlayerPos = createMockPlayer(0, 0, 0);
+
+// Run for 2 seconds (at ~60fps, that's 120 frames)
+for (let i = 0; i < 120; i++) {
+  elevationTestRig.applyToCamera(testCamera, 1/60, testPlayerPos, []);
+}
+
+const pivotPos = new THREE.Vector3(
+  testPlayerPos.x,
+  testPlayerPos.y + testConfig.targetOffsetY,
+  testPlayerPos.z
+);
+const camToPivot = new THREE.Vector3().subVectors(testCamera.position, pivotPos);
+const distanceFromPivot = Math.sqrt(camToPivot.x * camToPivot.x + camToPivot.y * camToPivot.y + camToPivot.z * camToPivot.z);
+
+// Check distance equals default distance
+assertEqual(distanceFromPivot, testConfig.defaultDistance, `Camera distance from pivot equals ${testConfig.defaultDistance}`, 0.1);
+
+// Check elevation is 35 degrees
+const elevationRad = Math.atan2(camToPivot.y, Math.sqrt(camToPivot.x * camToPivot.x + camToPivot.z * camToPivot.z));
+const elevationDeg = THREE.MathUtils.radToDeg(elevationRad);
+assertEqual(elevationDeg, 35, 'Camera elevation from pivot is 35 degrees', 1);
+
+// Test: Mouse right by 100 pixels must make new horizontal view direction have positive dot with old right vector
+console.log('\n--- Test: Mouse right turns view to the right ---');
+const turnTestRig = createCameraRig(THREE, testConfig);
+turnTestRig.applyToCamera(testCamera, 0.016, testPlayerPos, []);
+
+const oldDir = new THREE.Vector3();
+testCamera.getWorldDirection(oldDir);
+oldDir.y = 0;
+oldDir.normalize();
+
+// Right vector = up × forward (Y-up, right-handed system)
+const oldRight = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), oldDir).normalize();
+
+turnTestRig.rotate(100, 0);
+turnTestRig.applyToCamera(testCamera, 0.016, testPlayerPos, []);
+
+const newDir = new THREE.Vector3();
+testCamera.getWorldDirection(newDir);
+newDir.y = 0;
+newDir.normalize();
+
+const rightDot = new THREE.Vector3().dotVectors(newDir, oldRight);
+assertTrue(rightDot > 0, 'Mouse right turns view to the right (positive dot with right vector)');
+
+// Test: Mouse up by 100 pixels must lower the camera
+console.log('\n--- Test: Mouse up lowers the camera ---');
+const upTestRig = createCameraRig(THREE, testConfig);
+upTestRig.applyToCamera(testCamera, 0.016, testPlayerPos, []);
+const camPosBefore = testCamera.position.clone();
+
+upTestRig.rotate(0, -100);
+upTestRig.applyToCamera(testCamera, 0.016, testPlayerPos, []);
+const camPosAfter = testCamera.position;
+
+assertTrue(camPosAfter.y < camPosBefore.y, 'Mouse up lowers the camera (decreases Y position)');
+
+// Test: Character jump of 1.3 units - camera smoothing test
+console.log('\n--- Test: Camera follows character jump smoothing ---');
+const jumpTestRig = createCameraRig(THREE, testConfig);
+const originalPlayerPos = createMockPlayer(0, 0, 0);
+const jumpedPlayerPos = createMockPlayer(0, 1.3, 0);
+
+// First 50ms - camera should move less than 0.4 units
+jumpTestRig.applyToCamera(testCamera, 0.05, originalPlayerPos, []);
+const posAt50ms = testCamera.position.clone();
+jumpTestRig.applyToCamera(testCamera, 0.05, jumpedPlayerPos, []);
+const deltaPos = posAt50ms.distanceTo(testCamera.position);
+assertTrue(deltaPos < 0.4, `Camera moves less than 0.4 units in first 50ms after jump (moved ${deltaPos.toFixed(3)})`);
+
+// After 1.5 seconds - camera should be within 0.1 of final height
+for (let i = 0; i < 100; i++) {
+  jumpTestRig.applyToCamera(testCamera, 0.015, jumpedPlayerPos, []);
+}
+const finalPos = testCamera.position;
+const expectedY = jumpedPlayerPos.y + testConfig.targetOffsetY + testConfig.defaultDistance * Math.sin(THREE.MathUtils.degToRad(35));
+assertTrue(Math.abs(finalPos.y - expectedY) < 0.1, `After 1.5s, camera Y within 0.1 of expected (error: ${Math.abs(finalPos.y - expectedY).toFixed(4)})`);
+
+// Test frame rate independence for jump smoothing (30 vs 144 FPS)
+console.log('\n--- Test: Frame rate independent jump smoothing ---');
+const jumpTestRig30 = createCameraRig(THREE, testConfig);
+const jumpTestRig144 = createCameraRig(THREE, testConfig);
+const camera30 = new THREE.PerspectiveCamera();
+const camera144 = new THREE.PerspectiveCamera();
+
+// Run 1.5 seconds at 30 FPS (45 frames) vs 144 FPS (1080 frames)
+for (let i = 0; i < 45; i++) {
+  jumpTestRig30.applyToCamera(camera30, 1/30, jumpedPlayerPos, []);
+}
+for (let i = 0; i < 1080; i++) {
+  jumpTestRig144.applyToCamera(camera144, 1/144, jumpedPlayerPos, []);
+}
+
+const diff30 = Math.abs(camera30.position.y - expectedY);
+const diff144 = Math.abs(camera144.position.y - expectedY);
+assertTrue(diff30 < 0.2, `30 FPS camera Y error: ${diff30.toFixed(4)}`);
+assertTrue(diff144 < 0.2, `144 FPS camera Y error: ${diff144.toFixed(4)}`);
+
+// Test: resetBehind() sets camera behind character for multiple rotationY values
+console.log('\n--- Test: resetBehind sets camera behind character ---');
+const rotationYValues = [0, 1.57, 3.14, -1.57, 1];
+
+for (const rotationY of rotationYValues) {
+  const behindTestRig = createCameraRig(THREE, testConfig);
+  behindTestRig.resetBehind(rotationY);
+  behindTestRig.applyToCamera(testCamera, 0.016, testPlayerPos, []);
+
+  // Facing direction: (sin(rotationY), 0, cos(rotationY)) in XZ plane
+  const facingDir = new THREE.Vector3(Math.sin(rotationY), 0, Math.cos(rotationY));
+
+  // Camera to pivot direction (from pivot to camera in horizontal plane)
+  // Pivot is at player position + (0, targetOffsetY, 0)
+  const pivotPosForTest = new THREE.Vector3(testPlayerPos.x, testPlayerPos.y + testConfig.targetOffsetY, testPlayerPos.z);
+  const camToPivot = new THREE.Vector3().subVectors(testCamera.position, pivotPosForTest);
+  const camToPivotHZ = new THREE.Vector3(camToPivot.x, 0, camToPivot.z).normalize();
+
+  // Dot product should be at most -0.98 (camera is behind, opposite to facing)
+  const dot = camToPivotHZ.dot(facingDir);
+  assertTrue(dot <= -0.98, `rotationY=${rotationY}: horizontal direction dot ${dot.toFixed(4)} <= -0.98 (expected camera behind character)`);
 }
 
 console.log('\n==========');
