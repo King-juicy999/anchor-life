@@ -38,9 +38,11 @@ let hasShownEmptySceneError = false;
   } catch (e) {
     console.warn('GLTFLoader failed to load, using capsule fallback');
   }
+  window.startupLog('Module loaded');
 })();
 
 const init = async () => {
+  window.startupLog('init started');
   initPathfinding(THREE);
 
   const container = document.getElementById('game-container');
@@ -54,6 +56,7 @@ const init = async () => {
   }
 
   scene = new THREE.Scene();
+  window.startupLog('Scene created');
   scene.background = new THREE.Color(0x1a2a4a);
 
   const campusPerimeter = GAME_CONFIG.campus.perimeter;
@@ -65,8 +68,10 @@ const init = async () => {
     0.1,
     GAME_CONFIG.campus.cameraFar
   );
+  window.startupLog('Camera created');
 
   renderer = new THREE.WebGLRenderer({ antialias: true });
+  window.startupLog('Renderer created');
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.shadowMap.enabled = true;
@@ -125,6 +130,8 @@ const init = async () => {
 
   scene.fog = new THREE.FogExp2(0x1a2a4a, 0.001);
 
+  window.startupLog('Campus built');
+
   renderer.setClearColor(0x1a2a4a);
 
   obstacles = [
@@ -136,6 +143,7 @@ const init = async () => {
   ];
 
   const playerModel = await loadPlayerModel();
+  window.startupLog(`Player model loaded: ${isRealModel ? 'GLB' : 'Capsule'}`);
   player = playerModel.model;
   mixer = playerModel.mixer;
   actions = playerModel.actions;
@@ -150,6 +158,7 @@ const init = async () => {
   }
 
   scene.add(player);
+  window.startupLog('Player added to scene');
 
   if (hudName && hudMoney && playerData) {
     hudName.textContent = playerData.name || 'Player';
@@ -175,28 +184,52 @@ const init = async () => {
   document.body.appendChild(debugPanel);
 
   setupInput(renderer.domElement);
-  animate();
+
+  // Track first render time for auto-hide startup log
+  window._firstRenderTime = null;
 };
 
 const loadPlayerData = async () => {
+  const start = performance.now();
   try {
-    const response = await fetch('/api/players/list/', {
+    const response = await fetch((window.ANCHOR_API_BASE || '') + '/api/players/list/', {
       credentials: 'same-origin'
     });
 
     if (response.ok) {
       const players = await response.json();
       if (players.length > 0) {
-        const loadResponse = await fetch(`/api/players/${players[0].id}/`, {
+        const loadResponse = await fetch((window.ANCHOR_API_BASE || '') + `/api/players/${players[0].id}/`, {
           credentials: 'same-origin'
         });
         if (loadResponse.ok) {
-          return await loadResponse.json();
+          const data = await loadResponse.json();
+          const elapsed = (performance.now() - start) / 1000;
+          if (elapsed > 5) {
+            window.startupLog(`Player data fetch took ${elapsed.toFixed(1)}s - slow`);
+          }
+          // Hide offline indicator if it exists
+          const offlineIndicator = document.getElementById('offline-indicator');
+          if (offlineIndicator) offlineIndicator.style.display = 'none';
+          return data;
         }
       }
     }
   } catch (e) {
     console.warn('Could not load player data');
+  }
+
+  // Show offline mode indicator
+  let offlineIndicator = document.getElementById('offline-indicator');
+  if (!offlineIndicator) {
+    offlineIndicator = document.createElement('div');
+    offlineIndicator.id = 'offline-indicator';
+    offlineIndicator.style.cssText = 'color: #f8d24e; font-size: 12px; margin-top: 4px;';
+    offlineIndicator.textContent = 'Offline mode';
+    const hud = document.getElementById('hud');
+    if (hud) hud.appendChild(offlineIndicator);
+  } else {
+    offlineIndicator.style.display = 'block';
   }
 
   return { id: 0, name: 'Player', money: 0 };
@@ -613,6 +646,19 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}
     showErrorBox(e);
   }
 
+  // Auto-hide startup log after 3 seconds of successful rendering (if no errors occurred)
+  if (window._firstRenderTime === null) {
+    window._firstRenderTime = performance.now();
+  } else {
+    const renderElapsed = (performance.now() - window._firstRenderTime) / 1000;
+    if (renderElapsed >= 3) {
+      const logBox = document.querySelector('[style*="position: fixed; top: 20px; left: 50%"]');
+      if (logBox) {
+        logBox.style.display = 'none';
+      }
+    }
+  }
+
   const elapsed = (performance.now() - startTime) / 1000;
   if (elapsed >= 3 && triangleCount === 0 && !hasShownEmptySceneError) {
     hasShownEmptySceneError = true;
@@ -638,32 +684,6 @@ window.addEventListener('keyup', (e) => {
   if (e.code in keys) {
     keys[e.code] = false;
     e.preventDefault();
-  }
-});
-
-try {
-  init();
-} catch (e) {
-  showErrorBox(e);
-}
-
-// Global error handlers
-window.addEventListener('error', (e) => {
-  // Only show error box for errors from our own files or current page
-  if (e.message && e.filename) {
-    const isOurCode = e.filename.includes('/static/core/');
-    const isCurrentPage = e.filename.includes(location.href) || e.filename.includes(window.location.href);
-    const isBrowserExt = e.filename && !e.filename.includes('/static/') && !e.filename.includes('anchor-life');
-    if (isOurCode || isCurrentPage) {
-      showErrorBox(e);
-    }
-  }
-});
-
-window.addEventListener('unhandledrejection', (e) => {
-  console.error('Unhandled promise rejection:', e.reason);
-  if (e.reason && e.reason.message) {
-    showErrorBox({ message: e.reason.message, filename: 'unhandledrejection' });
   }
 });
 
@@ -741,3 +761,29 @@ function showErrorBox(error) {
   };
   window.addEventListener('keydown', escHandler);
 }
+
+// Global error handlers - must be set before init could throw
+window.addEventListener('error', (e) => {
+  // Only show error box for errors from our own files or current page
+  if (e.message && e.filename) {
+    const isOurCode = e.filename.includes('/static/core/');
+    const isCurrentPage = e.filename.includes(location.pathname) || e.filename.includes(window.location.pathname);
+    if (isOurCode || isCurrentPage) {
+      showErrorBox(e);
+    }
+  }
+});
+
+window.addEventListener('unhandledrejection', (e) => {
+  if (e.reason && e.reason.message) {
+    showErrorBox({ message: e.reason.message, filename: e.reason.stack?.split('\\n')[1] || 'unhandledrejection' });
+  }
+});
+
+(async () => {
+  try {
+    await init();
+  } catch (e) {
+    showErrorBox(e);
+  }
+})();

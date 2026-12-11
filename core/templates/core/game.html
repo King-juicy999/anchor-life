@@ -139,6 +139,63 @@
   <div id="toast-container"></div>
 
   <link rel="stylesheet" href="/static/core/ui/toast.css">
+  <script>
+    window.ANCHOR_API_BASE = '';
+  </script>
+  <!-- Startup log script - classic (non-module) script placed before importmap -->
+  <script>
+    // Startup log box
+    const logBox = document.createElement('div');
+    logBox.style.position = 'fixed';
+    logBox.style.top = '20px';
+    logBox.style.left = '50%';
+    logBox.style.transform = 'translateX(-50%)';
+    logBox.style.zIndex = '9999';
+    logBox.style.background = 'rgba(13, 27, 42, 0.95)';
+    logBox.style.border = '2px solid #1e3a5f';
+    logBox.style.padding = '12px 20px';
+    logBox.style.borderRadius = '6px';
+    logBox.style.color = '#e0e0e0';
+    logBox.style.fontFamily = 'system-ui, -apple-system, sans-serif';
+    logBox.style.fontSize = '13px';
+    logBox.style.minWidth = '300px';
+    logBox.style.pointerEvents = 'auto';
+    logBox.innerHTML = '<strong>Startup Log</strong><div id="log-content" style="margin-top: 8px; height: 200px; overflow-y: auto; font-family: monospace;"></div>';
+    document.body.appendChild(logBox);
+
+    function renderLog() {
+      const content = document.getElementById('log-content');
+      content.innerHTML = '';
+      for (const entry of window._startupLogEntries || []) {
+        const div = document.createElement('div');
+        div.style.marginBottom = '4px';
+        div.style.wordBreak = 'break-all';
+        if (entry.isError) {
+          div.style.color = 'red';
+          div.style.fontWeight = 'bold';
+        }
+        div.textContent = entry.text;
+        content.appendChild(div);
+      }
+      content.scrollTop = content.scrollHeight;
+    }
+
+    window._startupLogEntries = [];
+    window.startupLog = function(message, isError = false) {
+      window._startupLogEntries.push({ text: message, isError: isError ?? false });
+      renderLog();
+    };
+
+    window.addEventListener('error', function(e) {
+      window.startupLog(`ERROR: ${e.message} at ${e.filename}:${e.lineno}`, true);
+      return true;
+    });
+
+    window.addEventListener('unhandledrejection', function(e) {
+      window.startupLog(`UNHANDLED REJECTION: ${e.reason}`, true);
+    });
+  </script>
+
   <script type="importmap">
 {
   "imports": {
