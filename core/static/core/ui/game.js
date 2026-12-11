@@ -31,18 +31,42 @@ let isRealModel = false;
 let startTime = null;
 let targetAzimuth = 0;
 let hasShownEmptySceneError = false;
-(async () => {
+
+// GLTFLoader ready promise with 8-second timeout
+const gltfLoaderReady = new Promise((resolve) => {
+  const timeout = setTimeout(() => {
+    if (GLTFLoader) {
+      resolve(GLTFLoader);
+    } else {
+      window.startupLog('GLTFLoader failed - using capsule fallback', true);
+      resolve(null);
+    }
+  }, 8000);
+
   try {
-    const gltfModule = await import('https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js');
-    GLTFLoader = gltfModule.GLTFLoader;
+    import('https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js').then((gltfModule) => {
+      GLTFLoader = gltfModule.GLTFLoader;
+      clearTimeout(timeout);
+      if (GLTFLoader) {
+        window.startupLog('GLTFLoader loaded');
+        resolve(GLTFLoader);
+      }
+    });
   } catch (e) {
-    console.warn('GLTFLoader failed to load, using capsule fallback');
+    clearTimeout(timeout);
+    window.startupLog('GLTFLoader failed to import - using capsule fallback', true);
+    resolve(null);
   }
-  window.startupLog('Module loaded');
-})();
+});
 
 const init = async () => {
   window.startupLog('init started');
+
+  // Await GLTFLoader ready with 8-second timeout
+  GLTFLoader = await gltfLoaderReady;
+  if (GLTFLoader === null) {
+    isRealModel = false;
+  }
   initPathfinding(THREE);
 
   const container = document.getElementById('game-container');
@@ -648,6 +672,12 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}
     showErrorBox(e);
   }
 
+  // Log first frame rendered and set timeout to hide startup log
+  if (window._firstRenderTime === null) {
+    window._firstRenderTime = performance.now();
+    window.startupLog('First frame rendered');
+  }
+
   // Auto-hide startup log after 3 seconds of successful rendering (if no errors occurred)
   if (window._firstRenderTime === null) {
     window._firstRenderTime = performance.now();
@@ -766,6 +796,11 @@ function showErrorBox(error) {
 
 // Global error handlers - must be set before init could throw
 window.addEventListener('error', (e) => {
+  // Ignore browser extension errors
+  const extPatterns = ['MetaMask', 'inpage.js', 'chrome-extension://', 'moz-extension://', 'contentscript'];
+  const isExtensionError = extPatterns.some(pattern => e.message && e.message.includes(pattern));
+  if (isExtensionError) return;
+
   // Only show error box for errors from our own files or current page
   if (e.message && e.filename) {
     const isOurCode = e.filename.includes('/static/core/');
@@ -777,6 +812,11 @@ window.addEventListener('error', (e) => {
 });
 
 window.addEventListener('unhandledrejection', (e) => {
+  // Ignore browser extension rejections
+  const extPatterns = ['MetaMask', 'inpage.js', 'chrome-extension://', 'moz-extension://', 'contentscript'];
+  const isExtensionReason = e.reason && (e.reason.message && extPatterns.some(pattern => e.reason.message.includes(pattern)));
+  if (isExtensionReason) return;
+
   if (e.reason && e.reason.message) {
     showErrorBox({ message: e.reason.message, filename: e.reason.stack?.split('\\n')[1] || 'unhandledrejection' });
   }
