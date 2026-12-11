@@ -562,6 +562,7 @@ Player: ${isRealPlayer ? 'GLB' : 'Capsule'}
   // F3 key to toggle debug panel
   // Note: keydown handler is registered separately below
 
+  const targetDistance = GAME_CONFIG.camera.distance;
   const camX = playerPos.x + Math.cos(azimuth) * targetDistance;
   const camZ = playerPos.z + Math.sin(azimuth) * targetDistance;
   const camY = playerPos.y + GAME_CONFIG.camera.height;
