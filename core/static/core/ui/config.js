@@ -18,11 +18,6 @@ export const GAME_CONFIG = {
 
   // Camera
   camera: {
-    distance: 5,
-    height: 2.5,
-    minZoom: 2,
-    maxZoom: 10,
-    resetDelay: 0.1,
     sensitivity: 0.0025,
     invertY: false,
     minDistance: 2.5,

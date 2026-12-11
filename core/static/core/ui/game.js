@@ -375,10 +375,8 @@ const setupInput = (canvas) => {
 
   window.addEventListener('mousemove', (e) => {
     if (isPointerLocked || isRmbDown) {
-      const sensitivity = GAME_CONFIG.camera.sensitivity || 0.0025;
-      const invertY = GAME_CONFIG.camera.invertY ? -1 : 1;
       if (cameraRig) {
-        cameraRig.rotate(-e.movementX * sensitivity, -e.movementY * sensitivity * invertY, 1 / 60);
+        cameraRig.rotate(-e.movementX, -e.movementY);
       }
     }
   });
@@ -415,9 +413,7 @@ const setupInput = (canvas) => {
       touchStartX = touchX;
       touchStartY = touchY;
 
-      const sensitivity = GAME_CONFIG.camera.sensitivity || 0.0025;
-      const invertY = GAME_CONFIG.camera.invertY ? -1 : 1;
-      cameraRig.rotate(-dx * sensitivity, -dy * sensitivity * invertY, 1 / 60);
+      cameraRig.rotate(-dx, -dy);
     } else if (e.touches.length === 2 && initialPinchDistance > 0 && cameraRig) {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
@@ -445,8 +441,8 @@ const setupInput = (canvas) => {
       keys.KeyE = true;
     }
     if (e.key === 'c' || e.key === 'C') {
-      if (cameraRig) {
-        cameraRig.resetBehind();
+      if (cameraRig && player) {
+        cameraRig.resetBehind(player.rotation.y);
       }
     }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
@@ -697,19 +693,14 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}
 
   // Handle Q/E camera turning at 100 deg/sec
   if (keys.KeyQ && cameraRig) {
-    cameraRig.rotate(-100 * Math.PI / 180 * delta, 0, delta);
+    cameraRig.turn(-100 * Math.PI / 180 * delta);
   }
   if (keys.KeyE && cameraRig) {
-    cameraRig.rotate(100 * Math.PI / 180 * delta, 0, delta);
+    cameraRig.turn(100 * Math.PI / 180 * delta);
   }
 
   if (cameraRig) {
     cameraRig.applyToCamera(camera, delta, playerPos, obstacles);
-    camera.lookAt(
-      playerPos.x,
-      playerPos.y + GAME_CONFIG.camera.targetOffsetY,
-      playerPos.z
-    );
 
     // Character transparency when camera pushed in closer than 1.2 units
     const cameraDistance = camera.position.distanceTo(player.position);

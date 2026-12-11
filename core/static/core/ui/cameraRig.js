@@ -3,6 +3,7 @@ export function createCameraRig(THREE, config) {
   let pitch = THREE.MathUtils.degToRad(35);
   let desiredDistance = config.defaultDistance || 6;
   let currentDistance = desiredDistance;
+  let collisionDistance = desiredDistance;
   let isPushedIn = false;
   let characterTransparency = 1;
   let invertY = config.invertY || false;
@@ -10,16 +11,19 @@ export function createCameraRig(THREE, config) {
   const maxPitch = THREE.MathUtils.degToRad(80);
   const minDistance = config.minDistance || 2.5;
   const maxDistance = config.maxDistance || 14;
+  const defaultElevation = THREE.MathUtils.degToRad(35);
 
   const clampPitch = (p) => THREE.MathUtils.clamp(p, minPitch, maxPitch);
 
-  const rotate = (deltaX, deltaY, dt = 1/60) => {
+  const rotate = (deltaX, deltaY) => {
     const sensitivity = config.sensitivity || 0.0025;
-    const clampedDt = Math.min(dt, 0.05);
-    const smoothFactor = 1 - Math.exp(-clampedDt * 10);
-    yaw += deltaX * sensitivity * smoothFactor * 60;
-    pitch += deltaY * (invertY ? 1 : -1) * sensitivity * smoothFactor * 60;
+    yaw += deltaX * sensitivity;
+    pitch += deltaY * (invertY ? 1 : -1) * sensitivity;
     pitch = clampPitch(pitch);
+  };
+
+  const turn = (radians) => {
+    yaw += radians;
   };
 
   const zoom = (amount) => {
@@ -38,13 +42,17 @@ export function createCameraRig(THREE, config) {
   const reset = (facingAngle) => {
     yaw = facingAngle;
     pitch = clampPitch(pitch);
-    desiredDistance = currentDistance;
+    currentDistance = desiredDistance;
+    collisionDistance = desiredDistance;
   };
 
-  const resetBehind = () => {
-    yaw += Math.PI;
-    pitch = clampPitch(pitch);
+  const resetBehind = (playerRotationY) => {
+    const targetYaw = playerRotationY + Math.PI;
+    const angleDiff = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
+    yaw += angleDiff;
+    pitch = defaultElevation;
     desiredDistance = currentDistance;
+    collisionDistance = desiredDistance;
   };
 
   const getDebugInfo = () => ({
@@ -52,6 +60,7 @@ export function createCameraRig(THREE, config) {
     pitch: THREE.MathUtils.radToDeg(pitch),
     desiredDistance,
     currentDistance,
+    collisionDistance,
     isPushedIn,
     transparency: characterTransparency
   });
@@ -89,34 +98,35 @@ export function createCameraRig(THREE, config) {
   const update = (dt, playerPosition, playerRotationY, colliders) => {
     const clampedDt = Math.min(dt, 0.05);
 
-    const smoothFactor = 1 - Math.exp(-clampedDt * 10);
-    currentDistance = THREE.MathUtils.lerp(currentDistance, desiredDistance, smoothFactor);
+    const smoothPivotFactor = 1 - Math.exp(-18 * clampedDt);
+    const smoothVerticalFactor = 1 - Math.exp(-5 * clampedDt);
+
+    let smoothedPivotX = yaw;
+    let smoothedPivotY = pitch;
 
     const charPosX = playerPosition.x;
     const charPosY = playerPosition.y || 0;
     const charPosZ = playerPosition.z;
 
+    const pivotY = charPosY + (config.targetOffsetY || 1.5);
+
     const lookAt = new THREE.Vector3(
       charPosX,
-      charPosY + (config.targetOffsetY || 1.5),
+      pivotY,
       charPosZ
     );
 
-    const camX = charPosX + currentDistance * Math.sin(pitch) * Math.cos(yaw);
-    const camY = charPosY + currentDistance * Math.cos(pitch);
-    const camZ = charPosZ + currentDistance * Math.sin(pitch) * Math.sin(yaw);
+    const desiredCamX = charPosX + desiredDistance * Math.sin(pitch) * Math.cos(yaw);
+    const desiredCamY = charPosY + desiredDistance * Math.cos(pitch);
+    const desiredCamZ = charPosZ + desiredDistance * Math.sin(pitch) * Math.sin(yaw);
 
-    let blockedDistance = currentDistance;
     let collisionPushing = false;
     const padding = 0.4;
+    const minGroundHeight = 0.4;
 
     if (colliders && Array.isArray(colliders) && currentDistance > padding) {
-      const pivotPos = new THREE.Vector3(
-        charPosX,
-        charPosY + (config.targetOffsetY || 1.5),
-        charPosZ
-      );
-      const desiredCamPos = new THREE.Vector3(camX, camY, camZ);
+      const pivotPos = new THREE.Vector3(charPosX, pivotY, charPosZ);
+      const desiredCamPos = new THREE.Vector3(desiredCamX, desiredCamY, desiredCamZ);
       const rayDir = desiredCamPos.clone().sub(pivotPos).normalize();
 
       for (const col of colliders) {
@@ -124,35 +134,38 @@ export function createCameraRig(THREE, config) {
         const colY = col.y || 0;
         const boxMin = new THREE.Vector3(
           col.x - col.width / 2 - padding,
-          colY - colHeight / 2,
+          colY,
           col.z - col.depth / 2 - padding
         );
         const boxMax = new THREE.Vector3(
           col.x + col.width / 2 + padding,
-          colY + colHeight / 2,
+          colY + colHeight,
           col.z + col.depth / 2 + padding
         );
 
         const hitDist = raycastBoxAgainstLine(pivotPos, rayDir, currentDistance, boxMin, boxMax);
         if (hitDist !== null && hitDist < currentDistance) {
-          blockedDistance = hitDist - padding;
+          if (hitDist - padding < collisionDistance) {
+            collisionDistance = hitDist - padding;
+          }
           collisionPushing = true;
         }
       }
     }
 
-    const minGroundHeight = 0.4;
-    if (camY < minGroundHeight) {
-      collisionPushing = true;
-      blockedDistance = padding;
+    if (!collisionPushing) {
+      const easeFactor = 1 - Math.exp(-4 * clampedDt);
+      collisionDistance = THREE.MathUtils.lerp(collisionDistance, desiredDistance, easeFactor);
     }
 
-    if (blockedDistance < padding) blockedDistance = padding;
+    const effectiveDistance = Math.min(collisionDistance, desiredDistance);
 
-    const effectiveDistance = collisionPushing ? blockedDistance : currentDistance;
+    if (desiredCamY < minGroundHeight) {
+      collisionPushing = true;
+    }
 
     const finalCamX = charPosX + effectiveDistance * Math.sin(pitch) * Math.cos(yaw);
-    const finalCamY = charPosY + Math.max(minGroundHeight, effectiveDistance * Math.cos(pitch));
+    const finalCamY = Math.max(minGroundHeight, charPosY + effectiveDistance * Math.cos(pitch));
     const finalCamZ = charPosZ + effectiveDistance * Math.sin(pitch) * Math.sin(yaw);
 
     const result = {
@@ -165,16 +178,11 @@ export function createCameraRig(THREE, config) {
     isPushedIn = collisionPushing;
     characterTransparency = collisionPushing ? 0.3 : 1;
 
-    const easeOutFactor = 1 - Math.exp(-clampedDt * 4);
-    if (!collisionPushing && currentDistance < desiredDistance) {
-      currentDistance = THREE.MathUtils.lerp(currentDistance, desiredDistance, easeOutFactor);
-    }
-
     return result;
   };
 
-  const applyToCamera = (camera, dt, playerPosition, playerRotationY, colliders) => {
-    const result = update(dt, playerPosition, playerRotationY, colliders);
+  const applyToCamera = (camera, dt, playerPosition, colliders) => {
+    const result = update(dt, playerPosition, null, colliders);
     camera.position.set(result.position.x, result.position.y, result.position.z);
     camera.lookAt(result.lookAt.x, result.lookAt.y, result.lookAt.z);
     return result;
@@ -184,6 +192,7 @@ export function createCameraRig(THREE, config) {
 
   return {
     rotate,
+    turn,
     zoom,
     setTarget,
     update,
@@ -195,9 +204,11 @@ export function createCameraRig(THREE, config) {
     get pitch() { return pitch; },
     get currentDistance() { return currentDistance; },
     get desiredDistance() { return desiredDistance; },
+    get collisionDistance() { return collisionDistance; },
     set yaw(val) { yaw = val; },
     set pitch(val) { pitch = clampPitch(val); },
     set desiredDistance(val) { desiredDistance = THREE.MathUtils.clamp(val, minDistance, maxDistance); },
-    set currentDistance(val) { currentDistance = THREE.MathUtils.clamp(val, minDistance, maxDistance); }
+    set currentDistance(val) { currentDistance = THREE.MathUtils.clamp(val, minDistance, maxDistance); },
+    set collisionDistance(val) { collisionDistance = THREE.MathUtils.clamp(val, minDistance, maxDistance); }
   };
 }
