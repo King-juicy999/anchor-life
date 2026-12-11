@@ -1,0 +1,6 @@
+node_modules
+tests
+db.sqlite3
+db.sqlite3.backup
+.venv
+__pycache__

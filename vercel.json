@@ -1,0 +1,13 @@
+{
+  "buildCommand": "node scripts/build_static.mjs",
+  "outputDirectory": "dist",
+  "installCommand": "echo skip",
+  "headers": [
+    {
+      "source": "/static/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
+    }
+  ]
+}
