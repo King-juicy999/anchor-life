@@ -8,6 +8,7 @@ let player = null;
 let mixer = null;
 let actions = {};
 let scene = null;
+let campus = null;
 let camera = null;
 let renderer = null;
 let clock = new THREE.Clock();
@@ -93,9 +94,10 @@ const init = async () => {
   sun.shadow.camera.bottom = -campusPerimeter;
   scene.add(sun);
 
-  let campus;
+  let campusResult;
   try {
-    campus = buildCampus(THREE, scene);
+    campusResult = buildCampus(THREE, scene);
+    campus = campusResult;
   } catch (e) {
     console.error('Failed to build campus:', e);
     const errorDiv = document.createElement('div');
@@ -122,7 +124,7 @@ const init = async () => {
   renderer.setClearColor(0x1a2a4a);
 
   obstacles = [
-    ...campus.colliders,
+    ...campusResult.colliders,
     { x: 0, z: -campusHalfSize, width: 350, depth: 10 },
     { x: 0, z: campusHalfSize, width: 350, depth: 10 },
     { x: -campusHalfSize, z: 0, width: 10, depth: 350 },
@@ -138,7 +140,7 @@ const init = async () => {
 
   if (player) {
     player.scale.set(1, 1, 1);
-    player.position.copy(campus.spawnPoint);
+    player.position.copy(campusResult.spawnPoint);
     player.position.y = 0;
     player.rotation.set(0, 0, 0);
   }
