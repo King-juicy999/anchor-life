@@ -12,6 +12,9 @@ export const GAME_CONFIG = {
 
   // Movement
   moveSpeed: 8,
+  sprintMultiplier: 1.8,
+  jumpHeight: 1.3,
+  gravity: 25,
 
   // Camera
   camera: {

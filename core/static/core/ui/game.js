@@ -19,6 +19,9 @@ let isDragging = false;
 let currentAction = null;
 let obstacles = [];
 let campusHalfSize = 0;
+let verticalVelocity = 0;
+let isOnGround = true;
+let isSprinting = false;
 
 let GLTFLoader = null;
 (async () => {
@@ -128,6 +131,8 @@ const init = async () => {
   player = playerModel.model;
   mixer = playerModel.mixer;
   actions = playerModel.actions;
+
+  const jumpVelocity = Math.sqrt(2 * GAME_CONFIG.jumpHeight * GAME_CONFIG.gravity);
 
   if (player) {
     player.scale.set(1, 1, 1);
@@ -314,6 +319,15 @@ const setupInput = (canvas) => {
     if (e.key === 'c' || e.key === 'C') {
       azimuth = 0;
     }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      isSprinting = true;
+    }
+    if (e.code === 'Space') {
+      if (isOnGround) {
+        verticalVelocity = jumpVelocity;
+        isOnGround = false;
+      }
+    }
   });
 };
 
@@ -330,7 +344,7 @@ const getMoveDirection = () => {
   camera.getWorldDirection(forward);
   forward.y = 0;
   forward.normalize();
-  right.crossVectors(up, forward).normalize();
+  right.crossVectors(forward, up).normalize();
 
   const dir = new THREE.Vector3(0, 0, 0);
 
@@ -340,6 +354,7 @@ const getMoveDirection = () => {
   if (keys.KeyD || keys.ArrowRight) dir.add(right);
 
   if (dir.length() > 0) dir.normalize();
+
   return dir;
 };
 
@@ -361,6 +376,16 @@ const animate = () => {
 
   const delta = clock.getDelta();
 
+  verticalVelocity -= GAME_CONFIG.gravity * delta;
+  player.position.y += verticalVelocity * delta;
+  if (player.position.y < 0) {
+    player.position.y = 0;
+    verticalVelocity = 0;
+    isOnGround = true;
+  } else {
+    isOnGround = false;
+  }
+
   const dir = getMoveDirection();
   if (dir.length() > 0) {
     if (isMoving) {
@@ -379,15 +404,20 @@ const animate = () => {
     player.rotation.y += angleDiff * rotationSpeed * delta;
     if (Math.abs(angleDiff) < 0.01) player.rotation.y = targetAngle;
 
-    const moveSpeed = GAME_CONFIG.moveSpeed;
+    const moveSpeed = isSprinting ? GAME_CONFIG.moveSpeed * GAME_CONFIG.sprintMultiplier : GAME_CONFIG.moveSpeed;
     const newPos = player.position.clone().add(dir.multiplyScalar(moveSpeed * delta));
 
     if (!isBlocked(newPos, obstacles)) {
       player.position.copy(newPos);
-      player.position.y = 0;
       playAnimation('Walk');
+      if (mixer && actions['Walk']) {
+        actions['Walk'].timeScale = isSprinting ? 1.5 : 1;
+      }
     } else {
       playAnimation('Idle');
+      if (mixer && actions['Walk']) {
+        actions['Walk'].timeScale = 1;
+      }
     }
   } else {
     if (targetPath.length > 0) {
@@ -419,8 +449,8 @@ const animate = () => {
         const moveDelta = moveSpeed * delta;
         const newPos = player.position.clone().add(moveDir.multiplyScalar(moveDelta));
 
-        const moveX = new THREE.Vector3(newPos.x, 0, player.position.z);
-        const moveZ = new THREE.Vector3(player.position.x, 0, newPos.z);
+        const moveX = new THREE.Vector3(newPos.x, player.position.y, player.position.z);
+        const moveZ = new THREE.Vector3(player.position.x, player.position.y, newPos.z);
 
         let canMoveX = !isBlocked(moveX, obstacles);
         let canMoveZ = !isBlocked(moveZ, obstacles);
@@ -435,11 +465,16 @@ const animate = () => {
           targetPath = [];
           isMoving = false;
         }
-        player.position.y = 0;
         playAnimation('Walk');
+        if (mixer && actions['Walk']) {
+          actions['Walk'].timeScale = isSprinting ? 1.5 : 1;
+        }
       }
     } else {
       playAnimation('Idle');
+      if (mixer && actions['Walk']) {
+        actions['Walk'].timeScale = 1;
+      }
     }
   }
 
