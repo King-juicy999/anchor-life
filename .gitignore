@@ -227,3 +227,5 @@ node_modules/
 # Project local files
 CLAUDE.md
 memory/
+.impeccable/
+
