@@ -174,4 +174,7 @@ const createInteractionUI = (THREE, config) => {
   };
 };
 
+const setMessageCallback = (callback) => {
+};
+
 export { createInteractionUI, setMessage };

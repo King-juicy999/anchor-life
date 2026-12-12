@@ -148,13 +148,6 @@ const createDoorMesh = (THREE, spec) => {
   const width = spec.width || 2;
   const height = spec.height || 3;
 
-  // For a door opening toward +z (toward spawn):
-  // The hinge is at the left edge (minimum z) when facing +z
-  // Panel geometry: BoxGeometry(thickness, height, width) = x=thickness, y=height, z=width
-  // Panel extends from -width/2 to +width/2 in z, centered at origin
-  // Hinge at left edge (z = -width/2), panel center at z=0 when closed (facing -z)
-  // When opened, panel rotates about Y so it faces +z
-
   const doorGeo = new THREE.BoxGeometry(thickness, height, width);
   const doorMat = new THREE.MeshStandardMaterial({
     color: spec.color || 0x8b4513,
@@ -166,14 +159,8 @@ const createDoorMesh = (THREE, spec) => {
   panel.castShadow = true;
   panel.receiveShadow = true;
 
-  // Panel positioned so its -z edge (left edge) aligns with pivot
-  // When closed, panel faces -z; when open, it swings toward +z
-  panel.position.set(0, 0, -width / 2);
-
-  // Pivot at the hinge (left edge when facing +z)
   const pivot = new THREE.Object3D();
-  group.add(pivot);
-  pivot.add(panel);
+  pivot.position.set(-width / 2, 0, 0);
 
   const doorRef = {
     mesh: group,
@@ -184,6 +171,10 @@ const createDoorMesh = (THREE, spec) => {
     thickness: thickness,
     height: height
   };
+
+  group.add(pivot);
+  pivot.add(panel);
+  panel.position.set(0, 0, 0);
 
   return doorRef;
 };

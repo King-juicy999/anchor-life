@@ -42,7 +42,6 @@ console.log('Running interaction system tests...\n');
 console.log('=== TEST 1: Nearest target and cone ===');
 
 const is1 = createInteractionSystem({
-  interactRadius: 3,
   cone: 110,
   cooldown: 0.35
 });
@@ -102,8 +101,8 @@ const leftSidePos = { x: -Math.sin(55 * Math.PI / 180), z: Math.cos(55 * Math.PI
 is1.update(leftSidePos, 0, 0);
 assertTrue(is1.getCurrentTarget(), 'Target selected within left side of cone');
 
-// ========== TEST 2: Pickup not selected beyond its own radius ==========
-console.log('\n=== TEST 2: Pickup not selected beyond its own radius ===');
+// ========== TEST 2: Pickup is not selected beyond its own radius ==========
+console.log('\n=== TEST 2: Pickup is not selected beyond its own radius ===');
 
 is1.update(actorPos1, actorFacing1, 0);
 const notBeyond = is1.getCurrentTarget();
@@ -112,11 +111,10 @@ assertTrue(notBeyond && notBeyond.id === 'item_near', 'Pickup within its radius 
 is1.update({ x: 20, z: 20 }, actorFacing1, 0);
 assertFalse(is1.getCurrentTarget(), 'Pickup beyond its radius is not selected');
 
-// ========== TEST 3: Door not selected beyond its own radius ==========
-console.log('\n=== TEST 3: Door not selected beyond its own radius ===');
+// ========== TEST 3: Door is not selected beyond its own radius ==========
+console.log('\n=== TEST 3: Door is not selected beyond its own radius ===');
 
 const is3 = createInteractionSystem({
-  interactRadius: 3,
   cone: 110,
   cooldown: 0.35
 });
@@ -136,11 +134,10 @@ assertFalse(is3.getCurrentTarget(), 'Door beyond its interaction radius is not s
 is3.update({ x: 1, z: 0 }, actorFacing1, 0);
 assertTrue(is3.getCurrentTarget() && is3.getCurrentTarget().id === 'door_far', 'Door within interaction radius is selected');
 
-// ========== TEST 4: Cooldown blocks second interact within 0.35s ==========
-console.log('\n=== TEST 4: Cooldown blocks second interact within 0.35s ===');
+// ========== TEST 4: Cooldown blocks a second interact within 0.35 seconds of accumulated dt ==========
+console.log('\n=== TEST 4: Cooldown blocks a second interact within 0.35 seconds of accumulated dt ===');
 
 const is4 = createInteractionSystem({
-  interactRadius: 3,
   cone: 110,
   cooldown: 0.35
 });
@@ -167,11 +164,10 @@ is4.update({ x: 0, z: 0 }, 0, 0.5);
 const events4c = is4.interact('player1');
 assertTrue(events4c.length > 0, 'Interact works after cooldown expires');
 
-// ========== TEST 5: Actor object passed to onInteract has player position ==========
-console.log('\n=== TEST 5: Actor object passed to onInteract has player position ===');
+// ========== TEST 5: Actor object passed to onInteract has the player's position ==========
+console.log('\n=== TEST 5: Actor object passed to onInteract has the player position ===');
 
 const is5 = createInteractionSystem({
-  interactRadius: 3,
   cone: 110,
   cooldown: 0.35
 });
@@ -193,8 +189,8 @@ assertTrue(capturedActor.position.x === 0, 'Actor has player position x');
 assertTrue(capturedActor.position.z === 0, 'Actor has player position z');
 assertTrue(capturedActor.id === 'player1', 'Actor has player id');
 
-// ========== TEST 6: Door goes closed -> open in 0.5s and back in 0.5s ==========
-console.log('\n=== TEST 6: Door goes closed -> open in 0.5s and back in 0.5s ===');
+// ========== TEST 6: A door goes closed to open in 0.5 seconds and back in 0.5 ==========
+console.log('\n=== TEST 6: A door goes closed to open in 0.5 seconds and back in 0.5 ===');
 
 const door6 = createDoor({
   id: 'test_door6',
@@ -228,8 +224,8 @@ console.log('\n=== TEST 7: door.update works with no global THREE defined ===');
 assertTrue(door6.update(1 / 60) !== undefined, 'door.update() runs without global THREE');
 assertTrue(door6.update(1 / 60) !== undefined, 'door.update() runs again without global THREE');
 
-// ========== TEST 8: Locked door refuses with its reason and changes nothing ==========
-console.log('\n=== TEST 8: Locked door refuses with its reason and changes nothing ===');
+// ========== TEST 8: A locked door refuses with its reason and changes nothing ==========
+console.log('\n=== TEST 8: A locked door refuses with its reason and changes nothing ===');
 
 const lockedDoor8 = createDoor({
   id: 'locked_test',
@@ -247,8 +243,8 @@ assertEqual(lockedDoor8.lockedReason, 'Closed until 6 PM', 'Door has locked reas
 lockedDoor8.toggle();
 assertTrue(lockedDoor8.state === 'closed', 'Locked door stays closed when toggle called');
 
-// ========== TEST 9: Collider rules while opening and closing ==========
-console.log('\n=== TEST 9: Collider rules while opening and closing ===');
+// ========== TEST 9: The collider rules while opening and closing ==========
+console.log('\n=== TEST 9: The collider rules while opening and closing ===');
 
 const door9 = createDoor({
   id: 'test_door9',
@@ -277,8 +273,8 @@ for (let i = 0; i < 20; i++) {
 const closedCollider9b = door9.getCollider();
 assertTrue(closedCollider9b !== null, 'Collider returns when openAmount < 0.25 during closing');
 
-// ========== TEST 10: canClose refuses with actor in doorway ==========
-console.log('\n=== TEST 10: canClose refuses with actor in doorway ===');
+// ========== TEST 10: canClose refuses with an actor in the doorway ==========
+console.log('\n=== TEST 10: canClose refuses with an actor in the doorway ===');
 
 const door10 = createDoor({
   id: 'test_door10',
@@ -300,11 +296,10 @@ assertTrue(canCloseResult.reason === 'Something is in the way', 'canClose return
 const canCloseResult2 = door10.canClose([]);
 assertTrue(canCloseResult2.allowed === true, 'canClose allows when no actor in doorway');
 
-// ========== TEST 11: Item pickup adds exactly one item and second interact does nothing ==========
-console.log('\n=== TEST 11: Item pickup adds exactly one item and second interact does nothing ===');
+// ========== TEST 11: An item pickup adds exactly one item and a second interact does nothing ==========
+console.log('\n=== TEST 11: An item pickup adds exactly one item and a second interact does nothing ===');
 
 const is11 = createInteractionSystem({
-  interactRadius: 3,
   cone: 110,
   cooldown: 0.35
 });
@@ -339,11 +334,10 @@ const events11c = is11.interact('player1');
 assertTrue(events11c.length > 0, 'Third interact after cooldown succeeds');
 assertTrue(inventory11.count('test_item') === 2, 'Inventory has 2 items after second pickup (stacking)');
 
-// ========== TEST 12: Event has required fields ==========
-console.log('\n=== TEST 12: Events have all required fields ===');
+// ========== TEST 12: The events have all the required fields ==========
+console.log('\n=== TEST 12: The events have all the required fields ===');
 
 const is12 = createInteractionSystem({
-  interactRadius: 3,
   cone: 110,
   cooldown: 0.35
 });
@@ -383,7 +377,6 @@ if (receivedEvents.length > 0) {
 console.log('\n=== TEST 13: createDoorMesh has no loop ===');
 
 const doorMesh13 = createDoorMesh(THREE, {
-  id: 'test_door13',
   position: { x: 0, y: 1, z: 0 },
   width: 2,
   height: 3,

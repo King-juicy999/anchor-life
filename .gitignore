@@ -223,3 +223,7 @@ __marimo__/
 .streamlit/secrets.toml
 node_modules/
 *.backup
+
+# Project local files
+CLAUDE.md
+memory/

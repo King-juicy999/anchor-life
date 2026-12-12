@@ -855,7 +855,7 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
       doorSystem.update(delta);
       if (doorMesh && doorMesh.hingePivot) {
         const angle = doorSystem.doorAngle;
-        doorMesh.hingePivot.rotation.y = -angle;
+        doorMesh.hingePivot.rotation.y = angle;
       }
       if (prevState !== doorSystem.state) {
         rebuildObstacles();
