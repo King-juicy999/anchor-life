@@ -100,7 +100,7 @@ function buildCampus(THREE, scene, options) {
     const adminGroup = createBuilding(opts, materials.brick, materials.white, 'admin');
     adminGroup.position.set(opts.admin.x, opts.admin.height / 2, opts.admin.z);
     scene.add(adminGroup);
-    colliders.push({ x: opts.admin.x, z: opts.admin.z, width: opts.admin.depth + 4, depth: opts.admin.width + 4 });
+    colliders.push(createColliderFromObject(adminGroup));
     landmarks.push({ name: 'Administration', x: opts.admin.x, z: opts.admin.z });
     objects.push(adminGroup);
 
@@ -108,7 +108,7 @@ function buildCampus(THREE, scene, options) {
     const libraryGroup = createBuilding(opts, materials.brick, materials.white, 'library');
     libraryGroup.position.set(opts.library.x, opts.library.height / 2, opts.library.z);
     scene.add(libraryGroup);
-    colliders.push({ x: opts.library.x, z: opts.library.z, width: opts.library.depth + 4, depth: opts.library.width + 4 });
+    colliders.push(createColliderFromObject(libraryGroup));
     landmarks.push({ name: 'Library', x: opts.library.x, z: opts.library.z });
     objects.push(libraryGroup);
 
@@ -116,7 +116,6 @@ function buildCampus(THREE, scene, options) {
     const gateGroup = createMainGate(opts, materials);
     gateGroup.position.set(0, 0, 0);
     scene.add(gateGroup);
-    colliders.push({ x: 0, z: 130, width: 35, depth: 10 });
     landmarks.push({ name: 'Main Gate', x: 0, z: 130 });
     objects.push(gateGroup);
 
@@ -124,7 +123,7 @@ function buildCampus(THREE, scene, options) {
     const chapelGroup = createChapel(opts, materials);
     chapelGroup.position.set(opts.chapel.x, opts.chapel.height / 2, opts.chapel.z);
     scene.add(chapelGroup);
-    colliders.push({ x: opts.chapel.x, z: opts.chapel.z, width: opts.chapel.depth + 4, depth: opts.chapel.width + 4 });
+    colliders.push(createColliderFromObject(chapelGroup));
     landmarks.push({ name: 'Chapel', x: opts.chapel.x, z: opts.chapel.z });
     objects.push(chapelGroup);
 
@@ -132,7 +131,7 @@ function buildCampus(THREE, scene, options) {
     const cafeteriaGroup = createCafeteria(opts, materials);
     cafeteriaGroup.position.set(opts.cafeteria.x, opts.cafeteria.height / 2, opts.cafeteria.z);
     scene.add(cafeteriaGroup);
-    colliders.push({ x: opts.cafeteria.x, z: opts.cafeteria.z, width: opts.cafeteria.depth + 4, depth: opts.cafeteria.width + 4 });
+    colliders.push(createColliderFromObject(cafeteriaGroup));
     landmarks.push({ name: 'Cafeteria', x: opts.cafeteria.x, z: opts.cafeteria.z });
     objects.push(cafeteriaGroup);
 
@@ -140,7 +139,6 @@ function buildCampus(THREE, scene, options) {
     const fieldGroup = createSportsField(opts, materials);
     fieldGroup.position.set(0, 0, 0);
     scene.add(fieldGroup);
-    colliders.push({ x: 0, z: -150, width: opts.sportsField.width, depth: opts.sportsField.depth });
     landmarks.push({ name: 'Sports Field', x: 0, z: -150 });
     objects.push(fieldGroup);
 
@@ -148,14 +146,14 @@ function buildCampus(THREE, scene, options) {
     const maleHostelAGroup = createHostel(opts, materials, 'male A');
     maleHostelAGroup.position.set(opts.maleHostelA.x, opts.maleHostelA.height / 2, opts.maleHostelA.z);
     scene.add(maleHostelAGroup);
-    colliders.push({ x: opts.maleHostelA.x, z: opts.maleHostelA.z, width: opts.maleHostelA.depth + 4, depth: opts.maleHostelA.width + 4 });
+    colliders.push(createColliderFromObject(maleHostelAGroup));
     landmarks.push({ name: 'Male Hostel A', x: opts.maleHostelA.x, z: opts.maleHostelA.z });
     objects.push(maleHostelAGroup);
 
     const maleHostelBGroup = createHostel(opts, materials, 'male B');
     maleHostelBGroup.position.set(opts.maleHostelB.x, opts.maleHostelB.height / 2, opts.maleHostelB.z);
     scene.add(maleHostelBGroup);
-    colliders.push({ x: opts.maleHostelB.x, z: opts.maleHostelB.z, width: opts.maleHostelB.depth + 4, depth: opts.maleHostelB.width + 4 });
+    colliders.push(createColliderFromObject(maleHostelBGroup));
     landmarks.push({ name: 'Male Hostel B', x: opts.maleHostelB.x, z: opts.maleHostelB.z });
     objects.push(maleHostelBGroup);
 
@@ -163,14 +161,14 @@ function buildCampus(THREE, scene, options) {
     const femaleHostelAGroup = createHostel(opts, materials, 'female A');
     femaleHostelAGroup.position.set(opts.femaleHostelA.x, opts.femaleHostelA.height / 2, opts.femaleHostelA.z);
     scene.add(femaleHostelAGroup);
-    colliders.push({ x: opts.femaleHostelA.x, z: opts.femaleHostelA.z, width: opts.femaleHostelA.depth + 4, depth: opts.femaleHostelA.width + 4 });
+    colliders.push(createColliderFromObject(femaleHostelAGroup));
     landmarks.push({ name: 'Female Hostel A', x: opts.femaleHostelA.x, z: opts.femaleHostelA.z });
     objects.push(femaleHostelAGroup);
 
     const femaleHostelBGroup = createHostel(opts, materials, 'female B');
     femaleHostelBGroup.position.set(opts.femaleHostelB.x, opts.femaleHostelB.height / 2, opts.femaleHostelB.z);
     scene.add(femaleHostelBGroup);
-    colliders.push({ x: opts.femaleHostelB.x, z: opts.femaleHostelB.z, width: opts.femaleHostelB.depth + 4, depth: opts.femaleHostelB.width + 4 });
+    colliders.push(createColliderFromObject(femaleHostelBGroup));
     landmarks.push({ name: 'Female Hostel B', x: opts.femaleHostelB.x, z: opts.femaleHostelB.z });
     objects.push(femaleHostelBGroup);
 
@@ -178,14 +176,14 @@ function buildCampus(THREE, scene, options) {
     const facultyAGroup = createBuilding(opts, materials.brick, materials.white, 'facultyA');
     facultyAGroup.position.set(opts.facultyA.x, opts.facultyA.height / 2, opts.facultyA.z);
     scene.add(facultyAGroup);
-    colliders.push({ x: opts.facultyA.x, z: opts.facultyA.z, width: opts.facultyA.depth + 4, depth: opts.facultyA.width + 4 });
+    colliders.push(createColliderFromObject(facultyAGroup));
     landmarks.push({ name: 'Faculty A', x: opts.facultyA.x, z: opts.facultyA.z });
     objects.push(facultyAGroup);
 
     const facultyBGroup = createBuilding(opts, materials.brick, materials.white, 'facultyB');
     facultyBGroup.position.set(opts.facultyB.x, opts.facultyB.height / 2, opts.facultyB.z);
     scene.add(facultyBGroup);
-    colliders.push({ x: opts.facultyB.x, z: opts.facultyB.z, width: opts.facultyB.depth + 4, depth: opts.facultyB.width + 4 });
+    colliders.push(createColliderFromObject(facultyBGroup));
     landmarks.push({ name: 'Faculty B', x: opts.facultyB.x, z: opts.facultyB.z });
     objects.push(facultyBGroup);
 
@@ -194,7 +192,6 @@ function buildCampus(THREE, scene, options) {
     paths.forEach(p => {
         scene.add(p);
     });
-    colliders.push(...createPathColliders(opts));
 
     // Trees
     const treeInstances = createTrees(opts, materials, scene);
@@ -240,7 +237,7 @@ function createBuilding(opts, material, accentMaterial, type) {
     body.castShadow = true;
     group.add(body);
 
-    const windowGeometry = new THREE_Module.PlaneGeometry(width * 0.4, 2, 0.1);
+    const windowGeometry = new THREE_Module.PlaneGeometry(width * 0.4, 2, 1, 1);
     for (let i = -1; i <= 1; i++) {
         for (let j = -1; j <= 1; j++) {
             if (i !== 0 || j !== 0) {
@@ -395,7 +392,7 @@ function createHostel(opts, materials, name) {
     balcony.position.set(0, 5.5, 0);
     group.add(balcony);
 
-    const winGeo = new THREE_Module.PlaneGeometry(2, 1.5, 0.1);
+    const winGeo = new THREE_Module.PlaneGeometry(2, 1.5, 1, 1);
     for (let i = -7; i <= 7; i += 3.5) {
         for (let j = -3; j <= 3; j += 3) {
             const win = new THREE_Module.Mesh(winGeo, materials.white);
@@ -434,14 +431,16 @@ function createPaths(opts, material) {
     return paths;
 }
 
-function createPathColliders(opts) {
-    const colliders = [];
-    const pathWidth = opts.pathWidth;
+function createColliderFromObject(object) {
+    const bounds = new THREE_Module.Box3().setFromObject(object);
 
-    colliders.push({ x: -30, z: 0, width: 200, depth: pathWidth + 2 });
-    colliders.push({ x: 0, z: -40, width: pathWidth + 2, depth: 80 });
-
-    return colliders;
+    return {
+        x: (bounds.min.x + bounds.max.x) / 2,
+        z: (bounds.min.z + bounds.max.z) / 2,
+        width: bounds.max.x - bounds.min.x,
+        depth: bounds.max.z - bounds.min.z,
+        height: bounds.max.y - bounds.min.y
+    };
 }
 
 function createTrees(opts, materials, scene) {

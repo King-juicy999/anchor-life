@@ -1,3 +1,5 @@
+import { GAME_CONFIG } from './config.js';
+
 let THREE_Module = null;
 
 const initPathfinding = (THREE) => {
@@ -90,8 +92,8 @@ const isBlocked = (position, obstacles, clearance = 0) => {
   for (const obs of obstacles) {
     const distX = Math.abs(position.x - obs.x);
     const distZ = Math.abs(position.z - obs.z);
-    const safeWidth = obs.width / 2 + 0.5 + clearance;
-    const safeDepth = obs.depth / 2 + 0.5 + clearance;
+    const safeWidth = obs.width / 2 + GAME_CONFIG.playerRadius + clearance;
+    const safeDepth = obs.depth / 2 + GAME_CONFIG.playerRadius + clearance;
     if (distX < safeWidth && distZ < safeDepth) {
       return true;
     }
@@ -117,7 +119,7 @@ const buildGrid = (campusHalfSize, obstacles) => {
       grid[i][j] = {
         x: x,
         z: z,
-        walkable: !isBlocked(vec, obstacles, 0.35)
+        walkable: !isBlocked(vec, obstacles, GAME_CONFIG.playerRadius)
       };
     }
   }
@@ -260,7 +262,7 @@ const smoothPath = (path, obstacles) => {
   const result = [path[0]];
   let currentIdx = 0;
 
-  const CLEARANCE = 0.35;
+  const CLEARANCE = GAME_CONFIG.playerRadius;
 
   while (currentIdx < path.length - 1) {
     let bestIdx = currentIdx + 1;

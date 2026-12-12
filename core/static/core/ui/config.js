@@ -15,6 +15,7 @@ export const GAME_CONFIG = {
   sprintMultiplier: 1.8,
   jumpHeight: 1.3,
   gravity: 25,
+  playerRadius: 0.35,
 
   // Camera
   camera: {
