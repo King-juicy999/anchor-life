@@ -12,13 +12,22 @@ export function createCameraRig(THREE, config) {
   const minDistance = config.minDistance || 2.5;
   const maxDistance = config.maxDistance || 14;
   const defaultElevation = THREE.MathUtils.degToRad(35);
+  const pivotSnapDistance = 30;
+
+  let hasPivot = false;
+  let smoothedPivotX = 0;
+  let smoothedPivotY = 0;
+  let smoothedPivotZ = 0;
+  let lastCharX = 0;
+  let lastCharY = 0;
+  let lastCharZ = 0;
 
   const clampPitch = (p) => THREE.MathUtils.clamp(p, minPitch, maxPitch);
 
   const rotate = (deltaX, deltaY) => {
     const sensitivity = config.sensitivity || 0.0025;
     yaw += deltaX * sensitivity;
-    pitch -= deltaY * (invertY ? -1 : 1) * sensitivity;
+    pitch += deltaY * sensitivity * (invertY ? -1 : 1);
     pitch = clampPitch(pitch);
   };
 
@@ -33,10 +42,6 @@ export function createCameraRig(THREE, config) {
       minDistance,
       maxDistance
     );
-  };
-
-  const setTarget = (position) => {
-    target.set(position.x, position.y + (config.targetOffsetY || 1.5), position.z);
   };
 
   const reset = (facingAngle) => {
@@ -101,19 +106,49 @@ export function createCameraRig(THREE, config) {
     return current + diff * (1 - Math.exp(-dt));
   };
 
+  const snapPivotToCharacter = (x, y, z) => {
+    smoothedPivotX = x;
+    smoothedPivotY = y;
+    smoothedPivotZ = z;
+  };
+
   const update = (dt, playerPosition, playerRotationY, colliders) => {
     const clampedDt = Math.min(dt, 0.05);
 
     const charPosX = playerPosition.x;
     const charPosY = playerPosition.y || 0;
     const charPosZ = playerPosition.z;
+    const pivotTargetX = charPosX;
+    const pivotTargetY = charPosY + (config.targetOffsetY || 1.5);
+    const pivotTargetZ = charPosZ;
 
     yaw = smoothAngleToTarget(yaw, targetYaw, 18 * clampedDt);
     pitch = THREE.MathUtils.lerp(pitch, targetPitch, 1 - Math.exp(-5 * clampedDt));
 
-    const smoothedPivotX = charPosX;
-    const smoothedPivotY = charPosY + (config.targetOffsetY || 1.5);
-    const smoothedPivotZ = charPosZ;
+    if (!hasPivot) {
+      hasPivot = true;
+      snapPivotToCharacter(pivotTargetX, pivotTargetY, pivotTargetZ);
+    } else {
+      const movedThisFrame = Math.hypot(
+        charPosX - lastCharX,
+        charPosY - lastCharY,
+        charPosZ - lastCharZ
+      );
+
+      if (movedThisFrame > pivotSnapDistance) {
+        snapPivotToCharacter(pivotTargetX, pivotTargetY, pivotTargetZ);
+      } else {
+        const xzFactor = 1 - Math.exp(-18 * clampedDt);
+        const yFactor = 1 - Math.exp(-5 * clampedDt);
+        smoothedPivotX = THREE.MathUtils.lerp(smoothedPivotX, pivotTargetX, xzFactor);
+        smoothedPivotZ = THREE.MathUtils.lerp(smoothedPivotZ, pivotTargetZ, xzFactor);
+        smoothedPivotY = THREE.MathUtils.lerp(smoothedPivotY, pivotTargetY, yFactor);
+      }
+    }
+
+    lastCharX = charPosX;
+    lastCharY = charPosY;
+    lastCharZ = charPosZ;
 
     const lookAt = new THREE.Vector3(smoothedPivotX, smoothedPivotY, smoothedPivotZ);
 
@@ -191,13 +226,10 @@ export function createCameraRig(THREE, config) {
     return result;
   };
 
-  const target = new THREE.Vector3();
-
   return {
     rotate,
     turn,
     zoom,
-    setTarget,
     update,
     applyToCamera,
     reset,

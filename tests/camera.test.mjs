@@ -281,7 +281,7 @@ testCamera.getWorldDirection(newDir);
 newDir.y = 0;
 newDir.normalize();
 
-const rightDot = new THREE.Vector3().dotVectors(newDir, oldRight);
+const rightDot = newDir.dot(oldRight);
 assertTrue(rightDot > 0, 'Mouse right turns view to the right (positive dot with right vector)');
 
 // Test: Mouse up by 100 pixels must lower the camera
@@ -336,6 +336,34 @@ const diff30 = Math.abs(camera30.position.y - expectedY);
 const diff144 = Math.abs(camera144.position.y - expectedY);
 assertTrue(diff30 < 0.2, `30 FPS camera Y error: ${diff30.toFixed(4)}`);
 assertTrue(diff144 < 0.2, `144 FPS camera Y error: ${diff144.toFixed(4)}`);
+
+console.log('\n--- Test: Measured jump smoothing at 30 and 144 FPS ---');
+
+for (const fps of [30, 144]) {
+  const frameDt = 1 / fps;
+  const measuredRig = createCameraRig(THREE, testConfig);
+  const measuredCamera = new THREE.PerspectiveCamera();
+
+  measuredRig.applyToCamera(measuredCamera, frameDt, originalPlayerPos, []);
+  const standingY = measuredCamera.position.y;
+
+  const framesIn50ms = Math.max(1, Math.floor(0.05 * fps));
+  for (let i = 0; i < framesIn50ms; i++) {
+    measuredRig.applyToCamera(measuredCamera, frameDt, jumpedPlayerPos, []);
+  }
+
+  const elapsed = framesIn50ms * frameDt;
+  const movedIn50ms = Math.abs(measuredCamera.position.y - standingY);
+  assertTrue(movedIn50ms < 0.4, `${fps} FPS: camera moved ${movedIn50ms.toFixed(3)} units in the first ${elapsed.toFixed(3)}s of a 1.3 unit jump (limit 0.4)`);
+
+  const settleFrames = Math.ceil((1.5 - elapsed) / frameDt);
+  for (let i = 0; i < settleFrames; i++) {
+    measuredRig.applyToCamera(measuredCamera, frameDt, jumpedPlayerPos, []);
+  }
+
+  const settleError = Math.abs(measuredCamera.position.y - expectedY);
+  assertTrue(settleError < 0.1, `${fps} FPS: camera Y settled within ${settleError.toFixed(4)} of the final jump height after 1.5s (limit 0.1)`);
+}
 
 // Test: resetBehind() sets camera behind character for multiple rotationY values
 console.log('\n--- Test: resetBehind sets camera behind character ---');

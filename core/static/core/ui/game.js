@@ -108,7 +108,6 @@ const init = async () => {
   container.appendChild(renderer.domElement);
 
   cameraRig = createCameraRig(THREE, GAME_CONFIG.camera);
-  cameraRig.setTarget(player.position);
 
   window.addEventListener('resize', () => {
     camera.aspect = container.clientWidth / container.clientHeight;
