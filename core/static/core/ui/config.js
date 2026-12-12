@@ -43,5 +43,14 @@ export const GAME_CONFIG = {
     sunIntensity: 1.5,
     sunPosition: { x: 10, y: 15, z: 10 },
     shadowMapSize: 2048
+  },
+
+  // Interaction
+  interaction: {
+    key: 'KeyF',
+    doorRadius: 2.2,
+    pickupRadius: 1.6,
+    cone: 110,
+    cooldown: 0.35
   }
 };

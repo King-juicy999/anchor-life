@@ -103,6 +103,13 @@ const isBlocked = (position, obstacles, clearance = 0) => {
 
 let cachedGrid = null;
 let cachedGridSize = null;
+let cachedObstacles = null;
+
+const invalidateGrid = () => {
+  cachedGrid = null;
+  cachedGridSize = null;
+  cachedObstacles = null;
+};
 
 const buildGrid = (campusHalfSize, obstacles) => {
   const gridSize = 1;
@@ -128,9 +135,10 @@ const buildGrid = (campusHalfSize, obstacles) => {
 };
 
 const pathfindingAStar = (start, target, obstacles, campusHalfSize) => {
-  if (cachedGrid === null || cachedGridSize !== campusHalfSize) {
+  if (cachedGrid === null || cachedGridSize !== campusHalfSize || cachedObstacles !== obstacles) {
     cachedGrid = buildGrid(campusHalfSize, obstacles);
     cachedGridSize = campusHalfSize;
+    cachedObstacles = obstacles;
   }
 
   const grid = cachedGrid;
@@ -313,4 +321,4 @@ const smoothPath = (path, obstacles) => {
   return result;
 };
 
-export { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding };
+export { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding, invalidateGrid };

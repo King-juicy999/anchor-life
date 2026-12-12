@@ -1,8 +1,14 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
 import { GAME_CONFIG, CAMPUS_WIDTH } from './config.js';
 import { buildCampus } from '../world/campus.js';
-import { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding } from './pathfinding.js';
+import { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding, invalidateGrid } from './pathfinding.js';
 import { createCameraRig } from './cameraRig.js';
+import { createInteractionSystem } from './interactions.js';
+import { createDoor, createDoorMesh, buildDoorCollider } from './doors.js';
+import { createInventory, ITEM_CATALOG, pickUpItem } from './inventory.js';
+import { createInteractionUI } from './interactionUI.js';
+import { createGestureController, updateGestures } from './gestures.js';
+import { buildTestHut, animatePickupItems } from '../world/testHut.js';
 
 let player = null;
 let mixer = null;
@@ -32,6 +38,14 @@ let startTime = null;
 let targetAzimuth = 0;
 let hasShownEmptySceneError = false;
 let cameraRig = null;
+
+let interactionSystem = null;
+let inventory = null;
+let interactionUI = null;
+let gestureController = null;
+let hutData = null;
+let doorSystem = null;
+let pickupMeshes = [];
 
 const CAMERA_MIN_PITCH = 8 * Math.PI / 180;
 const CAMERA_MAX_PITCH = 80 * Math.PI / 180;
@@ -173,6 +187,35 @@ const init = async () => {
     { x: campusHalfSize, z: 0, width: 10, depth: 350 }
   ];
 
+  buildTestHut(THREE, scene, GAME_CONFIG);
+
+  inventory = createInventory();
+  interactionSystem = createInteractionSystem(GAME_CONFIG.interaction);
+  interactionUI = createInteractionUI(THREE, GAME_CONFIG);
+  gestureController = createGestureController();
+
+  window.onInteract = handleInteraction;
+  interactionUI.setMessageCallback((text) => {
+    interactionUI.setMessage(text);
+  });
+
+  inventory.onChange((items) => {
+    interactionUI.setInventory(items);
+  });
+
+  interactionUI.setInventory(inventory.list());
+
+  interactionSystem.on('targetChange', (data) => {
+    const prompt = data.target ? data.target.getPrompt() : null;
+    interactionUI.setPrompt(prompt);
+  });
+
+  interactionSystem.on('interact', (event) => {
+    if (event.type === 'item_pickup') {
+      interactionUI.setMessage(`Picked up ${event.data.name}${event.data.quantity > 1 ? ' x' + event.data.quantity : ''}`);
+    }
+  });
+
   const playerModel = await loadPlayerModel();
   window.startupLog(`Player model loaded: ${isRealModel ? 'GLB' : 'Capsule'}`);
   player = playerModel.model;
@@ -190,6 +233,95 @@ const init = async () => {
 
   scene.add(player);
   window.startupLog('Player added to scene');
+
+  doorSystem = createDoor({
+    id: 'hut_door',
+    position: { x: 0, z: 107, y: 2.15 },
+    width: 2,
+    height: 2.5,
+    depth: 0.3
+  });
+
+  const doorMesh = createDoorMesh(THREE, {
+    id: 'hut_door',
+    position: { x: 0, y: 2.15, z: 107 },
+    width: 2,
+    height: 2.5,
+    depth: 0.3,
+    rotationY: 0
+  });
+  doorMesh.mesh.userData.door = doorSystem;
+  scene.add(doorMesh.mesh);
+
+  const pickupItems = [
+    { id: 'notebook', name: 'Notebook', x: 0, z: 145 },
+    { id: 'water_bottle', name: 'Water Bottle', x: 2, z: 145 },
+    { id: 'student_id', name: 'Student ID', x: -2, z: 150 },
+    { id: 'phone', name: 'Phone', x: 2, z: 150 }
+  ];
+
+  for (const itemSpec of pickupItems) {
+    const geo = new THREE.SphereGeometry(0.2, 8, 8);
+    const pickupMat = new THREE.MeshLambertMaterial({ color: 0x3d7ab8, emissive: 0x1a1a1a });
+    const pickupMesh = new THREE.Mesh(geo, pickupMat);
+    pickupMesh.position.set(itemSpec.x, 0.3, itemSpec.z);
+    pickupMesh.userData = { itemType: 'pickup', itemId: itemSpec.id, itemName: itemSpec.name };
+    scene.add(pickupMesh);
+    pickupMeshes.push(pickupMesh);
+  }
+
+  interactionSystem.registerInteractable('hut_door', {
+    type: 'door',
+    position: { x: 0, z: 107 },
+    interactionRadius: GAME_CONFIG.interaction.doorRadius || 2.2,
+    getPrompt: () => doorSystem.state === 'closed' ? 'Press F to open door' : 'Press F to close door',
+    canInteract: () => ({
+      ok: !doorSystem.locked,
+      reason: doorSystem.lockedReason || null
+    }),
+    onInteract: (pos) => {
+      doorSystem.toggle();
+      const blocker = doorSystem.getCollider();
+      if (blocker) {
+        obstacles.push(blocker);
+      } else {
+        obstacles = obstacles.filter(o => !(
+          Math.abs(o.x - doorSystem.position.x) < 3 &&
+          Math.abs(o.z - doorSystem.position.z) < 3 &&
+          o.width < 1
+        ));
+      }
+      invalidateGrid();
+      return {
+        type: 'door_toggle',
+        actorId: 'player',
+        targetId: 'hut_door',
+        action: doorSystem.state === 'open' ? 'close' : 'open',
+        data: { state: doorSystem.state, locked: doorSystem.locked },
+        time: Date.now()
+      };
+    }
+  });
+
+  for (const itemSpec of pickupItems) {
+    interactionSystem.registerInteractable(itemSpec.id, {
+      type: 'pickup',
+      position: { x: itemSpec.x, z: itemSpec.z },
+      interactionRadius: GAME_CONFIG.interaction.pickupRadius || 1.6,
+      getPrompt: () => `Press F to pick up ${itemSpec.name}`,
+      canInteract: () => ({ ok: true, reason: null }),
+      onInteract: (pos) => pickUpItem(inventory, { id: itemSpec.id, name: itemSpec.name }, 'player')
+    });
+  }
+
+  function handleInteraction() {
+    const events = interactionSystem.interact('player');
+    for (const event of events) {
+      if (event.type === 'item_pickup') {
+        interactionUI.setMessage(`Picked up ${event.data.name}${event.data.quantity > 1 ? ' x' + event.data.quantity : ''}`);
+      }
+    }
+  }
 
   if (hudName && hudMoney && playerData) {
     hudName.textContent = playerData.name || 'Player';
@@ -453,6 +585,9 @@ const setupInput = (canvas) => {
         isOnGround = false;
       }
     }
+    if (e.code === 'KeyF') {
+      keys.KeyF = true;
+    }
   });
 
   window.addEventListener('keyup', (e) => {
@@ -464,6 +599,9 @@ const setupInput = (canvas) => {
     }
     if (e.code === 'KeyE') {
       keys.KeyE = false;
+    }
+    if (e.code === 'KeyF') {
+      keys.KeyF = false;
     }
   });
 
@@ -487,7 +625,7 @@ const setupInput = (canvas) => {
 const keys = {
   KeyW: false, KeyA: false, KeyS: false, KeyD: false,
   ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false,
-  KeyQ: false, KeyE: false
+  KeyQ: false, KeyE: false, KeyF: false
 };
 
 const getMoveDirection = () => {
@@ -679,6 +817,18 @@ GLTF loaded: ${glbLoaded}
 Player: ${isRealModel ? 'GLB' : 'Capsule'}
 `;
 
+  if (interactionSystem) {
+    const target = interactionSystem.getCurrentTarget();
+    if (target) {
+      display += `Target: ${target.id} (${target.type})
+`;
+    }
+    if (doorSystem) {
+      display += `Door: ${doorSystem.state}
+`;
+    }
+  }
+
     // Show NaN warnings
     if (playerNaN) display += '⚠ Player position was NaN - reset to spawn\n';
     if (cameraNaN) display += '⚠ Camera position was NaN - reset\n';
@@ -718,6 +868,28 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}
           child.material.opacity = 1;
         }
       });
+    }
+  }
+
+  if (interactionSystem) {
+    interactionSystem.update(player.position, player.rotation.y);
+
+    if (keys.KeyF && interactionUI && !interactionUI.isTyping()) {
+      handleInteraction();
+      keys.KeyF = false;
+    }
+
+    if (doorSystem) {
+      doorSystem.update(delta);
+      const doorMeshUpdate = doorMesh && doorMesh.hingePivot;
+      if (doorMeshUpdate) {
+        const angle = doorSystem.doorAngle;
+        doorMeshUpdate.rotation.z = -angle;
+      }
+    }
+
+    if (pickupMeshes.length > 0) {
+      animatePickupItems(pickupMeshes, delta);
     }
   }
 
