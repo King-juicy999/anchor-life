@@ -36,7 +36,7 @@ const createInventory = () => {
 
   const canStack = (id) => {
     const item = getItem(id);
-    return item ? item.stacks : false;
+    return item ? item.stacks : true;
   };
 
   const add = (id, count) => {

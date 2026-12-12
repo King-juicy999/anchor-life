@@ -6,9 +6,11 @@ import { createCameraRig } from './cameraRig.js';
 import { createInteractionSystem } from './interactions.js';
 import { createDoor, createDoorMesh, buildDoorCollider } from './doors.js';
 import { createInventory, ITEM_CATALOG, pickUpItem } from './inventory.js';
-import { createInteractionUI } from './interactionUI.js';
+import { createInteractionUI, setMessage } from './interactionUI.js';
 import { createGestureController, updateGestures } from './gestures.js';
 import { buildTestHut, animatePickupItems } from '../world/testHut.js';
+
+const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
 let player = null;
 let mixer = null;
@@ -45,13 +47,12 @@ let interactionUI = null;
 let gestureController = null;
 let hutData = null;
 let doorSystem = null;
-let pickupMeshes = [];
+let doorMesh = null;
 
 const CAMERA_MIN_PITCH = 8 * Math.PI / 180;
 const CAMERA_MAX_PITCH = 80 * Math.PI / 180;
 const CAMERA_DEFAULT_PITCH = 45 * Math.PI / 180;
 
-// GLTFLoader ready promise with 8-second timeout
 const gltfLoaderReady = new Promise((resolve) => {
   const timeout = setTimeout(() => {
     if (GLTFLoader) {
@@ -78,10 +79,25 @@ const gltfLoaderReady = new Promise((resolve) => {
   }
 });
 
+const rebuildObstacles = () => {
+  const campusColliders = campus ? campus.colliders || [] : [];
+  const hutWallColliders = hutData ? hutData.wallColliders || [] : [];
+  const doorCollider = doorSystem ? doorSystem.getCollider() : null;
+
+  obstacles = [
+    ...campusColliders,
+    ...hutWallColliders,
+    ...(doorCollider ? [doorCollider] : []),
+    { x: 0, z: -campusHalfSize, width: 350, depth: 10 },
+    { x: 0, z: campusHalfSize, width: 350, depth: 10 },
+    { x: -campusHalfSize, z: 0, width: 10, depth: 350 },
+    { x: campusHalfSize, z: 0, width: 10, depth: 350 }
+  ];
+};
+
 const init = async () => {
   window.startupLog('init started');
 
-  // Await GLTFLoader ready with 8-second timeout
   GLTFLoader = await gltfLoaderReady;
   if (GLTFLoader === null) {
     isRealModel = false;
@@ -187,7 +203,7 @@ const init = async () => {
     { x: campusHalfSize, z: 0, width: 10, depth: 350 }
   ];
 
-  buildTestHut(THREE, scene, GAME_CONFIG);
+  hutData = buildTestHut(THREE, scene, GAME_CONFIG);
 
   inventory = createInventory();
   interactionSystem = createInteractionSystem(GAME_CONFIG.interaction);
@@ -195,9 +211,6 @@ const init = async () => {
   gestureController = createGestureController();
 
   window.onInteract = handleInteraction;
-  interactionUI.setMessageCallback((text) => {
-    interactionUI.setMessage(text);
-  });
 
   inventory.onChange((items) => {
     interactionUI.setInventory(items);
@@ -208,12 +221,6 @@ const init = async () => {
   interactionSystem.on('targetChange', (data) => {
     const prompt = data.target ? data.target.getPrompt() : null;
     interactionUI.setPrompt(prompt);
-  });
-
-  interactionSystem.on('interact', (event) => {
-    if (event.type === 'item_pickup') {
-      interactionUI.setMessage(`Picked up ${event.data.name}${event.data.quantity > 1 ? ' x' + event.data.quantity : ''}`);
-    }
   });
 
   const playerModel = await loadPlayerModel();
@@ -236,65 +243,34 @@ const init = async () => {
 
   doorSystem = createDoor({
     id: 'hut_door',
-    position: { x: 0, z: 107, y: 2.15 },
-    width: 2,
-    height: 2.5,
-    depth: 0.3
+    position: hutData.doorSpec.position,
+    width: hutData.doorSpec.width,
+    height: hutData.doorSpec.height,
+    depth: hutData.doorSpec.depth
   });
 
-  const doorMesh = createDoorMesh(THREE, {
-    id: 'hut_door',
-    position: { x: 0, y: 2.15, z: 107 },
-    width: 2,
-    height: 2.5,
-    depth: 0.3,
-    rotationY: 0
-  });
+  doorMesh = createDoorMesh(THREE, hutData.doorSpec);
   doorMesh.mesh.userData.door = doorSystem;
   scene.add(doorMesh.mesh);
 
-  const pickupItems = [
-    { id: 'notebook', name: 'Notebook', x: 0, z: 145 },
-    { id: 'water_bottle', name: 'Water Bottle', x: 2, z: 145 },
-    { id: 'student_id', name: 'Student ID', x: -2, z: 150 },
-    { id: 'phone', name: 'Phone', x: 2, z: 150 }
-  ];
-
-  for (const itemSpec of pickupItems) {
-    const geo = new THREE.SphereGeometry(0.2, 8, 8);
-    const pickupMat = new THREE.MeshLambertMaterial({ color: 0x3d7ab8, emissive: 0x1a1a1a });
-    const pickupMesh = new THREE.Mesh(geo, pickupMat);
-    pickupMesh.position.set(itemSpec.x, 0.3, itemSpec.z);
-    pickupMesh.userData = { itemType: 'pickup', itemId: itemSpec.id, itemName: itemSpec.name };
-    scene.add(pickupMesh);
-    pickupMeshes.push(pickupMesh);
-  }
+  const pickupItems = hutData.pickups || [];
 
   interactionSystem.registerInteractable('hut_door', {
     type: 'door',
-    position: { x: 0, z: 107 },
+    position: { x: hutData.doorSpec.position.x, z: hutData.doorSpec.position.z },
     interactionRadius: GAME_CONFIG.interaction.doorRadius || 2.2,
     getPrompt: () => doorSystem.state === 'closed' ? 'Press F to open door' : 'Press F to close door',
     canInteract: () => ({
       ok: !doorSystem.locked,
       reason: doorSystem.lockedReason || null
     }),
-    onInteract: (pos) => {
+    onInteract: (actor) => {
       doorSystem.toggle();
-      const blocker = doorSystem.getCollider();
-      if (blocker) {
-        obstacles.push(blocker);
-      } else {
-        obstacles = obstacles.filter(o => !(
-          Math.abs(o.x - doorSystem.position.x) < 3 &&
-          Math.abs(o.z - doorSystem.position.z) < 3 &&
-          o.width < 1
-        ));
-      }
+      rebuildObstacles();
       invalidateGrid();
       return {
         type: 'door_toggle',
-        actorId: 'player',
+        actorId: actor.id,
         targetId: 'hut_door',
         action: doorSystem.state === 'open' ? 'close' : 'open',
         data: { state: doorSystem.state, locked: doorSystem.locked },
@@ -303,22 +279,27 @@ const init = async () => {
     }
   });
 
-  for (const itemSpec of pickupItems) {
-    interactionSystem.registerInteractable(itemSpec.id, {
-      type: 'pickup',
-      position: { x: itemSpec.x, z: itemSpec.z },
-      interactionRadius: GAME_CONFIG.interaction.pickupRadius || 1.6,
-      getPrompt: () => `Press F to pick up ${itemSpec.name}`,
-      canInteract: () => ({ ok: true, reason: null }),
-      onInteract: (pos) => pickUpItem(inventory, { id: itemSpec.id, name: itemSpec.name }, 'player')
-    });
+  for (const item of pickupItems) {
+    if (item.id) {
+      interactionSystem.registerInteractable(item.id, {
+        type: 'pickup',
+        position: { x: item.mesh ? item.mesh.position.x : item.x, z: item.mesh ? item.mesh.position.z : item.z },
+        interactionRadius: GAME_CONFIG.interaction.pickupRadius || 1.6,
+        itemName: item.name,
+        getPrompt: () => `Press F to pick up ${item.name}`,
+        canInteract: () => ({ ok: true, reason: null }),
+        onInteract: (actor) => pickUpItem(inventory, { id: item.id, name: item.name }, actor.id)
+      });
+    }
   }
+
+  rebuildObstacles();
 
   function handleInteraction() {
     const events = interactionSystem.interact('player');
     for (const event of events) {
       if (event.type === 'item_pickup') {
-        interactionUI.setMessage(`Picked up ${event.data.name}${event.data.quantity > 1 ? ' x' + event.data.quantity : ''}`);
+        setMessage(`Picked up ${event.data.name}${event.data.quantity > 1 ? ' x' + event.data.quantity : ''}`);
       }
     }
   }
@@ -328,7 +309,6 @@ const init = async () => {
     hudMoney.textContent = '₦' + (playerData.money || 0);
   }
 
-  // Create debug panel
   const debugPanel = document.createElement('div');
   debugPanel.id = 'debug-panel';
   debugPanel.style.position = 'fixed';
@@ -348,7 +328,6 @@ const init = async () => {
 
   setupInput(renderer.domElement);
 
-  // Track first render time for auto-hide startup log
   window._firstRenderTime = null;
 
   animate();
@@ -373,7 +352,6 @@ const loadPlayerData = async () => {
           if (elapsed > 5) {
             window.startupLog(`Player data fetch took ${elapsed.toFixed(1)}s - slow`);
           }
-          // Hide offline indicator if it exists
           const offlineIndicator = document.getElementById('offline-indicator');
           if (offlineIndicator) offlineIndicator.style.display = 'none';
           return data;
@@ -384,7 +362,6 @@ const loadPlayerData = async () => {
     console.warn('Could not load player data');
   }
 
-  // Show offline mode indicator
   let offlineIndicator = document.getElementById('offline-indicator');
   if (!offlineIndicator) {
     offlineIndicator = document.createElement('div');
@@ -520,7 +497,6 @@ const setupInput = (canvas) => {
     }
   }, { passive: false });
 
-  // Touch support
   canvas.addEventListener('touchstart', (e) => {
     if (e.touches.length === 1) {
       isTouchDragging = true;
@@ -777,7 +753,6 @@ const animate = () => {
   const playerPos = player.position;
   const cameraPos = camera.position;
 
-  // NaN/finite check for player and camera
   const playerNaN = !isFinite(playerPos.x) || !isFinite(playerPos.y) || !isFinite(playerPos.z);
   const cameraNaN = !isFinite(cameraPos.x) || !isFinite(cameraPos.y) || !isFinite(cameraPos.z);
 
@@ -799,7 +774,6 @@ const animate = () => {
 
   const triangleCount = renderer.info?.render?.triangles || 0;
 
-  // Update debug panel every 10 frames
   framesSinceLastUpdate++;
   if (framesSinceLastUpdate >= 10) {
     framesSinceLastUpdate = 0;
@@ -814,22 +788,20 @@ Scene children: ${scene.children.length}
 Render calls: ${callCount}
 Triangles: ${triangleCount}
 GLTF loaded: ${glbLoaded}
-Player: ${isRealModel ? 'GLB' : 'Capsule'}
-`;
+Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
 
-  if (interactionSystem) {
-    const target = interactionSystem.getCurrentTarget();
-    if (target) {
-      display += `Target: ${target.id} (${target.type})
+    if (interactionSystem) {
+      const target = interactionSystem.getCurrentTarget();
+      if (target) {
+        display += `Target: ${target.id} (${target.type})
 `;
-    }
-    if (doorSystem) {
-      display += `Door: ${doorSystem.state}
+      }
+      if (doorSystem) {
+        display += `Door: ${doorSystem.state}
 `;
+      }
     }
-  }
 
-    // Show NaN warnings
     if (playerNaN) display += '⚠ Player position was NaN - reset to spawn\n';
     if (cameraNaN) display += '⚠ Camera position was NaN - reset\n';
 
@@ -837,10 +809,6 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}
     debugPanel.textContent = display;
   }
 
-  // F3 key to toggle debug panel
-  // Note: keydown handler is registered separately below
-
-  // Handle Q/E camera turning at 100 deg/sec
   if (keys.KeyQ && cameraRig) {
     cameraRig.turn(-100 * Math.PI / 180 * delta);
   }
@@ -851,7 +819,6 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}
   if (cameraRig) {
     cameraRig.applyToCamera(camera, delta, playerPos, obstacles);
 
-    // Character transparency when camera pushed in closer than 1.2 units
     const cameraDistance = camera.position.distanceTo(player.position);
     const shouldFade = cameraDistance < 1.2;
     if (player && cameraRig.currentDistance < 3.5 && shouldFade) {
@@ -871,8 +838,12 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}
     }
   }
 
+  if (gestureController) {
+    updateGestures(gestureController, delta);
+  }
+
   if (interactionSystem) {
-    interactionSystem.update(player.position, player.rotation.y);
+    interactionSystem.update(player.position, player.rotation.y, delta);
 
     if (keys.KeyF && interactionUI && !interactionUI.isTyping()) {
       handleInteraction();
@@ -880,16 +851,19 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}
     }
 
     if (doorSystem) {
+      const prevState = doorSystem.state;
       doorSystem.update(delta);
-      const doorMeshUpdate = doorMesh && doorMesh.hingePivot;
-      if (doorMeshUpdate) {
+      if (doorMesh && doorMesh.hingePivot) {
         const angle = doorSystem.doorAngle;
-        doorMeshUpdate.rotation.z = -angle;
+        doorMesh.hingePivot.rotation.y = -angle;
+      }
+      if (prevState !== doorSystem.state) {
+        rebuildObstacles();
       }
     }
 
-    if (pickupMeshes.length > 0) {
-      animatePickupItems(pickupMeshes, delta);
+    if (hutData && hutData.pickups) {
+      animatePickupItems(hutData.pickups, delta);
     }
   }
 
@@ -901,13 +875,11 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}
     showErrorBox(e);
   }
 
-  // Log first frame rendered and set timeout to hide startup log
   if (window._firstRenderTime === null) {
     window._firstRenderTime = performance.now();
     window.startupLog('First frame rendered');
   }
 
-  // Auto-hide startup log after 3 seconds of successful rendering (if no errors occurred)
   if (window._firstRenderTime === null) {
     window._firstRenderTime = performance.now();
   } else {
@@ -949,7 +921,6 @@ window.addEventListener('keyup', (e) => {
 });
 
 function showErrorBox(error) {
-  // Remove any existing error box
   const existing = document.getElementById('global-error-box');
   if (existing) existing.remove();
 
@@ -977,11 +948,9 @@ function showErrorBox(error) {
   const fileInfo = error.filename ? document.createTextNode(`File: ${error.filename}`) : null;
   const lineInfo = error.lineno ? document.createTextNode(`Line: ${error.lineno}`) : null;
 
-  // Error title
   const title = document.createElement('strong');
   title.textContent = 'Game Error';
 
-  // Message container with line breaks between message, file, and line number
   const msgDiv = document.createElement('div');
   msgDiv.textContent = errorMsg;
   msgDiv.appendChild(document.createElement('br'));
@@ -989,7 +958,6 @@ function showErrorBox(error) {
   msgDiv.appendChild(document.createElement('br'));
   if (lineInfo) msgDiv.appendChild(lineInfo);
 
-  // Close button
   const closeBtn = document.createElement('button');
   closeBtn.textContent = 'Close';
   closeBtn.style.marginTop = '10px';
@@ -1001,19 +969,16 @@ function showErrorBox(error) {
   closeBtn.style.cursor = 'pointer';
   closeBtn.style.fontFamily = 'Arial, sans-serif';
 
-  // Append in order: title, message, button
   errorDiv.appendChild(title);
   errorDiv.appendChild(msgDiv);
   errorDiv.appendChild(closeBtn);
 
   document.body.appendChild(errorDiv);
 
-  // Add close button listener
   closeBtn.addEventListener('click', () => {
     errorDiv.remove();
   });
 
-  // Also close on ESC key
   const escHandler = (e) => {
     if (e.key === 'Escape') {
       errorDiv.remove();
@@ -1023,14 +988,11 @@ function showErrorBox(error) {
   window.addEventListener('keydown', escHandler);
 }
 
-// Global error handlers - must be set before init could throw
 window.addEventListener('error', (e) => {
-  // Ignore browser extension errors
   const extPatterns = ['MetaMask', 'inpage.js', 'chrome-extension://', 'moz-extension://', 'contentscript'];
   const isExtensionError = extPatterns.some(pattern => e.message && e.message.includes(pattern));
   if (isExtensionError) return;
 
-  // Only show error box for errors from our own files or current page
   if (e.message && e.filename) {
     const isOurCode = e.filename.includes('/static/core/');
     const isCurrentPage = e.filename.includes(location.pathname) || e.filename.includes(window.location.pathname);
@@ -1041,7 +1003,6 @@ window.addEventListener('error', (e) => {
 });
 
 window.addEventListener('unhandledrejection', (e) => {
-  // Ignore browser extension rejections
   const extPatterns = ['MetaMask', 'inpage.js', 'chrome-extension://', 'moz-extension://', 'contentscript'];
   const isExtensionReason = e.reason && (e.reason.message && extPatterns.some(pattern => e.reason.message.includes(pattern)));
   if (isExtensionReason) return;
@@ -1051,9 +1012,9 @@ window.addEventListener('unhandledrejection', (e) => {
   }
 });
 
-(async () => {
+(function() {
   try {
-    await init();
+    init();
   } catch (e) {
     showErrorBox(e);
   }

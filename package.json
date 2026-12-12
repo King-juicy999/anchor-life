@@ -4,7 +4,7 @@
   "description": "Anchor Life Campus Navigation Game",
   "type": "module",
   "scripts": {
-    "test": "node tests/pathfinding.test.mjs && node tests/camera.test.mjs",
+    "test": "node tests/pathfinding.test.mjs && node tests/camera.test.mjs && node tests/interactions.test.mjs && node tests/imports.test.mjs",
     "test:watch": "node --test tests/**/*.test.js --watch"
   },
   "devDependencies": {

@@ -1,5 +1,23 @@
 // Interaction UI - DOM built from JavaScript
 
+let showMessage = '';
+let messageStartTime = 0;
+
+const setMessage = (text, duration = 3) => {
+  showMessage = text;
+  messageStartTime = Date.now();
+};
+
+const getMessageAlpha = () => {
+  if (!showMessage) return 0;
+  const elapsed = (Date.now() - messageStartTime) / 1000;
+  if (elapsed > 3) {
+    showMessage = '';
+    return 0;
+  }
+  return 1 - Math.max(0, (elapsed - 2) / 1);
+};
+
 const createInteractionUI = (THREE, config) => {
   const interactionConfig = config.interaction || {};
   const keys = interactionConfig.keys || { interact: 'KeyF' };
@@ -87,24 +105,7 @@ const createInteractionUI = (THREE, config) => {
   document.body.appendChild(promptContainer);
   document.body.appendChild(inventoryPanel);
 
-  let showMessage = '';
-  let messageStartTime = 0;
   let currentInventory = [];
-
-  const setMessage = (text, duration = 3) => {
-    showMessage = text;
-    messageStartTime = performance.now();
-  };
-
-  const getMessageAlpha = () => {
-    if (!showMessage) return 0;
-    const elapsed = (performance.now() - messageStartTime) / 1000;
-    if (elapsed > 3) {
-      showMessage = '';
-      return 0;
-    }
-    return 1 - Math.max(0, (elapsed - 2) / 1);
-  };
 
   const setInventory = (items) => {
     currentInventory = items;
@@ -158,7 +159,6 @@ const createInteractionUI = (THREE, config) => {
   const getPromptContainer = () => promptContainer;
   const getMessageOverlay = () => messageOverlay;
   const getInventoryPanel = () => inventoryPanel;
-  const setMessageCallback = (fn) => { setMessage = fn; };
 
   return {
     promptContainer,
@@ -174,40 +174,4 @@ const createInteractionUI = (THREE, config) => {
   };
 };
 
-const createGestureController = (THREE) => {
-  const gestureRegistry = new Map();
-  let mixer = null;
-
-  const registerGesture = (name, animationFn) => {
-    gestureRegistry.set(name, animationFn);
-  };
-
-  const playGesture = (name, mixerRef) => {
-    const animFn = gestureRegistry.get(name);
-    if (animFn && mixerRef) {
-      animFn(mixerRef);
-    }
-  };
-
-  const applyGestures = (mixerRef, deltaTime) => {
-    mixer = mixerRef;
-    if (mixer) {
-      mixer.update(deltaTime);
-    }
-  };
-
-  registerGesture('reach', (mixerRef) => {
-    if (!mixerRef) return;
-
-    mixerRef.clipAction('reach')?.reset().play();
-  });
-
-  return {
-    registerGesture,
-    playGesture,
-    applyGestures,
-    gestureRegistry
-  };
-};
-
-export { createInteractionUI, createGestureController };
+export { createInteractionUI, setMessage };

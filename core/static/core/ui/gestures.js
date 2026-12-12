@@ -21,15 +21,16 @@ const createGestureController = () => {
       duration = gestureDuration
     } = params;
 
-    let startTime = 0;
+    let elapsedTime = 0;
     let active = false;
     let model = null;
     let mixer = null;
 
-    const update = (dt, currentTime = 0) => {
+    const update = (dt) => {
       if (!active || !model) return;
 
-      const progress = Math.min(1, (currentTime - startTime) / duration);
+      elapsedTime += dt;
+      const progress = Math.min(1, elapsedTime / duration);
       const ease = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
 
       const rightShoulder = getBone(model, 'RightShoulder');
@@ -43,12 +44,18 @@ const createGestureController = () => {
       if (spine) {
         spine.rotation.x = ease * spineLean;
       }
+
+      if (progress >= 1) {
+        active = false;
+        model = null;
+        mixer = null;
+      }
     };
 
     const start = (characterModel, animationMixer) => {
       model = characterModel;
       mixer = animationMixer;
-      startTime = performance.now();
+      elapsedTime = 0;
       active = true;
     };
 
@@ -68,9 +75,9 @@ const createGestureController = () => {
       mixer = null;
     };
 
-    const isComplete = (currentTime = performance.now()) => {
+    const isComplete = () => {
       if (!active) return true;
-      return (currentTime - startTime) >= duration * 1000;
+      return elapsedTime >= duration;
     };
 
     return {
@@ -83,27 +90,25 @@ const createGestureController = () => {
     };
   };
 
-  const gestures = {
-    reach: createReachGesture(),
-    wave: null,
-    handshake: null,
-    punch: null
-  };
-
   const registry = new Map();
-
-  Object.entries(gestures).forEach(([name, gesture]) => {
-    if (gesture) {
-      registry.set(name, gesture);
-    }
-  });
+  registry.set('reach', createReachGesture());
 
   return {
     registry,
-    gestures,
     createReachGesture,
-    playReach,
-    update,
+    playReach(model, mixer) {
+      const gesture = registry.get('reach');
+      if (gesture) {
+        gesture.start(model, mixer);
+      }
+    },
+    update(dt) {
+      for (const [name, gesture] of registry.entries()) {
+        if (gesture && gesture.update && !gesture.isComplete()) {
+          gesture.update(dt);
+        }
+      }
+    },
     register(name, gesture) {
       registry.set(name, gesture);
       return this;
@@ -115,19 +120,12 @@ const createGestureController = () => {
   };
 };
 
-const playGesture = (controller, gestureName, model, mixer) => {
-  const gesture = controller.registry.get(gestureName);
-  if (gesture && typeof gesture.start === 'function') {
-    gesture.start(model, mixer);
+const updateGestures = (controller, dt) => {
+  for (const [name, gesture] of controller.registry.entries()) {
+    if (gesture && gesture.update) {
+      gesture.update(dt);
+    }
   }
 };
 
-const updateGestures = (controller) => {
-  const now = performance.now();
-  controller.gestures.reach?.update(0.016, now);
-  if (controller.gestures.reach?.isComplete()) {
-    controller.gestures.reach?.stop();
-  }
-};
-
-export { createGestureController, playGesture, updateGestures };
+export { createGestureController, updateGestures };

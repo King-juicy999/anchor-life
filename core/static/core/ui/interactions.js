@@ -1,17 +1,20 @@
 // Pure logic interaction system - no DOM, no Three.js imports, testable in Node
 
-const createInteractionSystem = (config) => {
+const createInteractionSystem = (config = {}) => {
   const interactables = new Map();
-  const listeners = new Map();
   let currentTarget = null;
-  let lastInteractTime = 0;
+  let accumulatedTime = 0;
+  let lastActorPosition = { x: 0, z: 0 };
+  let lastActorFacing = 0;
+  let lastInteractTime = -Infinity;
+  let eventTime = 0;
 
   const eventListeners = {
     targetChange: [],
     interact: []
   };
 
-  const coneAngle = config.cone || 110;
+  const coneAngle = config.cone !== undefined ? config.cone : 110;
   const coneCos = Math.cos(coneAngle * Math.PI / 180);
 
   const calculateFacingDirection = (facing) => {
@@ -27,7 +30,7 @@ const createInteractionSystem = (config) => {
       z: targetPos.z - actorPos.z
     };
     const dist = Math.sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
-    if (dist < 0.01) return false;
+    if (dist < 0.001) return true;
 
     const normalized = {
       x: toTarget.x / dist,
@@ -40,12 +43,14 @@ const createInteractionSystem = (config) => {
     return dot >= coneCos;
   };
 
-  const getNearestInteractable = (actorPos, actorFacing, radius) => {
+  const getNearestInteractable = (actorPos, actorFacing) => {
     let nearest = null;
     let nearestDist = Infinity;
 
     for (const [id, item] of interactables) {
       if (!item.active) continue;
+
+      const radius = item.interactionRadius;
 
       const dx = item.position.x - actorPos.x;
       const dz = item.position.z - actorPos.z;
@@ -71,6 +76,7 @@ const createInteractionSystem = (config) => {
         type: spec.type,
         position: { x: spec.position.x, z: spec.position.z },
         interactionRadius: spec.interactionRadius,
+        itemName: spec.itemName,
         getPrompt: spec.getPrompt,
         canInteract: spec.canInteract || (() => ({ ok: true, reason: null })),
         onInteract: spec.onInteract,
@@ -80,11 +86,18 @@ const createInteractionSystem = (config) => {
 
     unregisterInteractable(id) {
       interactables.delete(id);
+      if (currentTarget && currentTarget.id === id) {
+        currentTarget = null;
+      }
     },
 
-    update(actorPosition, actorFacing) {
-      const radius = config.interactRadius || 3;
-      const result = getNearestInteractable(actorPosition, actorFacing, radius);
+    update(actorPosition, actorFacing, dt = 0) {
+      accumulatedTime += dt;
+      lastActorPosition = { x: actorPosition.x, z: actorPosition.z };
+      lastActorFacing = actorFacing;
+
+      const result = getNearestInteractable(actorPosition, actorFacing);
+      const prevTarget = currentTarget;
       currentTarget = result.interactable;
 
       let prompt = null;
@@ -92,18 +105,19 @@ const createInteractionSystem = (config) => {
         prompt = currentTarget.getPrompt ? currentTarget.getPrompt() : null;
       }
 
-      for (const listener of eventListeners.targetChange) {
-        listener({ target: currentTarget, prompt, position: actorPosition, facing: actorFacing });
+      if (prevTarget !== currentTarget) {
+        for (const listener of eventListeners.targetChange) {
+          listener({ target: currentTarget, prompt, position: actorPosition, facing: actorFacing });
+        }
       }
 
       return { target: currentTarget, prompt };
     },
 
     interact(actorId) {
-      const now = performance.now ? performance.now() : Date.now();
-      const cooldown = config.cooldown || 0.35;
+      const cooldown = config.cooldown !== undefined ? config.cooldown : 0.35;
 
-      if (now - lastInteractTime < cooldown * 1000) {
+      if (accumulatedTime - lastInteractTime < cooldown) {
         return [];
       }
 
@@ -111,27 +125,32 @@ const createInteractionSystem = (config) => {
         return [];
       }
 
-      const canResult = currentTarget.canInteract();
+      const actor = {
+        id: actorId,
+        position: { ...lastActorPosition },
+        facing: lastActorFacing
+      };
+
+      const canResult = currentTarget.canInteract(actor);
       if (!canResult.ok) {
         const event = createEvent('interaction_blocked', actorId, currentTarget.id, 'attempt', { reason: canResult.reason });
         eventListeners.interact.forEach(fn => fn(event));
         return [event];
       }
 
-      const actorPos = currentTarget.position;
-      lastInteractTime = now;
+      lastInteractTime = accumulatedTime;
 
       const events = [];
-      const result = currentTarget.onInteract(actorPos);
+      const result = currentTarget.onInteract(actor);
 
-      if (Array.isArray(result)) {
-        for (const event of result) {
-          events.push(event);
-          eventListeners.interact.forEach(fn => fn(event));
+      if (result) {
+        const event = Array.isArray(result) ? result : [result];
+        eventTime = accumulatedTime;
+        for (const e of event) {
+          if (!e.time) e.time = eventTime;
+          events.push(e);
+          eventListeners.interact.forEach(fn => fn(e));
         }
-      } else if (result) {
-        events.push(result);
-        eventListeners.interact.forEach(fn => fn(result));
       }
 
       return events;
@@ -160,6 +179,9 @@ const createInteractionSystem = (config) => {
       const item = interactables.get(id);
       if (item) {
         item.active = active;
+        if (!active && currentTarget && currentTarget.id === id) {
+          currentTarget = null;
+        }
       }
     }
   };
@@ -172,7 +194,7 @@ const createEvent = (type, actorId, targetId, action, data) => {
     targetId,
     action,
     data: data || {},
-    time: performance.now ? performance.now() : Date.now()
+    time: 0
   };
 };
 
