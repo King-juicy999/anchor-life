@@ -29,10 +29,12 @@ export function createCameraRig(THREE, config) {
     yaw += deltaX * sensitivity;
     pitch += deltaY * sensitivity * (invertY ? -1 : 1);
     pitch = clampPitch(pitch);
+    resetActive = false;
   };
 
   const turn = (radians) => {
     yaw += radians;
+    resetActive = false;
   };
 
   const zoom = (amount) => {
@@ -49,16 +51,19 @@ export function createCameraRig(THREE, config) {
     pitch = clampPitch(pitch);
     currentDistance = desiredDistance;
     collisionDistance = desiredDistance;
+    resetActive = false;
   };
 
   let targetYaw = yaw;
   let targetPitch = defaultElevation;
+  let resetActive = false;
 
   const resetBehind = (playerRotationY) => {
     targetYaw = Math.atan2(-Math.cos(playerRotationY), -Math.sin(playerRotationY));
     targetPitch = defaultElevation;
     desiredDistance = currentDistance;
     collisionDistance = desiredDistance;
+    resetActive = true;
   };
 
   const getDebugInfo = () => ({
@@ -122,8 +127,19 @@ export function createCameraRig(THREE, config) {
     const pivotTargetY = charPosY + (config.targetOffsetY || 1.5);
     const pivotTargetZ = charPosZ;
 
-    yaw = smoothAngleToTarget(yaw, targetYaw, 18 * clampedDt);
-    pitch = THREE.MathUtils.lerp(pitch, targetPitch, 1 - Math.exp(-5 * clampedDt));
+    if (resetActive) {
+      yaw = smoothAngleToTarget(yaw, targetYaw, 18 * clampedDt);
+      pitch = THREE.MathUtils.lerp(pitch, targetPitch, 1 - Math.exp(-5 * clampedDt));
+
+      const yawGap = Math.abs(Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw)));
+      const pitchGap = Math.abs(targetPitch - pitch);
+
+      if (yawGap <= 0.002 && pitchGap <= 0.002) {
+        yaw = targetYaw;
+        pitch = targetPitch;
+        resetActive = false;
+      }
+    }
 
     if (!hasPivot) {
       hasPivot = true;

@@ -270,8 +270,8 @@ testCamera.getWorldDirection(oldDir);
 oldDir.y = 0;
 oldDir.normalize();
 
-// Right vector = up × forward (Y-up, right-handed system)
-const oldRight = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), oldDir).normalize();
+// Right vector = forward × up (Y-up, right-handed system)
+const oldRight = new THREE.Vector3().crossVectors(oldDir, new THREE.Vector3(0, 1, 0)).normalize();
 
 turnTestRig.rotate(100, 0);
 turnTestRig.applyToCamera(testCamera, 0.016, testPlayerPos, []);
@@ -372,7 +372,9 @@ const rotationYValues = [0, 1.57, 3.14, -1.57, 1];
 for (const rotationY of rotationYValues) {
   const behindTestRig = createCameraRig(THREE, testConfig);
   behindTestRig.resetBehind(rotationY);
-  behindTestRig.applyToCamera(testCamera, 0.016, testPlayerPos, []);
+  for (let frame = 0; frame < 60; frame++) {
+    behindTestRig.applyToCamera(testCamera, 1/60, testPlayerPos, []);
+  }
 
   // Facing direction: (sin(rotationY), 0, cos(rotationY)) in XZ plane
   const facingDir = new THREE.Vector3(Math.sin(rotationY), 0, Math.cos(rotationY));
@@ -387,6 +389,63 @@ for (const rotationY of rotationYValues) {
   const dot = camToPivotHZ.dot(facingDir);
   assertTrue(dot <= -0.98, `rotationY=${rotationY}: horizontal direction dot ${dot.toFixed(4)} <= -0.98 (expected camera behind character)`);
 }
+
+console.log('\n--- Test: Manual yaw turn is not pulled back ---');
+const yawHoldRig = createCameraRig(THREE, testConfig);
+yawHoldRig.rotate(400, 0);
+const manualYaw = yawHoldRig.yaw;
+for (let i = 0; i < 120; i++) {
+  yawHoldRig.applyToCamera(testCamera, 1/60, testPlayerPos, []);
+}
+assertEqual(yawHoldRig.yaw, manualYaw, `Yaw keeps the manual value after 120 frames (drift ${Math.abs(yawHoldRig.yaw - manualYaw).toExponential(2)})`, 0.001);
+
+console.log('\n--- Test: Manual pitch change is not pulled back ---');
+const pitchHoldRig = createCameraRig(THREE, testConfig);
+pitchHoldRig.rotate(0, -200);
+const manualPitch = pitchHoldRig.pitch;
+for (let i = 0; i < 120; i++) {
+  pitchHoldRig.applyToCamera(testCamera, 1/60, testPlayerPos, []);
+}
+assertEqual(pitchHoldRig.pitch, manualPitch, `Pitch keeps the manual value after 120 frames (drift ${Math.abs(pitchHoldRig.pitch - manualPitch).toExponential(2)})`, 0.001);
+
+console.log('\n--- Test: Holding Q turns the camera 100 degrees over 60 frames ---');
+const qTurnRig = createCameraRig(THREE, testConfig);
+const qStartYaw = qTurnRig.yaw;
+const qTurnPerFrame = THREE.MathUtils.degToRad(-100) / 60;
+for (let i = 0; i < 60; i++) {
+  qTurnRig.turn(qTurnPerFrame);
+  qTurnRig.applyToCamera(testCamera, 1/60, testPlayerPos, []);
+}
+const qTurnedDegrees = THREE.MathUtils.radToDeg(qTurnRig.yaw - qStartYaw);
+assertEqual(qTurnedDegrees, -100, `Holding Q for 60 frames turns ${qTurnedDegrees.toFixed(3)} degrees (expected -100 within 2)`, 2);
+
+console.log('\n--- Test: Finishing resetBehind stops the camera easing ---');
+const settledRig = createCameraRig(THREE, testConfig);
+settledRig.resetBehind(1);
+const settledTargetYaw = Math.atan2(-Math.cos(1), -Math.sin(1));
+for (let i = 0; i < 120; i++) {
+  settledRig.applyToCamera(testCamera, 1/60, testPlayerPos, []);
+}
+assertEqual(settledRig.yaw, settledTargetYaw, `resetBehind settles on the target yaw within 120 frames (error ${Math.abs(settledRig.yaw - settledTargetYaw).toExponential(2)})`, 0.002);
+
+const settledYaw = settledRig.yaw;
+for (let i = 0; i < 60; i++) {
+  settledRig.applyToCamera(testCamera, 1/60, testPlayerPos, []);
+}
+assertEqual(settledRig.yaw, settledYaw, `Yaw does not move for 60 frames once resetBehind has settled (drift ${Math.abs(settledRig.yaw - settledYaw).toExponential(2)})`, 0.000001);
+
+console.log('\n--- Test: Manual rotate cancels an in progress resetBehind ---');
+const cancelRig = createCameraRig(THREE, testConfig);
+cancelRig.resetBehind(1);
+for (let i = 0; i < 5; i++) {
+  cancelRig.applyToCamera(testCamera, 1/60, testPlayerPos, []);
+}
+cancelRig.rotate(400, 0);
+const cancelledYaw = cancelRig.yaw;
+for (let i = 0; i < 60; i++) {
+  cancelRig.applyToCamera(testCamera, 1/60, testPlayerPos, []);
+}
+assertEqual(cancelRig.yaw, cancelledYaw, `Yaw keeps the manual value after cancelling resetBehind (drift ${Math.abs(cancelRig.yaw - cancelledYaw).toExponential(2)})`, 0.001);
 
 console.log('\n==========');
 console.log(`Results: ${passed}/${passed + failed} tests passed`);
