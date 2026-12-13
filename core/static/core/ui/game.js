@@ -90,12 +90,14 @@ const handleInteraction = () => {
 
     const doorSpec = {
       position: target.position,
-      canClose: () => {
-        if (!doorSystem) return { allowed: true, reason: null };
-        return doorSystem.canClose([player]);
-      },
       toggle: () => {
-        if (!doorSystem) return;
+        if (doorSystem.state === 'open' || doorSystem.state === 'opening') {
+          const canCloseResult = doorSystem.canClose([player]);
+          if (!canCloseResult.allowed) {
+            setMessage(canCloseResult.reason);
+            return;
+          }
+        }
         doorSystem.toggle();
         rebuildObstacles();
         if (window.invalidateGrid) window.invalidateGrid();

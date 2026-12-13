@@ -1,5 +1,3 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
-
 const createActionSequence = (options = {}) => {
   const config = {
     approachSpeed: options.approachSpeed || 3,
@@ -14,13 +12,14 @@ const createActionSequence = (options = {}) => {
   let gestureStarted = false;
   let itemAdded = false;
   let isBlockedMovement = false;
-  let obstacles = [];
-  let walkTargetPos = null;
-  let facePos = null;
-  let targetAngle = 0;
-  let startTime = 0;
-  let elapsedTime = 0;
   let noProgressStartTime = 0;
+  let obstacles = [];
+  let walkTargetX = null;
+  let walkTargetZ = null;
+  let faceX = null;
+  let faceZ = null;
+  let targetAngle = 0;
+  let elapsedTime = 0;
   let gestureStartTime = 0;
   let callbackFired = false;
   let cancelReason = null;
@@ -32,41 +31,40 @@ const createActionSequence = (options = {}) => {
     if (!item || !playerModel || !gestureController) return false;
 
     stage = 'approach';
-    currentItem = item;
     player = playerModel;
 
-    gesture = gestureController.registry.get('pickup');
-    if (item.type === 'door') {
-      gesture = gestureController.registry.get('door');
-    }
+    const pickupItem = { ...item, type: 'pickup' };
 
-    gestureStarted = false;
-    itemAdded = false;
-    obstacles = playerObstacles || [];
-    campusHalfSize = item.campusHalfSize || 105;
+    let resolvedStartPos;
+    let resolvedFacePos;
 
     if (item.position) {
-      startPos = { x: item.position.x, z: item.position.z };
-      facePos = item.type === 'door' ? startPos : {
+      resolvedStartPos = { x: item.position.x, z: item.position.z };
+      resolvedFacePos = item.type === 'door' ? resolvedStartPos : {
         x: item.mesh ? item.mesh.position.x : item.position.x,
         z: item.mesh ? item.mesh.position.z : item.position.z
       };
+      currentItem = pickupItem;
     } else {
-      startPos = walkTargetPos || startPos;
-      facePos = facePosition || startPos;
+      resolvedStartPos = startPos || { x: walkTargetX, z: walkTargetZ };
+      resolvedFacePos = facePosition || resolvedStartPos;
+      currentItem = pickupItem;
     }
 
-    walkTargetPos = startPos;
-    targetAngle = Math.atan2(facePos.x - player.position.x, facePos.z - player.position.z);
-    startTime = 0;
+    walkTargetX = resolvedStartPos.x;
+    walkTargetZ = resolvedStartPos.z;
+    faceX = resolvedFacePos.x;
+    faceZ = resolvedFacePos.z;
+    targetAngle = Math.atan2(faceX - player.position.x, faceZ - player.position.z);
     elapsedTime = 0;
-    noProgressStartTime = 0;
     gestureStartTime = 0;
     callbackFired = false;
     cancelReason = null;
     isBlockedMovement = false;
     doorSpec = doorSpecData || null;
-    doorTargetZ = item.type === 'door' ? startPos.z : null;
+    doorTargetZ = item.type === 'door' ? resolvedStartPos.z : null;
+    obstacles = playerObstacles || [];
+    campusHalfSize = item.campusHalfSize || 105;
 
     return true;
   };
@@ -79,11 +77,13 @@ const createActionSequence = (options = {}) => {
     elapsedTime += delta;
 
     if (stage === 'approach') {
-      const toTarget = new THREE.Vector3(walkTargetPos.x - player.position.x, 0, walkTargetPos.z - player.position.z);
-      const distance = toTarget.length();
+      const toTargetX = walkTargetX - player.position.x;
+      const toTargetZ = walkTargetZ - player.position.z;
+      const distance = Math.sqrt(toTargetX * toTargetX + toTargetZ * toTargetZ);
 
       if (distance > config.minDistance) {
-        const moveDir = toTarget.normalize();
+        const moveDirX = toTargetX / distance;
+        const moveDirZ = toTargetZ / distance;
 
         const currentAngle = player.rotation.y;
         let angleDiff = targetAngle - currentAngle;
@@ -94,16 +94,17 @@ const createActionSequence = (options = {}) => {
         player.rotation.y += angleDiff * turnSpeed * delta;
         if (Math.abs(angleDiff) < 0.01) player.rotation.y = targetAngle;
 
-        const newPos = player.position.clone().add(moveDir.multiplyScalar(config.approachSpeed * delta));
+        const newPosX = player.position.x + moveDirX * config.approachSpeed * delta;
+        const newPosZ = player.position.z + moveDirZ * config.approachSpeed * delta;
 
-        const testX = new THREE.Vector3(newPos.x, player.position.y, player.position.z);
-        const testZ = new THREE.Vector3(player.position.x, player.position.y, newPos.z);
+        const testX = { x: newPosX, z: player.position.z };
+        const testZ = { x: player.position.x, z: newPosZ };
 
         let canMoveX = !isBlockedPosition(testX, obstacles, campusHalfSize);
         let canMoveZ = !isBlockedPosition(testZ, obstacles, campusHalfSize);
 
         if (canMoveX && canMoveZ) {
-          player.position.set(newPos.x, player.position.y, newPos.z);
+          player.position.set(newPosX, player.position.y, newPosZ);
           isBlockedMovement = false;
           noProgressStartTime = 0;
         } else {
@@ -114,7 +115,6 @@ const createActionSequence = (options = {}) => {
               gestureStarted = true;
               if (gesture) {
                 gesture.start(player, null);
-                gestureStartTime = elapsedTime;
               }
               stage = 'gesture';
               cancelReason = null;
@@ -135,7 +135,6 @@ const createActionSequence = (options = {}) => {
         gestureStarted = true;
         if (gesture) {
           gesture.start(player, null);
-          gestureStartTime = elapsedTime;
         }
         stage = 'gesture';
       }
@@ -145,7 +144,7 @@ const createActionSequence = (options = {}) => {
 
     if (stage === 'gesture') {
       if (gesture) {
-        const gestureElapsedTime = elapsedTime - gestureStartTime;
+        const gestureElapsedTime = gesture.elapsedTime;
         if (gestureElapsedTime >= 0.4 && !callbackFired) {
           if (currentItem?.type === 'pickup') {
             const itemId = currentItem?.id;
@@ -164,30 +163,8 @@ const createActionSequence = (options = {}) => {
               callbackFired = true;
             }
           } else if (currentItem?.type === 'door') {
-            const isGoingToClose = doorTargetZ !== null && player.position.z < doorTargetZ;
-
-            if (isGoingToClose && doorSpec?.canClose) {
-              const canCloseResult = doorSpec.canClose([player]);
-              if (!canCloseResult.allowed) {
-                if (interactionUI) {
-                  interactionUI.setPrompt(null);
-                }
-                setMessage(canCloseResult.reason);
-                callbackFired = true;
-              } else if (doorSpec.toggle) {
-                doorSpec.toggle();
-                if (interactionSystem) {
-                  interactionSystem.rebuildObstacles();
-                  if (window.invalidateGrid) window.invalidateGrid();
-                }
-                callbackFired = true;
-              }
-            } else if (doorSpec.toggle) {
+            if (doorSpec && doorSpec.toggle) {
               doorSpec.toggle();
-              if (interactionSystem) {
-                interactionSystem.rebuildObstacles();
-                if (window.invalidateGrid) window.invalidateGrid();
-              }
               callbackFired = true;
             }
           }
@@ -215,17 +192,19 @@ const createActionSequence = (options = {}) => {
     gestureStarted = false;
     itemAdded = false;
     isBlockedMovement = false;
-    walkTargetPos = null;
-    facePos = null;
-    targetAngle = 0;
-    startTime = 0;
-    elapsedTime = 0;
     noProgressStartTime = 0;
+    walkTargetX = null;
+    walkTargetZ = null;
+    faceX = null;
+    faceZ = null;
+    targetAngle = 0;
+    elapsedTime = 0;
     gestureStartTime = 0;
     callbackFired = false;
     cancelReason = null;
     doorSpec = null;
     doorTargetZ = null;
+    campusHalfSize = 105;
   };
 
   const isBlocked = () => isBlockedMovement;
@@ -242,7 +221,11 @@ const createActionSequence = (options = {}) => {
 
   const getCancelReason = () => cancelReason;
 
+  const getDoorTargetZ = () => doorTargetZ;
+
   const setDoorTargetZ = (z) => { doorTargetZ = z; };
+
+  const setGesture = (g) => { gesture = g; };
 
   return {
     start,
@@ -255,7 +238,9 @@ const createActionSequence = (options = {}) => {
     getElapsedTime,
     isCallbackFired,
     getCancelReason,
-    setDoorTargetZ
+    getDoorTargetZ,
+    setDoorTargetZ,
+    setGesture
   };
 };
 
@@ -275,6 +260,7 @@ const createPickupSequence = () => {
   const sequence = createActionSequence();
 
   const start = (item, playerModel, gestureController, playerObstacles) => {
+    sequence.setGesture(gestureController.registry.get('pickup'));
     return sequence.start(item, playerModel, gestureController, playerObstacles, null, null, null, null);
   };
 
@@ -297,20 +283,19 @@ const createPickupSequence = () => {
 const createDoorSequence = () => {
   const sequence = createActionSequence();
 
-  const DOOR_HANDLES = {
-    OUTSIDE: { x: 25.6, z: 134.85 },
-    INSIDE: { x: 25.6, z: 137.45 }
-  };
-
   const start = (playerModel, gestureController, playerObstacles, doorSpec) => {
     const playerPos = playerModel.position;
     const doorPos = doorSpec?.position || { x: 25.6, z: 135.35 };
 
+    const doorX = doorPos.x;
     const doorZ = doorPos.z;
-    const isOutside = playerPos.z > doorZ;
+    const isOutside = playerPos.z < doorZ;
 
-    const walkTarget = isOutside ? DOOR_HANDLES.OUTSIDE : DOOR_HANDLES.INSIDE;
-    const facePos = walkTarget;
+    const walkTarget = {
+      x: doorX + 0.6,
+      z: isOutside ? doorZ - 1.3 : doorZ + 1.3
+    };
+    const facePos = { x: doorX + 0.6, z: doorZ };
 
     const mockItem = {
       type: 'door',
@@ -318,7 +303,7 @@ const createDoorSequence = () => {
       position: walkTarget
     };
 
-    sequence.setDoorTargetZ(walkTarget.z);
+    sequence.setGesture(gestureController.registry.get('door'));
 
     return sequence.start(mockItem, playerModel, gestureController, playerObstacles, walkTarget, facePos, null, doorSpec);
   };
@@ -336,6 +321,7 @@ const createDoorSequence = () => {
     getElapsedTime: sequence.getElapsedTime,
     isCallbackFired: sequence.isCallbackFired,
     getCancelReason,
+    getDoorTargetZ: sequence.getDoorTargetZ,
     setDoorTargetZ: sequence.setDoorTargetZ
   };
 };
