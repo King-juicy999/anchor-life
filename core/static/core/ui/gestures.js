@@ -91,13 +91,16 @@ const createGestureController = () => {
   };
 
   const createPickupGesture = (params = {}) => {
-    const { duration = 0.7 } = params;
+    const { duration = 0.9 } = params;
 
     let elapsedTime = 0;
     let active = false;
     let model = null;
     let mixer = null;
-    let originalBoneRotations = {};
+    let storedOriginalSpineX = 0;
+    let storedOriginalRightShoulderX = 0;
+    const targetSpineX = 1.2;
+    const targetRightShoulderX = -1.0;
 
     const getBone = (mdl, boneName) => {
       let bone = null;
@@ -109,57 +112,42 @@ const createGestureController = () => {
       return bone;
     };
 
-    const storeOriginals = () => {
-      const hips = getBone(model, 'Hips');
-      const spine = getBone(model, 'Spine');
-      const rightShoulder = getBone(model, 'RightShoulder');
-      if (hips) originalBoneRotations.hips = hips.rotation.clone();
-      if (spine) originalBoneRotations.spine = spine.rotation.clone();
-      if (rightShoulder) originalBoneRotations.rightShoulder = rightShoulder.rotation.clone();
-    };
-
-    const restoreBones = () => {
-      const hips = getBone(model, 'Hips');
-      const spine = getBone(model, 'Spine');
-      const rightShoulder = getBone(model, 'RightShoulder');
-      if (hips && originalBoneRotations.hips) hips.rotation.copy(originalBoneRotations.hips);
-      if (spine && originalBoneRotations.spine) spine.rotation.copy(originalBoneRotations.spine);
-      if (rightShoulder && originalBoneRotations.rightShoulder) rightShoulder.rotation.copy(originalBoneRotations.rightShoulder);
-    };
-
     const update = (dt) => {
       if (!active || !model) return;
 
       elapsedTime += dt;
       const progress = Math.min(1, elapsedTime / duration);
-      const ease = progress < 0.5 ? (progress * progress * 2) : 1 - Math.pow(-2 * progress + 2, 2) / 2;
 
-      const hips = getBone(model, 'Hips');
       const spine = getBone(model, 'Spine');
       const rightShoulder = getBone(model, 'RightShoulder');
 
-      if (hips) {
-        hips.rotation.y = -ease * 0.3;
+      let weight = 0;
+      if (progress < 0.4) {
+        weight = (progress / 0.4) * (progress / 0.4);
+      } else if (progress < 0.6) {
+        weight = 1;
+      } else {
+        const returnProgress = (progress - 0.6) / 0.4;
+        weight = 1 - (returnProgress * returnProgress);
       }
 
       if (spine) {
-        spine.rotation.x = ease * 0.4;
-        spine.rotation.z = -ease * 0.2;
+        spine.rotation.x = storedOriginalSpineX + weight * (targetSpineX - storedOriginalSpineX);
       }
-
       if (rightShoulder) {
-        const targetHeight = 0.5 * ease;
-        const targetForward = -0.8 * ease;
-        rightShoulder.rotation.x = -Math.atan2(targetForward, 1);
-        rightShoulder.rotation.z = Math.atan2(targetHeight, 1);
+        rightShoulder.rotation.x = storedOriginalRightShoulderX + weight * (targetRightShoulderX - storedOriginalRightShoulderX);
       }
 
       if (progress >= 1) {
         active = false;
-        restoreBones();
+        if (model) {
+          const spine = getBone(model, 'Spine');
+          if (spine) spine.rotation.x = storedOriginalSpineX;
+          const rightShoulder = getBone(model, 'RightShoulder');
+          if (rightShoulder) rightShoulder.rotation.x = storedOriginalRightShoulderX;
+        }
         model = null;
         mixer = null;
-        originalBoneRotations = {};
       }
     };
 
@@ -167,19 +155,29 @@ const createGestureController = () => {
       model = characterModel;
       mixer = animationMixer;
       elapsedTime = 0;
+
+      const spine = getBone(model, 'Spine');
+      if (spine) {
+        storedOriginalSpineX = spine.rotation.x;
+      }
+      const rightShoulder = getBone(model, 'RightShoulder');
+      if (rightShoulder) {
+        storedOriginalRightShoulderX = rightShoulder.rotation.x;
+      }
+
       active = true;
-      originalBoneRotations = {};
-      storeOriginals();
     };
 
     const stop = () => {
       active = false;
       if (model) {
-        restoreBones();
+        const spine = getBone(model, 'Spine');
+        if (spine) spine.rotation.x = storedOriginalSpineX;
+        const rightShoulder = getBone(model, 'RightShoulder');
+        if (rightShoulder) rightShoulder.rotation.x = storedOriginalRightShoulderX;
       }
       model = null;
       mixer = null;
-      originalBoneRotations = {};
     };
 
     const isComplete = () => {
@@ -193,7 +191,8 @@ const createGestureController = () => {
       stop,
       isComplete,
       duration,
-      name: 'pickup'
+      name: 'pickup',
+      get elapsedTime() { return elapsedTime; }
     };
   };
 

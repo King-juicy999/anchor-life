@@ -147,8 +147,81 @@ assertTrue(typeof gestureController12.registry.get === 'function', 'gestureContr
 assertTrue(typeof gestureController12.update === 'function', 'gestureController.update exists');
 assertTrue(typeof gestureController12.register === 'function', 'gestureController.register exists');
 
-// ========== TEST 13: game.js imports are verified ==========
-console.log('\n=== TEST 13: game.js imports are verified ===');
+// ========== TEST 13: createInteractionUI with minimal fake DOM =========
+console.log('\n=== TEST 13: createInteractionUI with minimal fake DOM ===');
+
+// Helper to create a fake element
+const createFakeElement = (tag) => {
+  const el = {
+    style: {},
+    classList: { add: () => {}, remove: () => {}, contains: () => false },
+    dataset: {},
+    textContent: '',
+    innerHTML: '',
+    _children: [],
+    appendChild: function(child) { this._children.push(child); return child; },
+    removeChild: function(child) { const i = this._children.indexOf(child); if (i > -1) this._children.splice(i, 1); return child; },
+    setAttribute: function(name, value) { this.dataset[name] = value; },
+    addEventListener: () => {},
+    cloneNode: function() { return createFakeElement(tag); }
+  };
+  return el;
+};
+
+// Create fake body element
+const fakeBody = createFakeElement('body');
+fakeBody.id = 'body';
+
+// Create fake document element
+const fakeDocument = createFakeElement('document');
+fakeDocument.body = fakeBody;
+fakeDocument.createElement = function(tag) { return createFakeElement(tag); };
+fakeDocument.getElementById = function(id) { return fakeBody; };
+fakeDocument.querySelector = function(selector) { return fakeBody; };
+fakeDocument.addEventListener = () => {};
+
+// Create fake window
+const fakeWindow = { onInteract: null };
+
+// Temporarily replace globals on globalThis
+const originalDocument = globalThis.document;
+const originalWindow = globalThis.window;
+globalThis.document = fakeDocument;
+globalThis.window = fakeWindow;
+
+try {
+  const interactionUI = createInteractionUI(THREE, { interaction: {} });
+  assertTrue(interactionUI !== undefined, 'createInteractionUI() returns an object');
+  assertTrue(typeof interactionUI.setPrompt === 'function', 'interactionUI.setPrompt exists');
+  assertTrue(typeof interactionUI.setMessage === 'function', 'interactionUI.setMessage exists');
+  assertTrue(typeof interactionUI.update === 'function', 'interactionUI.update exists');
+  assertTrue(typeof interactionUI.toggleInventory === 'function', 'interactionUI.toggleInventory exists');
+  assertTrue(typeof interactionUI.isInventoryVisible === 'function', 'interactionUI.isInventoryVisible exists');
+
+  // Test setMessage and verify message element contains the text
+  interactionUI.setMessage('Test message');
+  interactionUI.update();
+  const messageOverlay = interactionUI.getMessageOverlay();
+  assertTrue(messageOverlay.textContent === 'Test message', 'message element contains text passed to setMessage');
+
+  // Test setPrompt
+  interactionUI.setPrompt('Test prompt');
+  assertTrue(true, 'setPrompt called without error');
+
+  // Test toggleInventory
+  const visible = interactionUI.toggleInventory();
+  assertTrue(typeof visible === 'boolean', 'toggleInventory returns boolean visibility');
+
+} catch (e) {
+  assertFalse(true, `createInteractionUI test threw: ${e.message}`);
+} finally {
+  // Restore globals
+  globalThis.document = originalDocument;
+  globalThis.window = originalWindow;
+}
+
+// ========== TEST 14: game.js imports are verified ==========
+console.log('\n=== TEST 14: game.js imports are verified ===');
 
 // These are the names imported in game.js that need to be checked
 assertTrue(typeof GAME_CONFIG !== 'undefined', 'GAME_CONFIG import verified');

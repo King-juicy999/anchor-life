@@ -49,6 +49,11 @@ let hutData = null;
 let doorSystem = null;
 let doorMesh = null;
 let isPickupInProgress = false;
+let isPlayerBlocked = false;
+let currentPickupItem = null;
+let pickupItemAdded = false;
+let pickupGestureStarted = false;
+let lastLabelItemName = null;
 
 const isPickupGestureActive = () => {
   return isPickupInProgress;
@@ -60,6 +65,48 @@ const CAMERA_DEFAULT_PITCH = 45 * Math.PI / 180;
 
 let pickupItemsRef = null;
 
+function startPickupSequence(item) {
+  if (!player || !interactionSystem || !gestureController) return;
+
+  isPlayerBlocked = true;
+  isPickupInProgress = true;
+  currentPickupItem = item;
+};
+
+function executePickupMovement(delta) {
+  if (!currentPickupItem || !player) return;
+
+  const targetPos = currentPickupItem.mesh ? currentPickupItem.mesh.position : { x: currentPickupItem.position?.x || 0, z: currentPickupItem.position?.z || 0 };
+
+  const toTarget = new THREE.Vector3(targetPos.x - player.position.x, 0, targetPos.z - player.position.z);
+  const distance = toTarget.length();
+
+  player.lookAt(targetPos.x, player.position.y, targetPos.z);
+
+  if (distance > 0.5) {
+    const moveDir = toTarget.normalize();
+    const moveSpeed = GAME_CONFIG.moveSpeed || 5;
+    const moveDelta = moveSpeed * delta * 2;
+    const newPos = player.position.clone().add(moveDir.multiplyScalar(moveDelta));
+
+    const testX = new THREE.Vector3(newPos.x, player.position.y, newPos.z);
+    const testZ = new THREE.Vector3(player.position.x, player.position.y, newPos.z);
+
+    let canMove = !isBlocked(testX, obstacles);
+    if (canMove) canMove = !isBlocked(testZ, obstacles);
+
+    if (canMove) {
+      player.position.set(newPos.x, player.position.y, newPos.z);
+    }
+  } else if (!pickupGestureStarted) {
+    const pickupGesture = gestureController.registry.get('pickup');
+    if (pickupGesture) {
+      pickupGesture.start(player, mixer);
+      pickupGestureStarted = true;
+    }
+  }
+}
+
 function handleInteraction() {
   if (!interactionSystem || !interactionUI) return;
   const target = interactionSystem.getCurrentTarget();
@@ -70,23 +117,13 @@ function handleInteraction() {
   const events = interactionSystem.interact('player');
 
   if (target.type === 'pickup') {
-    const pickupEvent = events.find(e => e.type === 'item_pickup');
-    if (pickupEvent) {
-      interactionSystem.unregisterInteractable(pickupEvent.targetId);
-      const item = pickupItemsRef?.find(i => i.id === pickupEvent.targetId);
-      if (item && item.mesh) {
-        scene.remove(item.mesh);
+    const pickupRequested = events.find(e => e.type === 'item_pickup_requested');
+    if (pickupRequested) {
+      const item = pickupItemsRef?.find(i => i.id === pickupRequested.targetId);
+      if (item) {
+        startPickupSequence(item);
       }
-      interactionUI.setPrompt(null);
-      setMessage(`Picked up ${pickupEvent.data.name}${pickupEvent.data.quantity > 1 ? ' x' + pickupEvent.data.quantity : ''}`);
-      isPickupInProgress = true;
-      if (gestureController && mixer && player) {
-        const pickupGesture = gestureController.registry.get('pickup');
-        if (pickupGesture) {
-          pickupGesture.start(player, mixer);
-        }
-      }
-      return pickupEvent;
+      return pickupRequested;
     }
   }
 
@@ -139,18 +176,18 @@ function updateMarker() {
   if (!label) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
-    canvas.width = 128;
+    canvas.width = 256;
     canvas.height = 64;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
     ctx.font = '16px Arial';
     ctx.fillStyle = 'white';
     ctx.textAlign = 'center';
-    ctx.fillText('[F] ' + (nearest.itemName || 'Item'), 64, 35);
+    ctx.fillText('[F] ' + (nearest.itemName || 'Item'), 128, 32);
     const texture = new THREE.CanvasTexture(canvas);
-    const labelMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true });
-    const labelGeo = new THREE.PlaneGeometry(2.5, 0.6);
-    label = new THREE.Mesh(labelGeo, labelMat);
+    const labelMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+    label = new THREE.Sprite(labelMat);
     label.name = 'pickup-label';
+    label.scale.set(2.5, 0.6, 1);
     label.position.y = 1.2;
     scene.add(label);
   }
@@ -161,13 +198,18 @@ function updateMarker() {
   label.position.set(position.x, 1.2, position.z);
   label.visible = true;
 
-  label.material.map.needsUpdate = true;
-  const ctx = label.material.map.image.getContext('2d');
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-  ctx.font = '16px Arial';
-  ctx.fillStyle = 'white';
-  ctx.textAlign = 'center';
-  ctx.fillText('[F] ' + (nearest.itemName || 'Item'), 64, 35);
+  const currentItemName = nearest.itemName || 'Item';
+  if (currentItemName !== lastLabelItemName) {
+    lastLabelItemName = currentItemName;
+    const labelCtx = label.material.map.image.getContext('2d');
+    labelCtx.clearRect(0, 0, 256, 64);
+    labelCtx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    labelCtx.font = '16px Arial';
+    labelCtx.fillStyle = 'white';
+    labelCtx.textAlign = 'center';
+    labelCtx.fillText('[F] ' + currentItemName, 128, 32);
+    label.material.map.needsUpdate = true;
+  }
 }
 
 const gltfLoaderReady = new Promise((resolve) => {
@@ -432,13 +474,12 @@ const init = async () => {
         getPrompt: () => `Press F to pick up ${item.name}`,
         canInteract: () => ({ ok: true, reason: null }),
         onInteract: (actor) => {
-          const result = pickUpItem(inventory, { id: item.id, name: item.name }, actor.id);
-          if (item.mesh) {
-            scene.remove(item.mesh);
-          }
-          interactionSystem.unregisterInteractable(item.id);
-          setTimeout(() => interactionUI.setPrompt(null), 100);
-          return result;
+          return {
+            type: 'item_pickup_requested',
+            actorId: actor.id,
+            targetId: item.id,
+            data: { id: item.id, name: item.name }
+          };
         }
       });
     }
@@ -810,7 +851,7 @@ const animate = () => {
   }
 
   const dir = getMoveDirection();
-  if (dir.length() > 0 && !isPickupInProgress) {
+  if (dir.length() > 0 && !isPlayerBlocked) {
     if (isMoving) {
       targetPath = [];
       isMoving = false;
@@ -842,7 +883,7 @@ const animate = () => {
         actions['Walk'].timeScale = 1;
       }
     }
-  } else {
+  } else if (!isPlayerBlocked) {
     if (targetPath.length > 0) {
       const nextPos = targetPath[0];
 
@@ -899,6 +940,10 @@ const animate = () => {
         actions['Walk'].timeScale = 1;
       }
     }
+  }
+
+  if (isPickupInProgress && currentPickupItem) {
+    executePickupMovement(delta);
   }
 
   if (mixer) mixer.update(delta);
@@ -994,8 +1039,27 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
   if (gestureController) {
     updateGestures(gestureController, delta);
     const pickupGesture = gestureController.registry.get('pickup');
-    if (pickupGesture && pickupGesture.isComplete() && isPickupInProgress) {
-      isPickupInProgress = false;
+    if (pickupGesture && isPickupInProgress) {
+      if (pickupGesture.elapsedTime >= 0.45 && !pickupItemAdded) {
+        const itemId = currentPickupItem?.id;
+        if (itemId) {
+          pickUpItem(inventory, { id: itemId, name: currentPickupItem.name }, 'player');
+          if (currentPickupItem?.mesh) {
+            scene.remove(currentPickupItem.mesh);
+          }
+          interactionSystem.unregisterInteractable(itemId);
+          interactionUI.setPrompt(null);
+          setMessage(`Picked up ${currentPickupItem.name}`);
+          pickupItemAdded = true;
+        }
+      }
+      if (pickupGesture.isComplete()) {
+        isPickupInProgress = false;
+        isPlayerBlocked = false;
+        currentPickupItem = null;
+        pickupItemAdded = false;
+        pickupGestureStarted = false;
+      }
     }
   }
 
@@ -1008,7 +1072,7 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
 
     updateMarker();
 
-    if (keys.KeyF && interactionUI && !interactionUI.isTyping() && !isPickupInProgress) {
+    if (keys.KeyF && interactionUI && !interactionUI.isTyping() && !isPlayerBlocked) {
       handleInteraction();
       keys.KeyF = false;
     }

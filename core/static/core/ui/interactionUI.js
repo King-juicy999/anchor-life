@@ -2,10 +2,12 @@
 
 let showMessage = '';
 let messageStartTime = 0;
+let messageAlpha = 0;
 
 const setMessage = (text, duration = 3) => {
   showMessage = text;
   messageStartTime = Date.now();
+  messageAlpha = 0;
 };
 
 const getMessageAlpha = () => {
@@ -13,9 +15,15 @@ const getMessageAlpha = () => {
   const elapsed = (Date.now() - messageStartTime) / 1000;
   if (elapsed > 3) {
     showMessage = '';
+    messageAlpha = 0;
     return 0;
   }
-  return 1 - Math.max(0, (elapsed - 2) / 1);
+  if (elapsed < 2 || messageAlpha < 1) {
+    messageAlpha = Math.min(1, messageAlpha + 0.1);
+  } else {
+    messageAlpha = 1 - Math.max(0, (elapsed - 2) / 1);
+  }
+  return messageAlpha;
 };
 
 const createInteractionUI = (THREE, config) => {
@@ -26,7 +34,7 @@ const createInteractionUI = (THREE, config) => {
   promptContainer.id = 'interaction-prompt';
   promptContainer.style.cssText = `
     position: fixed;
-    bottom: 20px;
+    bottom: 100px;
     left: 50%;
     transform: translateX(-50%);
     background: rgba(0, 0, 0, 0.7);
@@ -55,7 +63,7 @@ const createInteractionUI = (THREE, config) => {
   messageOverlay.id = 'interaction-message';
   messageOverlay.style.cssText = `
     position: fixed;
-    bottom: 80px;
+    bottom: 100px;
     left: 50%;
     transform: translateX(-50%);
     background: rgba(0, 0, 0, 0.85);
@@ -177,14 +185,13 @@ const createInteractionUI = (THREE, config) => {
     const alpha = getMessageAlpha();
     messageOverlay.style.opacity = alpha.toString();
     messageOverlay.style.display = alpha > 0 ? 'flex' : 'none';
+    messageOverlay.textContent = showMessage || '';
     setPromptVisibility(currentPrompt !== null);
   };
 
-  const get_prompt = () => currentPrompt;
+  const getMessageOverlay = () => messageOverlay;
 
   const getPromptContainer = () => promptContainer;
-  const getMessageOverlay = () => messageOverlay;
-  const getInventoryPanel = () => inventoryPanel;
 
   return {
     promptContainer,
@@ -198,7 +205,8 @@ const createInteractionUI = (THREE, config) => {
     isTyping,
     getPromptContainer,
     isInventoryVisible,
-    toggleInventory
+    toggleInventory,
+    getMessageOverlay
   };
 };
 

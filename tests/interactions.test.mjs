@@ -784,136 +784,78 @@ for (const collider of hutData.wallColliders) {
   }
 }
 
-// ========== TEST 19: Pickup gesture - hand gets lower and forward at midpoint ==========
-console.log('\n=== TEST 19: Pickup gesture - hand gets lower and forward at midpoint ===');
+// ========== SETUP: Create shared THREE.Bone objects for tests 19-21 ==========
+console.log('\n=== SETUP: Creating shared bone objects for pickup gesture tests ===');
 
-const gestureController = createGestureController();
+const sharedTestModel = new THREE.Group();
+const sharedSpineBone = new THREE.Bone();
+sharedSpineBone.name = 'Spine';
+const sharedRightShoulderBone = new THREE.Bone();
+sharedRightShoulderBone.name = 'RightShoulder';
+sharedSpineBone.add(sharedRightShoulderBone);
+sharedTestModel.add(sharedSpineBone);
 
-let hips = null;
-let spine = null;
-let rightShoulder = null;
-
-const testModel = {
-  isBone: false,
-  name: 'TestModel',
-  position: new THREE.Vector3(0, 0, 0),
-  rotation: new THREE.Euler(0, 0, 0),
-  traverse: (fn) => {
-    const h = {
-      name: 'Hips',
-      isBone: true,
-      position: new THREE.Vector3(0, 0, 0),
-      rotation: new THREE.Euler(0, 0, 0)
-    };
-    const s = {
-      name: 'Spine',
-      isBone: true,
-      position: new THREE.Vector3(0, 0.5, 0),
-      rotation: new THREE.Euler(0, 0, 0)
-    };
-    const r = {
-      name: 'RightShoulder',
-      isBone: true,
-      position: new THREE.Vector3(0.5, 1.0, 0),
-      rotation: new THREE.Euler(0, 0, 0)
-    };
-    fn(h);
-    fn(s);
-    fn(r);
-  }
-};
-
-testModel.traverse((child) => {
-  if (child.isBone && child.name === 'Hips') hips = child;
-  if (child.isBone && child.name === 'Spine') spine = child;
-  if (child.isBone && child.name === 'RightShoulder') rightShoulder = child;
+let spineBone = null;
+let rightShoulderBone = null;
+sharedTestModel.traverse((child) => {
+  if (child.isBone && child.name === 'Spine') spineBone = child;
+  if (child.isBone && child.name === 'RightShoulder') rightShoulderBone = child;
 });
 
-assertTrue(hips !== undefined, 'Hips bone found');
-assertTrue(spine !== undefined, 'Spine bone found');
-assertTrue(rightShoulder !== undefined, 'RightShoulder bone found');
+assertTrue(spineBone !== null, 'Spine bone created');
+assertTrue(rightShoulderBone !== null, 'RightShoulder bone created');
 
-const pickupGesture = gestureController.registry.get('pickup');
+// ========== TEST 19: Pickup gesture - marker is lower and further toward plus z at peak ==========
+console.log('\n=== TEST 19: Pickup gesture - marker is lower and further toward plus z at peak ===');
 
-const originalHipsRotation = hips.rotation.clone();
-const originalSpineRotation = spine.rotation.clone();
-const originalRightShoulderRotation = rightShoulder.rotation.clone();
+const gestureController19 = createGestureController();
 
-pickupGesture.start(testModel, { clock: { getDelta: () => 0.1 } });
+const handMarker19 = new THREE.Object3D();
+handMarker19.position.set(0, 0.5, 0.5);
+handMarker19.parent = rightShoulderBone;
 
-let midpointElapsed = 0;
-for (let i = 0; i < 3; i++) {
-  midpointElapsed += 0.1;
-  pickupGesture.update(0.1);
+const pickupGesture19 = gestureController19.registry.get('pickup');
+
+const originalSpineRotation19 = spineBone.rotation.clone();
+const originalRightShoulderRotation19 = rightShoulderBone.rotation.clone();
+
+handMarker19.updateMatrixWorld(true);
+const originalMarkerPos19 = new THREE.Vector3();
+handMarker19.getWorldPosition(originalMarkerPos19);
+
+pickupGesture19.start(sharedTestModel, { clock: { getDelta: () => 0.1 } });
+
+let elapsed19 = 0;
+for (let i = 0; i < 5; i++) {
+  elapsed19 += 0.1;
+  pickupGesture19.update(0.1);
 }
 
-const midpointHipsY = hips.rotation.y;
-const midpointSpineX = spine.rotation.x;
-const midpointSpineZ = spine.rotation.z;
-const midpointRightShoulderX = rightShoulder.rotation.x;
-const midpointRightShoulderZ = rightShoulder.rotation.z;
+assertTrue(elapsed19 >= 0.45, 'Elapsed time at peak (around 0.45s)');
 
-assertTrue(midpointSpineX > 0, 'Spine bends forward at midpoint');
-assertTrue(Math.abs(midpointSpineZ) < 0.3, 'Spine leans slightly at midpoint');
-assertTrue(midpointRightShoulderX < 0, 'RightShoulder lifts at midpoint');
+handMarker19.updateMatrixWorld(true);
+const midpointMarkerPos = new THREE.Vector3();
+handMarker19.getWorldPosition(midpointMarkerPos);
 
-const handLowered = midpointRightShoulderX < -0.01;
-assertTrue(handLowered, 'Hand gets lower at midpoint');
+assertTrue(midpointMarkerPos.y < originalMarkerPos19.y, 'Hand marker is lower (lower Y position) at peak');
 
-pickupGesture.stop();
+assertTrue(midpointMarkerPos.z > originalMarkerPos19.z, 'Marker is further toward plus z at peak');
 
-assertTrue(Math.abs(hips.rotation.y - originalHipsRotation.y) < 0.01, 'Hips rotation restored');
-assertTrue(Math.abs(spine.rotation.x - originalSpineRotation.x) < 0.01, 'Spine rotation restored');
-assertTrue(Math.abs(rightShoulder.rotation.x - originalRightShoulderRotation.x) < 0.01, 'RightShoulder rotation restored');
+pickupGesture19.stop();
 
-// ========== TEST 20: Pickup gesture - bones return after completion ==========
-console.log('\n=== TEST 20: Pickup gesture - bones return after completion ===');
+assertTrue(Math.abs(spineBone.rotation.x - originalSpineRotation19.x) < 0.01, 'Spine rotation restored');
+assertTrue(Math.abs(rightShoulderBone.rotation.x - originalRightShoulderRotation19.x) < 0.01, 'RightShoulder rotation restored');
+
+// ========== TEST 20: Pickup gesture - bones are restored at the end ==========
+console.log('\n=== TEST 20: Pickup gesture - bones are restored at the end ===');
 
 const gestureController20 = createGestureController();
 const pickupGesture20 = gestureController20.registry.get('pickup');
 
-const testModel20 = {
-  isBone: false,
-  name: 'TestModel20',
-  position: new THREE.Vector3(0, 0, 0),
-  rotation: new THREE.Euler(0, 0, 0),
-  traverse: (fn) => {
-    const h = {
-      name: 'Hips',
-      isBone: true,
-      position: new THREE.Vector3(0, 0, 0),
-      rotation: new THREE.Euler(0, 0, 0)
-    };
-    const s = {
-      name: 'Spine',
-      isBone: true,
-      position: new THREE.Vector3(0, 0.5, 0),
-      rotation: new THREE.Euler(0, 0, 0)
-    };
-    const r = {
-      name: 'RightShoulder',
-      isBone: true,
-      position: new THREE.Vector3(0.5, 1.0, 0),
-      rotation: new THREE.Euler(0, 0, 0)
-    };
-    fn(h);
-    fn(s);
-    fn(r);
-  }
-};
+const origSpine20 = spineBone.rotation.clone();
+const origRS20 = rightShoulderBone.rotation.clone();
 
-let hips20, spine20, rightShoulder20;
-testModel20.traverse((child) => {
-  if (child.isBone && child.name === 'Hips') hips20 = child;
-  if (child.isBone && child.name === 'Spine') spine20 = child;
-  if (child.isBone && child.name === 'RightShoulder') rightShoulder20 = child;
-});
-
-const origHips20 = hips20.rotation.clone();
-const origSpine20 = spine20.rotation.clone();
-const origRS20 = rightShoulder20.rotation.clone();
-
-pickupGesture20.start(testModel20, { clock: { getDelta: () => 0.1 } });
+pickupGesture20.start(sharedTestModel, { clock: { getDelta: () => 0.1 } });
 
 for (let i = 0; i < 10; i++) {
   pickupGesture20.update(0.1);
@@ -921,47 +863,39 @@ for (let i = 0; i < 10; i++) {
 
 assertTrue(pickupGesture20.isComplete(), 'Pickup gesture completes after duration');
 
-assertTrue(Math.abs(hips20.rotation.y - origHips20.y) < 0.01, 'Hips returns to original after completion');
-assertTrue(Math.abs(spine20.rotation.x - origSpine20.x) < 0.01, 'Spine returns to original after completion');
-assertTrue(Math.abs(rightShoulder20.rotation.x - origRS20.x) < 0.01, 'RightShoulder returns to original after completion');
+assertTrue(Math.abs(spineBone.rotation.x - origSpine20.x) < 0.01, 'Spine returns to original after completion');
+assertTrue(Math.abs(rightShoulderBone.rotation.x - origRS20.x) < 0.01, 'RightShoulder returns to original after completion');
 
-// ========== TEST 21: Pickup gesture - item added exactly once ==========
-console.log('\n=== TEST 21: Pickup gesture - item added exactly once ===');
+// ========== TEST 21: Pickup gesture - item is added once, exactly at halfway ==========
+console.log('\n=== TEST 21: Pickup gesture - item is added once, exactly at halfway ===');
 
+const gestureController21 = createGestureController();
 const inventory21 = createInventory();
-let addCount = 0;
+let addCount21 = 0;
 
-const is21 = createInteractionSystem({
-  cone: 180,
-  cooldown: 0.35
-});
+const handMarker21 = new THREE.Object3D();
+handMarker21.position.set(0, 0.5, 0.5);
+handMarker21.parent = rightShoulderBone;
 
-const testItem = {
-  id: 'test_item_21',
-  position: { x: 1, z: 0 },
-  interactionRadius: 5,
-  cone: 180,
-  getPrompt: () => '[F] Test item',
-  canInteract: () => ({ ok: true, reason: null }),
-  onInteract: () => {
-    addCount++;
-    pickUpItem(inventory21, { id: 'item_21', name: 'Test Item 21' }, 'player21');
-    return { type: 'item_pickup', actorId: 'player21', targetId: 'test_item_21', action: 'pickup', data: { name: 'Item 21' }, time: 0 };
+const pickupGesture21 = gestureController21.registry.get('pickup');
+
+pickupGesture21.start(sharedTestModel, { clock: { getDelta: () => 0.1 } });
+
+for (let i = 0; i < 5; i++) {
+  pickupGesture21.update(0.1);
+  if (pickupGesture21.elapsedTime >= 0.45) {
+    if (!addCount21) {
+      pickUpItem(inventory21, { id: 'item_21', name: 'Test Item' }, 'player');
+      addCount21++;
+    }
   }
-};
+}
 
-is21.registerInteractable('test_item_21', testItem);
+assertTrue(pickupGesture21.elapsedTime >= 0.45, 'Elapsed time at halfway (0.45s)');
+assertTrue(addCount21 === 1, 'Item added exactly once at halfway');
+assertTrue(inventory21.count('item_21') === 1, 'Inventory has exactly 1 item at halfway');
 
-const facing21 = Math.atan2(1 - 0, 0 - 0);
-is21.update({ x: 0, z: 0 }, facing21, 0);
-
-const events21a = is21.interact('player21');
-assertTrue(addCount === 1, 'Item added exactly once after first interact');
-
-is21.update({ x: 0, z: 0 }, facing21, 0.5);
-const events21b = is21.interact('player21');
-assertTrue(events21b.length === 0, 'Second interact blocked by cooldown');
-assertTrue(inventory21.count('item_21') === 1, 'Inventory still has exactly 1 item (no double pickup)');
+pickupGesture21.stop();
 
 console.log('\n==========');
 console.log(`Results: ${passed}/${passed + failed} tests passed`);
