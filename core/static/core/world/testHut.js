@@ -7,7 +7,7 @@ const buildTestHut = (THREE, scene, config) => {
   const wallThickness = 0.3;
   const hutHeight = 4;
 
-  // Hut center at x=25, z=140, door facing the spawn (+z direction)
+  // Hut center at x=25, z=140, door facing the campus interior (-z direction)
   let hutX = 25;
   let hutZ = 140;
 
@@ -124,7 +124,7 @@ const buildTestHut = (THREE, scene, config) => {
   roof.position.set(hutX, hutHeight + 1, hutZ);
   scene.add(roof);
 
-  // Door spec - door sits in the gap in the front wall, facing +z toward spawn
+  // Door spec - door sits in the gap in the front wall, facing the campus interior
   const doorSpec = {
     id: 'hut_door',
     position: { x: hutX + doorLocalX, z: frontWallZ, y: 1 },
@@ -157,12 +157,12 @@ const buildTestHut = (THREE, scene, config) => {
   pickups.push(createPickup('notebook', 'Notebook', hutX, hutZ - 1));
   pickups.push(createPickup('water_bottle', 'Water Bottle', hutX + 2, hutZ - 1));
 
-  // Outside, within 2 units in front of the door
-  // Door faces +z toward spawn, so "front" is +z direction
+  // Outside, within 2.5 units in front of the door
+  // The door faces the campus interior, and not the spawn
   const doorZ = doorSpec.position.z;
-  const frontOfDoorZ = doorZ + 2;
-  pickups.push(createPickup('student_id', 'Student ID', hutX - doorWidth / 2 - 0.5, frontOfDoorZ));
-  pickups.push(createPickup('phone', 'Phone', hutX + doorWidth / 2 + 0.5, frontOfDoorZ));
+  const frontOfDoorZ = doorZ - 1.8;
+  pickups.push(createPickup('student_id', 'Student ID', hutX - 1.5, frontOfDoorZ));
+  pickups.push(createPickup('phone', 'Phone', hutX + 1.5, frontOfDoorZ));
 
   // Door wall colliders - exclude the door gap area
   // Gap runs from -doorGap/2 to +doorGap/2 in local coords

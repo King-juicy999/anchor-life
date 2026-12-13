@@ -122,16 +122,18 @@ const createDoor = (spec) => {
       door.doorAngle = door.openAmount * maxAngle;
 
       if (progress >= 1) {
+        const maxAngle = Math.PI / 180 * 100;
         if (door.state === 'opening') {
           door.state = 'open';
           door.openAmount = 1;
+          door.doorAngle = maxAngle;
         } else {
           door.state = 'closed';
           door.openAmount = 0;
+          door.doorAngle = 0;
         }
         door.openTarget = null;
         door.closeTarget = null;
-        door.doorAngle = 0;
         elapsedTime = 0;
       }
     }
@@ -148,7 +150,7 @@ const createDoorMesh = (THREE, spec) => {
   const width = spec.width || 2;
   const height = spec.height || 3;
 
-  const doorGeo = new THREE.BoxGeometry(thickness, height, width);
+  const doorGeo = new THREE.BoxGeometry(width, height, thickness);
   const doorMat = new THREE.MeshStandardMaterial({
     color: spec.color || 0x8b4513,
     roughness: 0.7,
@@ -162,6 +164,8 @@ const createDoorMesh = (THREE, spec) => {
   const pivot = new THREE.Object3D();
   pivot.position.set(-width / 2, 0, 0);
 
+  panel.position.set(width / 2, 0, 0);
+
   const doorRef = {
     mesh: group,
     panel: panel,
@@ -174,7 +178,6 @@ const createDoorMesh = (THREE, spec) => {
 
   group.add(pivot);
   pivot.add(panel);
-  panel.position.set(0, 0, 0);
 
   return doorRef;
 };

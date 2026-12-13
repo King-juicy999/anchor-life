@@ -265,6 +265,18 @@ const init = async () => {
       reason: doorSystem.lockedReason || null
     }),
     onInteract: (actor) => {
+      const canCloseResult = doorSystem.canClose([actor]);
+      if (!canCloseResult.allowed) {
+        setMessage(canCloseResult.reason);
+        return {
+          type: 'door_toggle',
+          actorId: actor.id,
+          targetId: 'hut_door',
+          action: 'blocked',
+          data: { state: doorSystem.state, reason: canCloseResult.reason, locked: doorSystem.locked },
+          time: Date.now()
+        };
+      }
       doorSystem.toggle();
       rebuildObstacles();
       invalidateGrid();
@@ -562,7 +574,9 @@ const setupInput = (canvas) => {
       }
     }
     if (e.code === 'KeyF') {
-      keys.KeyF = true;
+      if (!e.repeat) {
+        keys.KeyF = true;
+      }
     }
   });
 
@@ -854,11 +868,11 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
       const prevState = doorSystem.state;
       doorSystem.update(delta);
       if (doorMesh && doorMesh.hingePivot) {
-        const angle = doorSystem.doorAngle;
-        doorMesh.hingePivot.rotation.y = angle;
+        doorMesh.hingePivot.rotation.y = -doorSystem.doorAngle;
       }
       if (prevState !== doorSystem.state) {
         rebuildObstacles();
+        invalidateGrid();
       }
     }
 

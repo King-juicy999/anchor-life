@@ -15,7 +15,7 @@ const createInteractionSystem = (config = {}) => {
   };
 
   const coneAngle = config.cone !== undefined ? config.cone : 110;
-  const coneCos = Math.cos(coneAngle * Math.PI / 180);
+  const coneCos = Math.cos(coneAngle / 2 * Math.PI / 180);
 
   const calculateFacingDirection = (facing) => {
     return {
