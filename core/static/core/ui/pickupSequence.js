@@ -79,6 +79,7 @@ const createActionSequence = (options = {}) => {
     elapsedTime += delta;
 
     if (stage === 'approach') {
+      const stopDistance = currentItem.type === 'door' ? 0.1 : 0.5;
       const toTargetX = walkTargetX - player.position.x;
       const toTargetZ = walkTargetZ - player.position.z;
       const distance = Math.sqrt(toTargetX * toTargetX + toTargetZ * toTargetZ);
