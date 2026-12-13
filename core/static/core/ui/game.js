@@ -8,6 +8,7 @@ import { createDoor, createDoorMesh, buildDoorCollider } from './doors.js';
 import { createInventory, ITEM_CATALOG, pickUpItem } from './inventory.js';
 import { createInteractionUI, setMessage } from './interactionUI.js';
 import { createGestureController, updateGestures } from './gestures.js';
+import { createPickupSequence } from './pickupSequence.js';
 import { buildTestHut, animatePickupItems } from '../world/testHut.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
@@ -48,15 +49,10 @@ let gestureController = null;
 let hutData = null;
 let doorSystem = null;
 let doorMesh = null;
-let isPickupInProgress = false;
-let isPlayerBlocked = false;
-let currentPickupItem = null;
-let pickupItemAdded = false;
-let pickupGestureStarted = false;
 let lastLabelItemName = null;
 
 const isPickupGestureActive = () => {
-  return isPickupInProgress;
+  return pickupSequenceInstance ? pickupSequenceInstance.isStage('bend') : false;
 };
 
 const CAMERA_MIN_PITCH = 8 * Math.PI / 180;
@@ -64,50 +60,9 @@ const CAMERA_MAX_PITCH = 80 * Math.PI / 180;
 const CAMERA_DEFAULT_PITCH = 45 * Math.PI / 180;
 
 let pickupItemsRef = null;
+let pickupSequenceInstance = null;
 
-function startPickupSequence(item) {
-  if (!player || !interactionSystem || !gestureController) return;
-
-  isPlayerBlocked = true;
-  isPickupInProgress = true;
-  currentPickupItem = item;
-};
-
-function executePickupMovement(delta) {
-  if (!currentPickupItem || !player) return;
-
-  const targetPos = currentPickupItem.mesh ? currentPickupItem.mesh.position : { x: currentPickupItem.position?.x || 0, z: currentPickupItem.position?.z || 0 };
-
-  const toTarget = new THREE.Vector3(targetPos.x - player.position.x, 0, targetPos.z - player.position.z);
-  const distance = toTarget.length();
-
-  player.lookAt(targetPos.x, player.position.y, targetPos.z);
-
-  if (distance > 0.5) {
-    const moveDir = toTarget.normalize();
-    const moveSpeed = GAME_CONFIG.moveSpeed || 5;
-    const moveDelta = moveSpeed * delta * 2;
-    const newPos = player.position.clone().add(moveDir.multiplyScalar(moveDelta));
-
-    const testX = new THREE.Vector3(newPos.x, player.position.y, newPos.z);
-    const testZ = new THREE.Vector3(player.position.x, player.position.y, newPos.z);
-
-    let canMove = !isBlocked(testX, obstacles);
-    if (canMove) canMove = !isBlocked(testZ, obstacles);
-
-    if (canMove) {
-      player.position.set(newPos.x, player.position.y, newPos.z);
-    }
-  } else if (!pickupGestureStarted) {
-    const pickupGesture = gestureController.registry.get('pickup');
-    if (pickupGesture) {
-      pickupGesture.start(player, mixer);
-      pickupGestureStarted = true;
-    }
-  }
-}
-
-function handleInteraction() {
+const handleInteraction = () => {
   if (!interactionSystem || !interactionUI) return;
   const target = interactionSystem.getCurrentTarget();
   if (!target) return;
@@ -120,8 +75,14 @@ function handleInteraction() {
     const pickupRequested = events.find(e => e.type === 'item_pickup_requested');
     if (pickupRequested) {
       const item = pickupItemsRef?.find(i => i.id === pickupRequested.targetId);
-      if (item) {
-        startPickupSequence(item);
+      if (item && !pickupSequenceInstance) {
+        pickupSequenceInstance = createPickupSequence();
+        pickupSequenceInstance.start(
+          item,
+          player,
+          gestureController,
+          obstacles
+        );
       }
       return pickupRequested;
     }
@@ -838,6 +799,7 @@ const animate = () => {
 
   if (!startTime) startTime = performance.now();
 
+  const playerBlocked = pickupSequenceInstance ? pickupSequenceInstance.isBlocked() : false;
   const delta = clock.getDelta();
 
   verticalVelocity -= GAME_CONFIG.gravity * delta;
@@ -851,7 +813,7 @@ const animate = () => {
   }
 
   const dir = getMoveDirection();
-  if (dir.length() > 0 && !isPlayerBlocked) {
+  if (dir.length() > 0 && !playerBlocked) {
     if (isMoving) {
       targetPath = [];
       isMoving = false;
@@ -883,7 +845,7 @@ const animate = () => {
         actions['Walk'].timeScale = 1;
       }
     }
-  } else if (!isPlayerBlocked) {
+  } else if (!playerBlocked) {
     if (targetPath.length > 0) {
       const nextPos = targetPath[0];
 
@@ -942,10 +904,6 @@ const animate = () => {
     }
   }
 
-  if (isPickupInProgress && currentPickupItem) {
-    executePickupMovement(delta);
-  }
-
   if (mixer) mixer.update(delta);
 
   const playerPos = player.position;
@@ -1000,8 +958,8 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
       }
     }
 
-    if (playerNaN) display += '⚠ Player position was NaN - reset to spawn\n';
-    if (cameraNaN) display += '⚠ Camera position was NaN - reset\n';
+    if (playerNaN) display += 'Player position was NaN - reset to spawn\n';
+    if (cameraNaN) display += 'Camera position was NaN - reset\n';
 
     const debugPanel = document.getElementById('debug-panel');
     debugPanel.textContent = display;
@@ -1038,28 +996,19 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
 
   if (gestureController) {
     updateGestures(gestureController, delta);
-    const pickupGesture = gestureController.registry.get('pickup');
-    if (pickupGesture && isPickupInProgress) {
-      if (pickupGesture.elapsedTime >= 0.45 && !pickupItemAdded) {
-        const itemId = currentPickupItem?.id;
-        if (itemId) {
-          pickUpItem(inventory, { id: itemId, name: currentPickupItem.name }, 'player');
-          if (currentPickupItem?.mesh) {
-            scene.remove(currentPickupItem.mesh);
-          }
-          interactionSystem.unregisterInteractable(itemId);
-          interactionUI.setPrompt(null);
-          setMessage(`Picked up ${currentPickupItem.name}`);
-          pickupItemAdded = true;
-        }
-      }
-      if (pickupGesture.isComplete()) {
-        isPickupInProgress = false;
-        isPlayerBlocked = false;
-        currentPickupItem = null;
-        pickupItemAdded = false;
-        pickupGestureStarted = false;
-      }
+  }
+
+  if (pickupSequenceInstance) {
+    const finished = pickupSequenceInstance.update(
+      delta,
+      inventory,
+      interactionSystem,
+      scene,
+      interactionUI,
+      setMessage
+    );
+    if (finished) {
+      pickupSequenceInstance = null;
     }
   }
 
@@ -1072,7 +1021,7 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
 
     updateMarker();
 
-    if (keys.KeyF && interactionUI && !interactionUI.isTyping() && !isPlayerBlocked) {
+    if (keys.KeyF && interactionUI && !interactionUI.isTyping() && !playerBlocked) {
       handleInteraction();
       keys.KeyF = false;
     }
