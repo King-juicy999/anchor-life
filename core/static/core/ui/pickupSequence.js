@@ -33,14 +33,14 @@ const createActionSequence = (options = {}) => {
     stage = 'approach';
     player = playerModel;
 
-    const pickupItem = { ...item, type: 'pickup' };
+    const pickupItem = { ...item, type: item.type === 'door' ? 'door' : 'pickup' };
 
     let resolvedStartPos;
     let resolvedFacePos;
 
     if (item.position) {
       resolvedStartPos = { x: item.position.x, z: item.position.z };
-      resolvedFacePos = item.type === 'door' ? resolvedStartPos : {
+      resolvedFacePos = facePosition || {
         x: item.mesh ? item.mesh.position.x : item.position.x,
         z: item.mesh ? item.mesh.position.z : item.position.z
       };
@@ -50,6 +50,8 @@ const createActionSequence = (options = {}) => {
       resolvedFacePos = facePosition || resolvedStartPos;
       currentItem = pickupItem;
     }
+
+    const stopDistance = currentItem?.type === 'door' ? 0.1 : 0.5;
 
     walkTargetX = resolvedStartPos.x;
     walkTargetZ = resolvedStartPos.z;
@@ -81,9 +83,11 @@ const createActionSequence = (options = {}) => {
       const toTargetZ = walkTargetZ - player.position.z;
       const distance = Math.sqrt(toTargetX * toTargetX + toTargetZ * toTargetZ);
 
-      if (distance > config.minDistance) {
+      if (distance > stopDistance) {
         const moveDirX = toTargetX / distance;
         const moveDirZ = toTargetZ / distance;
+
+        const step = Math.min(config.approachSpeed * delta, distance);
 
         const currentAngle = player.rotation.y;
         let angleDiff = targetAngle - currentAngle;
@@ -94,8 +98,8 @@ const createActionSequence = (options = {}) => {
         player.rotation.y += angleDiff * turnSpeed * delta;
         if (Math.abs(angleDiff) < 0.01) player.rotation.y = targetAngle;
 
-        const newPosX = player.position.x + moveDirX * config.approachSpeed * delta;
-        const newPosZ = player.position.z + moveDirZ * config.approachSpeed * delta;
+        const newPosX = player.position.x + moveDirX * step;
+        const newPosZ = player.position.z + moveDirZ * step;
 
         const testX = { x: newPosX, z: player.position.z };
         const testZ = { x: player.position.x, z: newPosZ };
@@ -131,7 +135,7 @@ const createActionSequence = (options = {}) => {
         return false;
       }
 
-      if (distance <= config.minDistance) {
+      if (distance <= stopDistance) {
         gestureStarted = true;
         if (gesture) {
           gesture.start(player, null);
@@ -149,7 +153,7 @@ const createActionSequence = (options = {}) => {
           if (currentItem?.type === 'pickup') {
             const itemId = currentItem?.id;
             if (itemId) {
-              inventory.add({ id: itemId, name: currentItem.name });
+              inventory.add(itemId);
               if (currentItem?.mesh) {
                 scene.remove(currentItem.mesh);
               }

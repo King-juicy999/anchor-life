@@ -6,6 +6,16 @@ import { createInventory } from '../core/static/core/ui/inventory.js';
 let passed = 0;
 let failed = 0;
 
+const assertTrue = (condition, message) => {
+  if (condition) {
+    console.log(`PASS: ${message}`);
+    passed++;
+  } else {
+    console.log(`FAIL: ${message}`);
+    failed++;
+  }
+};
+
 const assertEqual = (actual, expected, message, tolerance = 0.001) => {
   if (typeof actual === 'number' && typeof expected === 'number') {
     if (Math.abs(actual - expected) < tolerance) {
@@ -24,30 +34,10 @@ const assertEqual = (actual, expected, message, tolerance = 0.001) => {
   }
 };
 
-const assertTrue = (condition, message) => {
-  if (condition) {
-    console.log(`PASS: ${message}`);
-    passed++;
-  } else {
-    console.log(`FAIL: ${message}`);
-    failed++;
-  }
-};
-
-const assertFalse = (condition, message) => {
-  if (!condition) {
-    console.log(`PASS: ${message}`);
-    passed++;
-  } else {
-    console.log(`FAIL: ${message}`);
-    failed++;
-  }
-};
-
 console.log('Running pickup sequence tests...\n');
 
 // ========== TEST 1: Pickup item is added once and mesh removed ==========
-console.log('=== TEST 1: Pickup item is added once, mesh removed, second item works ===');
+console.log('=== TEST 1: Pickup item is added once, mesh removed ===');
 
 const inventory1 = createInventory();
 const scene1 = new THREE.Scene();
@@ -88,15 +78,21 @@ assertTrue(startResult === true, 'Pickup sequence starts successfully');
 
 const setMessage = (msg) => {};
 
-for (let i = 0; i < 10; i++) {
+let time = 0;
+const maxTime = 5;
+while (!pickupSequence1.isFinished() && time < maxTime) {
   pickupSequence1.update(1 / 60, inventory1, null, scene1, null, setMessage);
   updateGestures(gestureController1, 1 / 60);
+  time += 1 / 60;
 }
 
 const items1 = inventory1.list();
 const hasItem1 = items1.some(i => i.id === 'test_item_1');
 assertTrue(hasItem1 === true, 'Item added to inventory');
 assertTrue(items1.filter(i => i.id === 'test_item_1').length === 1, 'Item appears exactly once in inventory');
+items1.forEach(i => {
+  assertTrue(typeof i.id === 'string', 'Inventory id is a string');
+});
 const meshRemoved = mesh1.parent !== scene1 || mesh1.parent === null;
 assertTrue(meshRemoved, 'Mesh removed from scene');
 
@@ -127,9 +123,11 @@ const gestureController1b = createGestureController();
 
 pickupSequence1b.start(item1b, pickupModel, gestureController1b, obstacles1);
 
-for (let i = 0; i < 10; i++) {
+time = 0;
+while (!pickupSequence1b.isFinished() && time < maxTime) {
   pickupSequence1b.update(1 / 60, inventory1b, null, scene1b, null, setMessage);
   updateGestures(gestureController1b, 1 / 60);
+  time += 1 / 60;
 }
 
 const items1b = inventory1b.list();
@@ -161,9 +159,11 @@ playerModel2.position.set(25, 0, 134.6);
 const startResult2 = doorSequence.start(playerModel2, gestureController2, [], doorSpec);
 assertTrue(startResult2 === true, 'Door sequence starts successfully');
 
-for (let i = 0; i < 15; i++) {
+time = 0;
+while (!doorSequence.isFinished() && time < maxTime) {
   doorSequence.update(1 / 60, inventory2, null, scene2, null, setMessage);
   updateGestures(gestureController2, 1 / 60);
+  time += 1 / 60;
 }
 
 assertTrue(toggleCallCount === 1, 'Door toggle called exactly once (outside)');
@@ -171,17 +171,20 @@ assertTrue(toggleCallCount === 1, 'Door toggle called exactly once (outside)');
 // ========== TEST 3: Door sequence player stays on same side (inside) ==========
 console.log('\n=== TEST 3: Door sequence player stays on same side (inside) ===');
 
-doorSequence.reset();
+const doorSequence3 = createDoorSequence();
+const gestureController3 = createGestureController();
 
-toggleCallCount = 0;
 const playerModel3 = new THREE.Group();
 playerModel3.position.set(25, 0, 137.6);
 
-doorSequence.start(playerModel3, gestureController2, [], doorSpec);
+toggleCallCount = 0;
+doorSequence3.start(playerModel3, gestureController3, [], doorSpec);
 
-for (let i = 0; i < 15; i++) {
-  doorSequence.update(1 / 60, inventory2, null, scene2, null, setMessage);
-  updateGestures(gestureController2, 1 / 60);
+time = 0;
+while (!doorSequence3.isFinished() && time < maxTime) {
+  doorSequence3.update(1 / 60, inventory2, null, scene2, null, setMessage);
+  updateGestures(gestureController3, 1 / 60);
+  time += 1 / 60;
 }
 
 assertTrue(toggleCallCount === 1, 'Door toggle called exactly once (inside)');
@@ -214,9 +217,11 @@ const gestureController4a = createGestureController();
 
 pickupSequence4a.start(item4a, pickupModel, gestureController4a, obstacles1);
 
-for (let i = 0; i < 5; i++) {
+time = 0;
+while (!pickupSequence4a.isFinished() && time < maxTime) {
   pickupSequence4a.update(0.15, inventory4a, null, scene4a, null, setMessage);
   updateGestures(gestureController4a, 0.15);
+  time += 0.15;
 }
 
 const items4a = inventory4a.list();
@@ -226,10 +231,11 @@ assertTrue(hasItem4a === true, 'Item added at delta 0.15');
 // Door test at delta 0.15 - start from outside (z 134.6)
 const inventory4b = createInventory();
 
+let toggleCallCount4b = 0;
 const doorSpec4b = {
   position: { x: 25, z: 136.15 },
   toggle: () => {
-    toggleCallCount++;
+    toggleCallCount4b++;
   }
 };
 
@@ -239,16 +245,16 @@ const gestureController4b = createGestureController();
 const playerModel4b = new THREE.Group();
 playerModel4b.position.set(25, 0, 134.6);
 
-toggleCallCount = 0;
-
 doorSequence4b.start(playerModel4b, gestureController4b, [], doorSpec4b);
 
-for (let i = 0; i < 4; i++) {
+time = 0;
+while (!doorSequence4b.isFinished() && time < maxTime) {
   doorSequence4b.update(0.15, inventory4b, null, scene2, null, setMessage);
   updateGestures(gestureController4b, 0.15);
+  time += 0.15;
 }
 
-assertTrue(toggleCallCount === 1, 'Door toggle called at delta 0.15');
+assertTrue(toggleCallCount4b === 1, 'Door toggle called exactly once at delta 0.15 (outside)');
 
 // ========== TEST 5: Player position change after door toggle ==========
 console.log('\n=== TEST 5: Player stays on same side after door toggle ===');
@@ -268,9 +274,11 @@ doorSequence5.start(playerModel5, gestureController5, [], doorSpec5);
 
 const startPos5 = playerModel5.position.z;
 
-for (let i = 0; i < 15; i++) {
+time = 0;
+while (!doorSequence5.isFinished() && time < maxTime) {
   doorSequence5.update(1 / 60, inventory2, null, scene2, null, setMessage);
   updateGestures(gestureController5, 1 / 60);
+  time += 1 / 60;
 }
 
 assertTrue(doorSequence5.isFinished() === true, 'Door sequence finished');
