@@ -8,7 +8,7 @@ import { createDoor, createDoorMesh, buildDoorCollider } from './doors.js';
 import { createInventory, ITEM_CATALOG, pickUpItem } from './inventory.js';
 import { createInteractionUI, setMessage } from './interactionUI.js';
 import { createGestureController, updateGestures } from './gestures.js';
-import { createPickupSequence } from './pickupSequence.js';
+import { createPickupSequence, createDoorSequence } from './pickupSequence.js';
 import { buildTestHut, animatePickupItems } from '../world/testHut.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
@@ -51,10 +51,6 @@ let doorSystem = null;
 let doorMesh = null;
 let lastLabelItemName = null;
 
-const isPickupGestureActive = () => {
-  return pickupSequenceInstance ? pickupSequenceInstance.isStage('bend') : false;
-};
-
 const CAMERA_MIN_PITCH = 8 * Math.PI / 180;
 const CAMERA_MAX_PITCH = 80 * Math.PI / 180;
 const CAMERA_DEFAULT_PITCH = 45 * Math.PI / 180;
@@ -69,13 +65,14 @@ const handleInteraction = () => {
 
   if (target.type !== 'door' && target.type !== 'pickup') return;
 
-  const events = interactionSystem.interact('player');
+  if (pickupSequenceInstance?.isActive()) return { type: 'already_active' };
 
   if (target.type === 'pickup') {
+    const events = interactionSystem.interact('player');
     const pickupRequested = events.find(e => e.type === 'item_pickup_requested');
     if (pickupRequested) {
       const item = pickupItemsRef?.find(i => i.id === pickupRequested.targetId);
-      if (item && !pickupSequenceInstance) {
+      if (item) {
         pickupSequenceInstance = createPickupSequence();
         pickupSequenceInstance.start(
           item,
@@ -89,14 +86,31 @@ const handleInteraction = () => {
   }
 
   if (target.type === 'door') {
-    for (const event of events) {
-      if (event.type === 'door_toggle') {
-        if (event.action === 'blocked') {
-          setMessage(event.data.reason);
-        }
+    if (!doorSystem || !gestureController) return { type: 'door_no_gesture' };
+
+    const doorSpec = {
+      position: target.position,
+      canClose: () => {
+        if (!doorSystem) return { allowed: true, reason: null };
+        return doorSystem.canClose([player]);
+      },
+      toggle: () => {
+        if (!doorSystem) return;
+        doorSystem.toggle();
+        rebuildObstacles();
+        if (window.invalidateGrid) window.invalidateGrid();
       }
-    }
-    return events;
+    };
+
+    pickupSequenceInstance = createDoorSequence();
+    pickupSequenceInstance.start(
+      player,
+      gestureController,
+      obstacles,
+      doorSpec
+    );
+
+    return { type: 'door_sequence_started' };
   }
 }
 
@@ -374,7 +388,10 @@ const init = async () => {
   scene.add(doorMesh.mesh);
 
   const pickupItems = hutData.pickups || [];
-  pickupItemsRef = pickupItems;
+  pickupItemsRef = pickupItems.map(item => ({
+    ...item,
+    campusHalfSize: campusHalfSize
+  }));
 
   interactionSystem.registerInteractable('hut_door', {
     type: 'door',
@@ -812,94 +829,130 @@ const animate = () => {
     isOnGround = false;
   }
 
-  const dir = getMoveDirection();
-  if (dir.length() > 0 && !playerBlocked) {
-    if (isMoving) {
-      targetPath = [];
-      isMoving = false;
+  if (pickupSequenceInstance) {
+    targetPath = [];
+    const finished = pickupSequenceInstance.update(
+      delta,
+      inventory,
+      interactionSystem,
+      scene,
+      interactionUI,
+      setMessage,
+      campusHalfSize
+    );
+    if (finished) {
+      const isFailed = pickupSequenceInstance.getStage() === 'failed';
+      const cancelReason = pickupSequenceInstance.getCancelReason();
+      if (isFailed && cancelReason) {
+        setMessage(cancelReason);
+      }
+      pickupSequenceInstance = null;
     }
+  }
 
-    const targetAngle = Math.atan2(dir.x, dir.z);
-    let currentAngle = player.rotation.y;
+  const sequenceActive = pickupSequenceInstance?.isActive();
 
-    let angleDiff = targetAngle - currentAngle;
-    while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
-    while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
-
-    const rotationSpeed = 5;
-    player.rotation.y += angleDiff * rotationSpeed * delta;
-    if (Math.abs(angleDiff) < 0.01) player.rotation.y = targetAngle;
-
-    const moveSpeed = isSprinting ? GAME_CONFIG.moveSpeed * GAME_CONFIG.sprintMultiplier : GAME_CONFIG.moveSpeed;
-    const newPos = player.position.clone().add(dir.multiplyScalar(moveSpeed * delta));
-
-    if (!isBlocked(newPos, obstacles)) {
-      player.position.copy(newPos);
+  if (sequenceActive) {
+    isMoving = false;
+    const stage = pickupSequenceInstance.getStage();
+    if (stage === 'approach') {
       playAnimation('Walk');
       if (mixer && actions['Walk']) {
-        actions['Walk'].timeScale = isSprinting ? 1.5 : 1;
+        actions['Walk'].timeScale = 0.6;
       }
-    } else {
+    } else if (stage === 'gesture') {
       playAnimation('Idle');
-      if (mixer && actions['Walk']) {
-        actions['Walk'].timeScale = 1;
-      }
     }
-  } else if (!playerBlocked) {
-    if (targetPath.length > 0) {
-      const nextPos = targetPath[0];
+  } else {
+    const dir = getMoveDirection();
+    if (dir.length() > 0 && !playerBlocked) {
+      if (isMoving) {
+        targetPath = [];
+        isMoving = false;
+      }
 
-      const toTarget = nextPos.clone().sub(player.position);
-      const distance = Math.sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
+      const targetAngle = Math.atan2(dir.x, dir.z);
+      let currentAngle = player.rotation.y;
 
-      if (distance < 0.1) {
-        targetPath.shift();
-        if (targetPath.length === 0) {
-          isMoving = false;
-          targetPosition = null;
-          player.position.set(Math.round(player.position.x), 0, Math.round(player.position.z));
-        }
-      } else {
-        const moveDir = toTarget.clone().normalize();
-        const angleToTarget = Math.atan2(moveDir.x, moveDir.z);
-        let currentAngle = player.rotation.y;
-        let angleDiff = angleToTarget - currentAngle;
-        while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
-        while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
+      let angleDiff = targetAngle - currentAngle;
+      while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
+      while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
 
-        const rotationSpeed = 5;
-        player.rotation.y += angleDiff * rotationSpeed * delta;
-        if (Math.abs(angleDiff) < 0.01) player.rotation.y = angleToTarget;
+      const rotationSpeed = 5;
+      player.rotation.y += angleDiff * rotationSpeed * delta;
+      if (Math.abs(angleDiff) < 0.01) player.rotation.y = targetAngle;
 
-        const moveSpeed = isSprinting ? GAME_CONFIG.moveSpeed * GAME_CONFIG.sprintMultiplier : GAME_CONFIG.moveSpeed;
-        const moveDelta = moveSpeed * delta;
-        const newPos = player.position.clone().add(moveDir.multiplyScalar(moveDelta));
+      const moveSpeed = isSprinting ? GAME_CONFIG.moveSpeed * GAME_CONFIG.sprintMultiplier : GAME_CONFIG.moveSpeed;
+      const newPos = player.position.clone().add(dir.multiplyScalar(moveSpeed * delta));
 
-        const moveX = new THREE.Vector3(newPos.x, player.position.y, player.position.z);
-        const moveZ = new THREE.Vector3(player.position.x, player.position.y, newPos.z);
-
-        let canMoveX = !isBlocked(moveX, obstacles);
-        let canMoveZ = !isBlocked(moveZ, obstacles);
-
-        if (canMoveX && canMoveZ) {
-          player.position.copy(newPos);
-        } else if (canMoveX) {
-          player.position.x = newPos.x;
-        } else if (canMoveZ) {
-          player.position.z = newPos.z;
-        } else {
-          targetPath = [];
-          isMoving = false;
-        }
+      if (!isBlocked(newPos, obstacles)) {
+        player.position.copy(newPos);
         playAnimation('Walk');
         if (mixer && actions['Walk']) {
           actions['Walk'].timeScale = isSprinting ? 1.5 : 1;
         }
+      } else {
+        playAnimation('Idle');
+        if (mixer && actions['Walk']) {
+          actions['Walk'].timeScale = 1;
+        }
       }
-    } else {
-      playAnimation('Idle');
-      if (mixer && actions['Walk']) {
-        actions['Walk'].timeScale = 1;
+    } else if (!playerBlocked) {
+      if (targetPath.length > 0) {
+        const nextPos = targetPath[0];
+
+        const toTarget = nextPos.clone().sub(player.position);
+        const distance = Math.sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
+
+        if (distance < 0.1) {
+          targetPath.shift();
+          if (targetPath.length === 0) {
+            isMoving = false;
+            targetPosition = null;
+            player.position.set(Math.round(player.position.x), 0, Math.round(player.position.z));
+          }
+        } else {
+          const moveDir = toTarget.clone().normalize();
+          const angleToTarget = Math.atan2(moveDir.x, moveDir.z);
+          let currentAngle = player.rotation.y;
+          let angleDiff = angleToTarget - currentAngle;
+          while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
+          while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
+
+          const rotationSpeed = 5;
+          player.rotation.y += angleDiff * rotationSpeed * delta;
+          if (Math.abs(angleDiff) < 0.01) player.rotation.y = angleToTarget;
+
+          const moveSpeed = isSprinting ? GAME_CONFIG.moveSpeed * GAME_CONFIG.sprintMultiplier : GAME_CONFIG.moveSpeed;
+          const moveDelta = moveSpeed * delta;
+          const newPos = player.position.clone().add(moveDir.multiplyScalar(moveDelta));
+
+          const moveX = new THREE.Vector3(newPos.x, player.position.y, player.position.z);
+          const moveZ = new THREE.Vector3(player.position.x, player.position.y, newPos.z);
+
+          let canMoveX = !isBlocked(moveX, obstacles);
+          let canMoveZ = !isBlocked(moveZ, obstacles);
+
+          if (canMoveX && canMoveZ) {
+            player.position.copy(newPos);
+          } else if (canMoveX) {
+            player.position.x = newPos.x;
+          } else if (canMoveZ) {
+            player.position.z = newPos.z;
+          } else {
+            targetPath = [];
+            isMoving = false;
+          }
+          playAnimation('Walk');
+          if (mixer && actions['Walk']) {
+            actions['Walk'].timeScale = isSprinting ? 1.5 : 1;
+          }
+        }
+      } else {
+        playAnimation('Idle');
+        if (mixer && actions['Walk']) {
+          actions['Walk'].timeScale = 1;
+        }
       }
     }
   }
@@ -998,20 +1051,6 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
     updateGestures(gestureController, delta);
   }
 
-  if (pickupSequenceInstance) {
-    const finished = pickupSequenceInstance.update(
-      delta,
-      inventory,
-      interactionSystem,
-      scene,
-      interactionUI,
-      setMessage
-    );
-    if (finished) {
-      pickupSequenceInstance = null;
-    }
-  }
-
   if (interactionSystem) {
     interactionSystem.update(player.position, player.rotation.y, delta);
 
@@ -1021,7 +1060,7 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
 
     updateMarker();
 
-    if (keys.KeyF && interactionUI && !interactionUI.isTyping() && !playerBlocked) {
+    if (keys.KeyF && interactionUI && !interactionUI.isTyping() && !pickupSequenceInstance?.isActive()) {
       handleInteraction();
       keys.KeyF = false;
     }

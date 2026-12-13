@@ -167,10 +167,31 @@ const createDoorMesh = (THREE, spec) => {
 
   panel.position.set(width / 2, 0, 0);
 
+  const handleGeo = new THREE.BoxGeometry(0.2, 0.15, 0.05);
+  const handleMat = new THREE.MeshStandardMaterial({
+    color: 0xaaaaaa,
+    roughness: 0.5,
+    metalness: 0.8
+  });
+
+  const handleIn = new THREE.Mesh(handleGeo, handleMat);
+  handleIn.position.set(width / 2 - 0.05, height * 0.45, thickness / 2 + 0.02);
+  handleIn.castShadow = true;
+  handleIn.receiveShadow = true;
+
+  const handleOut = new THREE.Mesh(handleGeo, handleMat);
+  handleOut.position.set(width / 2 - 0.05, height * 0.45, -thickness / 2 - 0.02);
+  handleOut.castShadow = true;
+  handleOut.receiveShadow = true;
+
+  pivot.add(handleIn);
+  pivot.add(handleOut);
+
   const doorRef = {
     mesh: group,
     panel: panel,
     hingePivot: pivot,
+    handles: [handleIn, handleOut],
     openAmount: 0,
     width: width,
     thickness: thickness,

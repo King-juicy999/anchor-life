@@ -196,9 +196,101 @@ const createGestureController = () => {
     };
   };
 
+  const createDoorGesture = (params = {}) => {
+    const { duration = 0.8 } = params;
+
+    let elapsedTime = 0;
+    let active = false;
+    let model = null;
+    let mixer = null;
+    let storedOriginalSpineX = 0;
+
+    const getBone = (mdl, boneName) => {
+      let bone = null;
+      mdl.traverse((child) => {
+        if (child.isBone && child.name === boneName) {
+          bone = child;
+        }
+      });
+      return bone;
+    };
+
+    const update = (dt) => {
+      if (!active || !model) return;
+
+      elapsedTime += dt;
+      const progress = Math.min(1, elapsedTime / duration);
+
+      const spine = getBone(model, 'Spine');
+      const rightShoulder = getBone(model, 'RightShoulder');
+
+      const ease = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+
+      if (spine) {
+        spine.rotation.x = elapsedTime < duration / 2 ? storedOriginalSpineX + ease * 0.15 : storedOriginalSpineX + (1 - ease) * 0.15;
+      }
+      if (rightShoulder) {
+        rightShoulder.rotation.x = -ease * 1.4;
+      }
+
+      if (progress >= 1) {
+        active = false;
+        if (model) {
+          const spine = getBone(model, 'Spine');
+          if (spine) spine.rotation.x = storedOriginalSpineX;
+          const rightShoulder = getBone(model, 'RightShoulder');
+          if (rightShoulder) rightShoulder.rotation.x = 0;
+        }
+        model = null;
+        mixer = null;
+      }
+    };
+
+    const start = (characterModel, animationMixer) => {
+      model = characterModel;
+      mixer = animationMixer;
+      elapsedTime = 0;
+
+      const spine = getBone(model, 'Spine');
+      if (spine) {
+        storedOriginalSpineX = spine.rotation.x;
+      }
+
+      active = true;
+    };
+
+    const stop = () => {
+      active = false;
+      if (model) {
+        const spine = getBone(model, 'Spine');
+        if (spine) spine.rotation.x = storedOriginalSpineX;
+        const rightShoulder = getBone(model, 'RightShoulder');
+        if (rightShoulder) rightShoulder.rotation.x = 0;
+      }
+      model = null;
+      mixer = null;
+    };
+
+    const isComplete = () => {
+      if (!active) return true;
+      return elapsedTime >= duration;
+    };
+
+    return {
+      update,
+      start,
+      stop,
+      isComplete,
+      duration,
+      name: 'door',
+      get elapsedTime() { return elapsedTime; }
+    };
+  };
+
   const registry = new Map();
   registry.set('reach', createReachGesture());
   registry.set('pickup', createPickupGesture());
+  registry.set('door', createDoorGesture());
 
   return {
     registry,
