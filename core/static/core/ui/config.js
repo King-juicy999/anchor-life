@@ -49,7 +49,8 @@ export const GAME_CONFIG = {
   interaction: {
     key: 'KeyF',
     doorRadius: 2.2,
-    pickupRadius: 1.6,
+    doorCone: 110,
+    pickupRadius: 2.5,
     cone: 110,
     cooldown: 0.35
   }

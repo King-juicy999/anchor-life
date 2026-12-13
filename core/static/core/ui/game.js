@@ -48,6 +48,11 @@ let gestureController = null;
 let hutData = null;
 let doorSystem = null;
 let doorMesh = null;
+let isPickupInProgress = false;
+
+const isPickupGestureActive = () => {
+  return isPickupInProgress;
+};
 
 const CAMERA_MIN_PITCH = 8 * Math.PI / 180;
 const CAMERA_MAX_PITCH = 80 * Math.PI / 180;
@@ -57,24 +62,112 @@ let pickupItemsRef = null;
 
 function handleInteraction() {
   if (!interactionSystem || !interactionUI) return;
+  const target = interactionSystem.getCurrentTarget();
+  if (!target) return;
+
+  if (target.type !== 'door' && target.type !== 'pickup') return;
+
   const events = interactionSystem.interact('player');
-  for (const event of events) {
-    if (event.type === 'item_pickup') {
-      interactionSystem.unregisterInteractable(event.data.id);
-      const item = pickupItemsRef?.find(i => i.id === event.data.id);
+
+  if (target.type === 'pickup') {
+    const pickupEvent = events.find(e => e.type === 'item_pickup');
+    if (pickupEvent) {
+      interactionSystem.unregisterInteractable(pickupEvent.targetId);
+      const item = pickupItemsRef?.find(i => i.id === pickupEvent.targetId);
       if (item && item.mesh) {
         scene.remove(item.mesh);
       }
       interactionUI.setPrompt(null);
-      setMessage(`Picked up ${event.data.name}${event.data.quantity > 1 ? ' x' + event.data.quantity : ''}`);
-    }
-    if (event.type === 'door_toggle') {
-      if (event.action === 'blocked') {
-        setMessage(event.data.reason);
+      setMessage(`Picked up ${pickupEvent.data.name}${pickupEvent.data.quantity > 1 ? ' x' + pickupEvent.data.quantity : ''}`);
+      isPickupInProgress = true;
+      if (gestureController && mixer && player) {
+        const pickupGesture = gestureController.registry.get('pickup');
+        if (pickupGesture) {
+          pickupGesture.start(player, mixer);
+        }
       }
+      return pickupEvent;
     }
   }
-  return events;
+
+  if (target.type === 'door') {
+    for (const event of events) {
+      if (event.type === 'door_toggle') {
+        if (event.action === 'blocked') {
+          setMessage(event.data.reason);
+        }
+      }
+    }
+    return events;
+  }
+}
+
+function updateMarker() {
+  if (!interactionSystem || !scene) return;
+
+  const nearest = interactionSystem.getCurrentTarget();
+  if (!nearest || nearest.type !== 'pickup') {
+    const ring = scene.getObjectByName('pickup-ring');
+    const label = scene.getObjectByName('pickup-label');
+    if (ring) { ring.visible = false; }
+    if (label) { label.visible = false; }
+    return;
+  }
+
+  const item = pickupItemsRef?.find(i => i.id === nearest.id);
+  if (!item) return;
+
+  const position = item.mesh ? item.mesh.position : { x: nearest.position.x, y: 0, z: nearest.position.z };
+
+  let ring = scene.getObjectByName('pickup-ring');
+  if (!ring) {
+    const ringGeo = new THREE.RingGeometry(0.3, 0.4, 16);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffff00,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.8
+    });
+    ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.name = 'pickup-ring';
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.1;
+    scene.add(ring);
+  }
+
+  let label = scene.getObjectByName('pickup-label');
+  if (!label) {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 128;
+    canvas.height = 64;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.font = '16px Arial';
+    ctx.fillStyle = 'white';
+    ctx.textAlign = 'center';
+    ctx.fillText('[F] ' + (nearest.itemName || 'Item'), 64, 35);
+    const texture = new THREE.CanvasTexture(canvas);
+    const labelMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true });
+    const labelGeo = new THREE.PlaneGeometry(2.5, 0.6);
+    label = new THREE.Mesh(labelGeo, labelMat);
+    label.name = 'pickup-label';
+    label.position.y = 1.2;
+    scene.add(label);
+  }
+
+  ring.position.set(position.x, 0.1, position.z);
+  ring.visible = true;
+
+  label.position.set(position.x, 1.2, position.z);
+  label.visible = true;
+
+  label.material.map.needsUpdate = true;
+  const ctx = label.material.map.image.getContext('2d');
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+  ctx.font = '16px Arial';
+  ctx.fillStyle = 'white';
+  ctx.textAlign = 'center';
+  ctx.fillText('[F] ' + (nearest.itemName || 'Item'), 64, 35);
 }
 
 const gltfLoaderReady = new Promise((resolve) => {
@@ -284,29 +377,36 @@ const init = async () => {
     type: 'door',
     position: { x: hutData.doorSpec.position.x, z: hutData.doorSpec.position.z },
     interactionRadius: GAME_CONFIG.interaction.doorRadius || 2.2,
+    cone: GAME_CONFIG.interaction.doorCone,
     getPrompt: () => doorSystem.state === 'closed' ? 'Press F to open door' : 'Press F to close door',
     canInteract: () => ({
       ok: !doorSystem.locked,
       reason: doorSystem.lockedReason || null
     }),
     onInteract: (actor) => {
-      if (doorSystem.state === 'open' || doorSystem.state === 'opening') {
-        const canCloseResult = doorSystem.canClose([actor]);
-        if (!canCloseResult.allowed) {
-          setMessage(canCloseResult.reason);
-          return {
-            type: 'door_toggle',
-            actorId: actor.id,
-            targetId: 'hut_door',
-            action: 'blocked',
-            data: { state: doorSystem.state, reason: canCloseResult.reason, locked: doorSystem.locked },
-            time: Date.now()
-          };
+      if (doorSystem.state === 'closed' || doorSystem.state === 'closing') {
+        doorSystem.toggle();
+        rebuildObstacles();
+        invalidateGrid();
+      } else {
+        if (doorSystem.state === 'open' || doorSystem.state === 'opening') {
+          const canCloseResult = doorSystem.canClose([actor]);
+          if (!canCloseResult.allowed) {
+            setMessage(canCloseResult.reason);
+            return {
+              type: 'door_toggle',
+              actorId: actor.id,
+              targetId: 'hut_door',
+              action: 'blocked',
+              data: { state: doorSystem.state, reason: canCloseResult.reason, locked: doorSystem.locked },
+              time: Date.now()
+            };
+          }
         }
+        doorSystem.toggle();
+        rebuildObstacles();
+        invalidateGrid();
       }
-      doorSystem.toggle();
-      rebuildObstacles();
-      invalidateGrid();
       return {
         type: 'door_toggle',
         actorId: actor.id,
@@ -327,10 +427,19 @@ const init = async () => {
         type: 'pickup',
         position: { x: item.mesh ? item.mesh.position.x : item.x, z: item.mesh ? item.mesh.position.z : item.z },
         interactionRadius: GAME_CONFIG.interaction.pickupRadius || 1.6,
+        cone: 180,
         itemName: item.name,
         getPrompt: () => `Press F to pick up ${item.name}`,
         canInteract: () => ({ ok: true, reason: null }),
-        onInteract: (actor) => pickUpItem(inventory, { id: item.id, name: item.name }, actor.id)
+        onInteract: (actor) => {
+          const result = pickUpItem(inventory, { id: item.id, name: item.name }, actor.id);
+          if (item.mesh) {
+            scene.remove(item.mesh);
+          }
+          interactionSystem.unregisterInteractable(item.id);
+          setTimeout(() => interactionUI.setPrompt(null), 100);
+          return result;
+        }
       });
     }
   }
@@ -599,6 +708,12 @@ const setupInput = (canvas) => {
         keys.KeyF = true;
       }
     }
+    if (e.code === 'KeyI') {
+      if (!e.repeat && interactionUI && !interactionUI.isTyping()) {
+        const visible = interactionUI.toggleInventory();
+        setMessage(visible ? 'Inventory opened' : 'Inventory closed');
+      }
+    }
   });
 
   window.addEventListener('keyup', (e) => {
@@ -613,6 +728,9 @@ const setupInput = (canvas) => {
     }
     if (e.code === 'KeyF') {
       keys.KeyF = false;
+    }
+    if (e.code === 'KeyI') {
+      keys.KeyI = false;
     }
   });
 
@@ -636,7 +754,7 @@ const setupInput = (canvas) => {
 const keys = {
   KeyW: false, KeyA: false, KeyS: false, KeyD: false,
   ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false,
-  KeyQ: false, KeyE: false, KeyF: false
+  KeyQ: false, KeyE: false, KeyF: false, KeyI: false
 };
 
 const getMoveDirection = () => {
@@ -692,7 +810,7 @@ const animate = () => {
   }
 
   const dir = getMoveDirection();
-  if (dir.length() > 0) {
+  if (dir.length() > 0 && !isPickupInProgress) {
     if (isMoving) {
       targetPath = [];
       isMoving = false;
@@ -875,12 +993,22 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
 
   if (gestureController) {
     updateGestures(gestureController, delta);
+    const pickupGesture = gestureController.registry.get('pickup');
+    if (pickupGesture && pickupGesture.isComplete() && isPickupInProgress) {
+      isPickupInProgress = false;
+    }
   }
 
   if (interactionSystem) {
     interactionSystem.update(player.position, player.rotation.y, delta);
 
-    if (keys.KeyF && interactionUI && !interactionUI.isTyping()) {
+    interactionUI.update();
+    const target = interactionSystem.getCurrentTarget();
+    interactionUI.setPrompt(target ? target.getPrompt() : null);
+
+    updateMarker();
+
+    if (keys.KeyF && interactionUI && !interactionUI.isTyping() && !isPickupInProgress) {
       handleInteraction();
       keys.KeyF = false;
     }

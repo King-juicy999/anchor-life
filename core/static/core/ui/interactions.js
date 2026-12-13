@@ -24,7 +24,7 @@ const createInteractionSystem = (config = {}) => {
     };
   };
 
-  const isWithinCone = (actorPos, actorFacing, targetPos) => {
+  const isWithinCone = (actorPos, actorFacing, targetPos, itemCone = null) => {
     const toTarget = {
       x: targetPos.x - actorPos.x,
       z: targetPos.z - actorPos.z
@@ -40,7 +40,9 @@ const createInteractionSystem = (config = {}) => {
     const facing = calculateFacingDirection(actorFacing);
     const dot = normalized.x * facing.x + normalized.z * facing.z;
 
-    return dot >= coneCos;
+    const coneToUse = itemCone !== null && itemCone !== undefined ? itemCone : coneAngle;
+    const coneCosToUse = Math.cos(coneToUse / 2 * Math.PI / 180);
+    return dot >= coneCosToUse;
   };
 
   const getNearestInteractable = (actorPos, actorFacing) => {
@@ -58,7 +60,7 @@ const createInteractionSystem = (config = {}) => {
       const dist = Math.sqrt(distSq);
 
       if (dist > radius) continue;
-      if (!isWithinCone(actorPos, actorFacing, item.position)) continue;
+      if (!isWithinCone(actorPos, actorFacing, item.position, item.cone)) continue;
 
       if (dist < nearestDist) {
         nearestDist = dist;
@@ -76,6 +78,7 @@ const createInteractionSystem = (config = {}) => {
         type: spec.type,
         position: { x: spec.position.x, z: spec.position.z },
         interactionRadius: spec.interactionRadius,
+        cone: spec.cone,
         itemName: spec.itemName,
         getPrompt: spec.getPrompt,
         canInteract: spec.canInteract || (() => ({ ok: true, reason: null })),

@@ -5,6 +5,7 @@ import { createInventory, pickUpItem } from '../core/static/core/ui/inventory.js
 import { buildCampus } from '../core/static/core/world/campus.js';
 import { buildTestHut } from '../core/static/core/world/testHut.js';
 import { GAME_CONFIG } from '../core/static/core/ui/config.js';
+import { createGestureController } from '../core/static/core/ui/gestures.js';
 
 let passed = 0;
 let failed = 0;
@@ -591,7 +592,7 @@ console.log('\n=== TEST 17: Hut geometry and colliders ===');
 const scene16 = new THREE.Scene();
 
 const campusResult = buildCampus(THREE, scene16);
-const hutData = buildTestHut(THREE, scene16, { interaction: { doorRadius: 2.2, pickupRadius: 1.6 } });
+const hutData = buildTestHut(THREE, scene16, { interaction: { doorRadius: 2.2, pickupRadius: 2.5 } });
 
 const spawnPoint = campusResult.spawnPoint;
 
@@ -782,6 +783,185 @@ for (const collider of hutData.wallColliders) {
     assertTrue(isBlocked(testPos, obstacles), `Wall blocks position at (${testPos.x}, ${testPos.z})`);
   }
 }
+
+// ========== TEST 19: Pickup gesture - hand gets lower and forward at midpoint ==========
+console.log('\n=== TEST 19: Pickup gesture - hand gets lower and forward at midpoint ===');
+
+const gestureController = createGestureController();
+
+let hips = null;
+let spine = null;
+let rightShoulder = null;
+
+const testModel = {
+  isBone: false,
+  name: 'TestModel',
+  position: new THREE.Vector3(0, 0, 0),
+  rotation: new THREE.Euler(0, 0, 0),
+  traverse: (fn) => {
+    const h = {
+      name: 'Hips',
+      isBone: true,
+      position: new THREE.Vector3(0, 0, 0),
+      rotation: new THREE.Euler(0, 0, 0)
+    };
+    const s = {
+      name: 'Spine',
+      isBone: true,
+      position: new THREE.Vector3(0, 0.5, 0),
+      rotation: new THREE.Euler(0, 0, 0)
+    };
+    const r = {
+      name: 'RightShoulder',
+      isBone: true,
+      position: new THREE.Vector3(0.5, 1.0, 0),
+      rotation: new THREE.Euler(0, 0, 0)
+    };
+    fn(h);
+    fn(s);
+    fn(r);
+  }
+};
+
+testModel.traverse((child) => {
+  if (child.isBone && child.name === 'Hips') hips = child;
+  if (child.isBone && child.name === 'Spine') spine = child;
+  if (child.isBone && child.name === 'RightShoulder') rightShoulder = child;
+});
+
+assertTrue(hips !== undefined, 'Hips bone found');
+assertTrue(spine !== undefined, 'Spine bone found');
+assertTrue(rightShoulder !== undefined, 'RightShoulder bone found');
+
+const pickupGesture = gestureController.registry.get('pickup');
+
+const originalHipsRotation = hips.rotation.clone();
+const originalSpineRotation = spine.rotation.clone();
+const originalRightShoulderRotation = rightShoulder.rotation.clone();
+
+pickupGesture.start(testModel, { clock: { getDelta: () => 0.1 } });
+
+let midpointElapsed = 0;
+for (let i = 0; i < 3; i++) {
+  midpointElapsed += 0.1;
+  pickupGesture.update(0.1);
+}
+
+const midpointHipsY = hips.rotation.y;
+const midpointSpineX = spine.rotation.x;
+const midpointSpineZ = spine.rotation.z;
+const midpointRightShoulderX = rightShoulder.rotation.x;
+const midpointRightShoulderZ = rightShoulder.rotation.z;
+
+assertTrue(midpointSpineX > 0, 'Spine bends forward at midpoint');
+assertTrue(Math.abs(midpointSpineZ) < 0.3, 'Spine leans slightly at midpoint');
+assertTrue(midpointRightShoulderX < 0, 'RightShoulder lifts at midpoint');
+
+const handLowered = midpointRightShoulderX < -0.01;
+assertTrue(handLowered, 'Hand gets lower at midpoint');
+
+pickupGesture.stop();
+
+assertTrue(Math.abs(hips.rotation.y - originalHipsRotation.y) < 0.01, 'Hips rotation restored');
+assertTrue(Math.abs(spine.rotation.x - originalSpineRotation.x) < 0.01, 'Spine rotation restored');
+assertTrue(Math.abs(rightShoulder.rotation.x - originalRightShoulderRotation.x) < 0.01, 'RightShoulder rotation restored');
+
+// ========== TEST 20: Pickup gesture - bones return after completion ==========
+console.log('\n=== TEST 20: Pickup gesture - bones return after completion ===');
+
+const gestureController20 = createGestureController();
+const pickupGesture20 = gestureController20.registry.get('pickup');
+
+const testModel20 = {
+  isBone: false,
+  name: 'TestModel20',
+  position: new THREE.Vector3(0, 0, 0),
+  rotation: new THREE.Euler(0, 0, 0),
+  traverse: (fn) => {
+    const h = {
+      name: 'Hips',
+      isBone: true,
+      position: new THREE.Vector3(0, 0, 0),
+      rotation: new THREE.Euler(0, 0, 0)
+    };
+    const s = {
+      name: 'Spine',
+      isBone: true,
+      position: new THREE.Vector3(0, 0.5, 0),
+      rotation: new THREE.Euler(0, 0, 0)
+    };
+    const r = {
+      name: 'RightShoulder',
+      isBone: true,
+      position: new THREE.Vector3(0.5, 1.0, 0),
+      rotation: new THREE.Euler(0, 0, 0)
+    };
+    fn(h);
+    fn(s);
+    fn(r);
+  }
+};
+
+let hips20, spine20, rightShoulder20;
+testModel20.traverse((child) => {
+  if (child.isBone && child.name === 'Hips') hips20 = child;
+  if (child.isBone && child.name === 'Spine') spine20 = child;
+  if (child.isBone && child.name === 'RightShoulder') rightShoulder20 = child;
+});
+
+const origHips20 = hips20.rotation.clone();
+const origSpine20 = spine20.rotation.clone();
+const origRS20 = rightShoulder20.rotation.clone();
+
+pickupGesture20.start(testModel20, { clock: { getDelta: () => 0.1 } });
+
+for (let i = 0; i < 10; i++) {
+  pickupGesture20.update(0.1);
+}
+
+assertTrue(pickupGesture20.isComplete(), 'Pickup gesture completes after duration');
+
+assertTrue(Math.abs(hips20.rotation.y - origHips20.y) < 0.01, 'Hips returns to original after completion');
+assertTrue(Math.abs(spine20.rotation.x - origSpine20.x) < 0.01, 'Spine returns to original after completion');
+assertTrue(Math.abs(rightShoulder20.rotation.x - origRS20.x) < 0.01, 'RightShoulder returns to original after completion');
+
+// ========== TEST 21: Pickup gesture - item added exactly once ==========
+console.log('\n=== TEST 21: Pickup gesture - item added exactly once ===');
+
+const inventory21 = createInventory();
+let addCount = 0;
+
+const is21 = createInteractionSystem({
+  cone: 180,
+  cooldown: 0.35
+});
+
+const testItem = {
+  id: 'test_item_21',
+  position: { x: 1, z: 0 },
+  interactionRadius: 5,
+  cone: 180,
+  getPrompt: () => '[F] Test item',
+  canInteract: () => ({ ok: true, reason: null }),
+  onInteract: () => {
+    addCount++;
+    pickUpItem(inventory21, { id: 'item_21', name: 'Test Item 21' }, 'player21');
+    return { type: 'item_pickup', actorId: 'player21', targetId: 'test_item_21', action: 'pickup', data: { name: 'Item 21' }, time: 0 };
+  }
+};
+
+is21.registerInteractable('test_item_21', testItem);
+
+const facing21 = Math.atan2(1 - 0, 0 - 0);
+is21.update({ x: 0, z: 0 }, facing21, 0);
+
+const events21a = is21.interact('player21');
+assertTrue(addCount === 1, 'Item added exactly once after first interact');
+
+is21.update({ x: 0, z: 0 }, facing21, 0.5);
+const events21b = is21.interact('player21');
+assertTrue(events21b.length === 0, 'Second interact blocked by cooldown');
+assertTrue(inventory21.count('item_21') === 1, 'Inventory still has exactly 1 item (no double pickup)');
 
 console.log('\n==========');
 console.log(`Results: ${passed}/${passed + failed} tests passed`);

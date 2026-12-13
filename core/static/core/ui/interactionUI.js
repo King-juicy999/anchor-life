@@ -85,6 +85,7 @@ const createInteractionUI = (THREE, config) => {
     pointer-events: auto;
     z-index: 100;
     max-width: 200px;
+    display: none;
   `;
 
   const inventoryTitle = document.createElement('div');
@@ -101,8 +102,11 @@ const createInteractionUI = (THREE, config) => {
   keyLabel.textContent = '[F]';
   promptContainer.appendChild(keyLabel);
   promptContainer.appendChild(promptText);
-  promptContainer.appendChild(messageOverlay);
+
+  promptContainer.style.display = 'none';
+
   document.body.appendChild(promptContainer);
+  document.body.appendChild(messageOverlay);
   document.body.appendChild(inventoryPanel);
 
   let currentInventory = [];
@@ -129,10 +133,29 @@ const createInteractionUI = (THREE, config) => {
     }
   };
 
+  let inventoryVisible = false;
+  let currentPrompt = null;
+
   const setPrompt = (text) => {
+    currentPrompt = text;
     promptText.textContent = text || '';
-    promptContainer.style.display = text ? 'flex' : 'none';
   };
+
+  const setPromptVisibility = (visible) => {
+    promptContainer.style.display = visible ? 'flex' : 'none';
+  };
+
+  const setInventoryVisibility = (visible) => {
+    inventoryPanel.style.display = visible ? 'block' : 'none';
+    inventoryVisible = visible;
+  };
+
+  const toggleInventory = () => {
+    setInventoryVisibility(!inventoryVisible);
+    return inventoryVisible;
+  };
+
+  const isInventoryVisible = () => inventoryVisible;
 
   const isTyping = () => {
     const activeElement = document.activeElement;
@@ -154,7 +177,10 @@ const createInteractionUI = (THREE, config) => {
     const alpha = getMessageAlpha();
     messageOverlay.style.opacity = alpha.toString();
     messageOverlay.style.display = alpha > 0 ? 'flex' : 'none';
+    setPromptVisibility(currentPrompt !== null);
   };
+
+  const get_prompt = () => currentPrompt;
 
   const getPromptContainer = () => promptContainer;
   const getMessageOverlay = () => messageOverlay;
@@ -170,7 +196,9 @@ const createInteractionUI = (THREE, config) => {
     update,
     handleTouch,
     isTyping,
-    getPromptContainer
+    getPromptContainer,
+    isInventoryVisible,
+    toggleInventory
   };
 };
 
