@@ -106,16 +106,6 @@ const facingFar = Math.atan2(farPos.x - actorPos1.x, farPos.z - actorPos1.z);
 is1.update(farPos, facingFar, 0);
 assertFalse(is1.getCurrentTarget(), 'No target selected when outside radius');
 
-const rightSidePos50 = { x: Math.sin(50 * Math.PI / 180), z: Math.cos(50 * Math.PI / 180) };
-const facing50 = Math.atan2(rightSidePos50.x - actorPos1.x, rightSidePos50.z - actorPos1.z);
-is1.update(rightSidePos50, facing50, 0);
-assertTrue(is1.getCurrentTarget() && is1.getCurrentTarget().id === 'item_right', '50 degrees off is selected');
-
-const rightSidePos60 = { x: Math.sin(60 * Math.PI / 180), z: Math.cos(60 * Math.PI / 180) };
-const facing60 = Math.atan2(rightSidePos60.x - actorPos1.x, rightSidePos60.z - actorPos1.z);
-is1.update(rightSidePos60, facing60, 0);
-assertFalse(is1.getCurrentTarget(), '60 degrees off is not selected');
-
 // ========== TEST 2: Pickup is not selected beyond its own radius ==========
 console.log('\n=== TEST 2: Pickup is not selected beyond its own radius ===');
 
@@ -127,8 +117,8 @@ assertTrue(notBeyond && notBeyond.id === 'item_near', 'Pickup within its radius 
 is1.update({ x: 20, z: 20 }, facingFar, 0);
 assertFalse(is1.getCurrentTarget(), 'Pickup beyond its radius is not selected');
 
-// ========== TEST 3: 50/60 degree cone checks with single item ==========
-console.log('\n=== TEST 3: 50/60 degree cone checks with single item ===');
+// ========== TEST 3: Cone edge tests with single item ==========
+console.log('\n=== TEST 3: Cone edge tests with single item ===');
 
 const isCone = createInteractionSystem({
   cone: 110,
@@ -153,8 +143,8 @@ assertTrue(isCone.getCurrentTarget() && isCone.getCurrentTarget().id === 'cone_t
 isCone.update({ x: 0, z: 0 }, facing60Deg, 0);
 assertFalse(isCone.getCurrentTarget(), '60 degree facing selects nothing');
 
-// ========== TEST 3: Door is not selected beyond its own radius ==========
-console.log('\n=== TEST 3: Door is not selected beyond its own radius ===');
+// ========== TEST 4: Door is not selected beyond its own radius ==========
+console.log('\n=== TEST 4: Door is not selected beyond its own radius ===');
 
 const doorFarPos = { x: 5, z: 0 };
 const actorPos3 = { x: 3.5, z: 0 };
@@ -498,11 +488,13 @@ doorTest14.close();
 doorTest14.update(1 / 60);
 
 const doorGroup = doorMesh14.mesh;
+doorMesh14.mesh.updateMatrixWorld(true);
 assertTrue(doorGroup.position.x === 0, 'Door mesh group at correct x');
 assertTrue(Math.abs(doorGroup.position.y - 1.5) < 0.01, 'Door mesh group at correct y (height / 2)');
 assertTrue(doorGroup.position.z === 0, 'Door mesh group at correct z');
 
 const panel = doorMesh14.panel;
+panel.updateMatrixWorld(true);
 const bounds = new THREE.Box3().setFromObject(panel);
 assertTrue(Math.abs(bounds.min.x - (-1)) < 0.3, 'Panel left at -width/2');
 assertTrue(Math.abs(bounds.max.x - 1) < 0.3, 'Panel right at +width/2');
@@ -553,13 +545,12 @@ const doorTest15 = createDoor({
 doorTest15.close();
 doorTest15.update(1 / 60);
 
+doorMeshTest.mesh.updateMatrixWorld(true);
 const meshBox = new THREE.Box3().setFromObject(doorMeshTest.panel);
-const gapWidth = 2;
-const gapHalfWidth = gapWidth / 2;
-const leftGap = -gapHalfWidth - 0.3;
-const rightGap = gapHalfWidth + 0.3;
-
-assertTrue(meshBox.min.x >= leftGap - 0.3 && meshBox.max.x <= rightGap + 0.3, 'Closed mesh box lies within the wall gap');
+assertTrue(Math.abs(meshBox.min.x - (-1)) < 0.01, 'Closed mesh spans x -1');
+assertTrue(Math.abs(meshBox.max.x - 1) < 0.01, 'Closed mesh spans x 1');
+assertTrue(Math.abs(meshBox.min.y - 0) < 0.01, 'Closed mesh spans y 0');
+assertTrue(Math.abs(meshBox.max.y - 3) < 0.01, 'Closed mesh spans y 3');
 
 doorTest15.open();
 for (let i = 0; i < 32; i++) {

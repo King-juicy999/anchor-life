@@ -144,11 +144,12 @@ const createDoor = (spec) => {
 
 const createDoorMesh = (THREE, spec) => {
   const group = new THREE.Group();
-  group.position.set(spec.position.x, spec.position.y !== undefined ? spec.position.y : (spec.height || 3) / 2, spec.position.z);
+  const doorHeight = spec.height || 3;
+  group.position.set(spec.position.x, doorHeight / 2, spec.position.z);
 
-  const thickness = spec.thickness !== undefined ? spec.thickness : 0.3;
+  const thickness = spec.thickness || spec.depth || 0.3;
   const width = spec.width || 2;
-  const height = spec.height || 3;
+  const height = doorHeight;
 
   const doorGeo = new THREE.BoxGeometry(width, height, thickness);
   const doorMat = new THREE.MeshStandardMaterial({

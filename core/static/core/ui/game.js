@@ -53,6 +53,30 @@ const CAMERA_MIN_PITCH = 8 * Math.PI / 180;
 const CAMERA_MAX_PITCH = 80 * Math.PI / 180;
 const CAMERA_DEFAULT_PITCH = 45 * Math.PI / 180;
 
+let pickupItemsRef = null;
+
+function handleInteraction() {
+  if (!interactionSystem || !interactionUI) return;
+  const events = interactionSystem.interact('player');
+  for (const event of events) {
+    if (event.type === 'item_pickup') {
+      interactionSystem.unregisterInteractable(event.data.id);
+      const item = pickupItemsRef?.find(i => i.id === event.data.id);
+      if (item && item.mesh) {
+        scene.remove(item.mesh);
+      }
+      interactionUI.setPrompt(null);
+      setMessage(`Picked up ${event.data.name}${event.data.quantity > 1 ? ' x' + event.data.quantity : ''}`);
+    }
+    if (event.type === 'door_toggle') {
+      if (event.action === 'blocked') {
+        setMessage(event.data.reason);
+      }
+    }
+  }
+  return events;
+}
+
 const gltfLoaderReady = new Promise((resolve) => {
   const timeout = setTimeout(() => {
     if (GLTFLoader) {
@@ -254,6 +278,7 @@ const init = async () => {
   scene.add(doorMesh.mesh);
 
   const pickupItems = hutData.pickups || [];
+  pickupItemsRef = pickupItems;
 
   interactionSystem.registerInteractable('hut_door', {
     type: 'door',
@@ -265,17 +290,19 @@ const init = async () => {
       reason: doorSystem.lockedReason || null
     }),
     onInteract: (actor) => {
-      const canCloseResult = doorSystem.canClose([actor]);
-      if (!canCloseResult.allowed) {
-        setMessage(canCloseResult.reason);
-        return {
-          type: 'door_toggle',
-          actorId: actor.id,
-          targetId: 'hut_door',
-          action: 'blocked',
-          data: { state: doorSystem.state, reason: canCloseResult.reason, locked: doorSystem.locked },
-          time: Date.now()
-        };
+      if (doorSystem.state === 'open' || doorSystem.state === 'opening') {
+        const canCloseResult = doorSystem.canClose([actor]);
+        if (!canCloseResult.allowed) {
+          setMessage(canCloseResult.reason);
+          return {
+            type: 'door_toggle',
+            actorId: actor.id,
+            targetId: 'hut_door',
+            action: 'blocked',
+            data: { state: doorSystem.state, reason: canCloseResult.reason, locked: doorSystem.locked },
+            time: Date.now()
+          };
+        }
       }
       doorSystem.toggle();
       rebuildObstacles();
@@ -292,6 +319,9 @@ const init = async () => {
   });
 
   for (const item of pickupItems) {
+    if (item.id && item.mesh) {
+      scene.add(item.mesh);
+    }
     if (item.id) {
       interactionSystem.registerInteractable(item.id, {
         type: 'pickup',
@@ -306,15 +336,6 @@ const init = async () => {
   }
 
   rebuildObstacles();
-
-  function handleInteraction() {
-    const events = interactionSystem.interact('player');
-    for (const event of events) {
-      if (event.type === 'item_pickup') {
-        setMessage(`Picked up ${event.data.name}${event.data.quantity > 1 ? ' x' + event.data.quantity : ''}`);
-      }
-    }
-  }
 
   if (hudName && hudMoney && playerData) {
     hudName.textContent = playerData.name || 'Player';
