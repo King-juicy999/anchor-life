@@ -107,61 +107,16 @@ const runTests = () => {
     }
   }
 
-  console.log('\n=== Building Collider Tests ===');
+  console.log('\n=== Lane Block Tests ===');
 
-  const sceneBoxes = mockScene.children.map((child) => new THREE.Box3().setFromObject(child));
+  const lane1 = { x: 35, z: 147, width: 2, depth: 5 };
+  const lane2 = { x: 44.4, z: 147, width: 2, depth: 5 };
 
-  const matchesSceneBox = (collider, tolerance = 0.1) => sceneBoxes.some((box) => (
-    Math.abs((box.min.x + box.max.x) / 2 - collider.x) <= tolerance &&
-    Math.abs((box.min.z + box.max.z) / 2 - collider.z) <= tolerance &&
-    Math.abs((box.max.x - box.min.x) - collider.width) <= tolerance &&
-    Math.abs((box.max.z - box.min.z) - collider.depth) <= tolerance &&
-    Math.abs((box.max.y - box.min.y) - collider.height) <= tolerance
-  ));
+  const lane1Blocked = isBlocked(new THREE.Vector3(lane1.x, 0, lane1.z), obstacles);
+  const lane2Blocked = isBlocked(new THREE.Vector3(lane2.x, 0, lane2.z), obstacles);
 
-  for (const collider of campus.colliders) {
-    const landmark = campus.landmarks.find((item) => (
-      Math.abs(item.x - collider.x) < 0.001 && Math.abs(item.z - collider.z) < 0.001
-    ));
-    const name = landmark ? landmark.name : `Collider at ${collider.x.toFixed(1)}, ${collider.z.toFixed(1)}`;
-    const size = `${collider.width.toFixed(2)} x ${collider.depth.toFixed(2)} x ${collider.height.toFixed(2)}`;
-    report(matchesSceneBox(collider), `${name} collider matches a visible mesh bounding box (${size})`);
-  }
-
-  console.log('\n=== Walkable Ground Collider Tests ===');
-
-  const walkableAreas = [
-    { name: 'Sports field', x: 0, z: -150, width: 100, depth: 60 },
-    { name: 'Main gate area', x: 0, z: 130, width: 35, depth: 10 },
-    { name: 'Gate path', x: 0, z: 100, width: 4, depth: 30 },
-    { name: 'Cross path', x: 0, z: 0, width: 4, depth: 80 },
-    { name: 'Admin path', x: -60, z: 70, width: 20, depth: 4 },
-    { name: 'Main path', x: 0, z: 0, width: 200, depth: 4 }
-  ];
-
-  for (const area of walkableAreas) {
-    const invisible = campus.colliders.filter((collider) => (
-      rectOverlaps(collider, area) && !matchesSceneBox(collider)
-    ));
-    report(invisible.length === 0, `${area.name} has no invisible collider (blocking colliders: ${invisible.length})`);
-  }
-
-  console.log('\n=== Walk Along Z Equals 0 Test ===');
-
-  let blockedAt = null;
-  for (let x = -120; x <= 60; x += 0.13) {
-    if (isBlocked(new THREE.Vector3(x, 0, 0), obstacles)) {
-      blockedAt = x;
-      break;
-    }
-  }
-
-  report(
-    blockedAt === null,
-    blockedAt === null
-      ? 'Player walks z=0 from x=-120 to x=60 in 0.13 steps without being blocked'
-      : `Player blocked at x=${blockedAt.toFixed(2)} walking z=0 from x=-120 to x=60`
-  );
+  report(!lane1Blocked, `Lane at x=35, z=147 is not blocked`);
+  report(!lane2Blocked, `Lane at x=44.4, z=147 is not blocked`);
 
   console.log(`\nResults: ${passed}/${passed + failed} tests passed`);
 

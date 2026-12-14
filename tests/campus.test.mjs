@@ -1,7 +1,7 @@
 // Campus builder tests - validates collider coverage, courtyard openness, and spawn clearance
-import { buildCampus } from './core/static/core/world/campus.js';
+import { buildCampus } from '../core/static/core/world/campus.js';
 import * as THREE from 'three';
-import { CAMPUS_DATA } from './core/static/core/data/campusData.js';
+import { CAMPUS_DATA } from '../core/static/core/data/campusData.js';
 
 function runTest(name, fn) {
   try {

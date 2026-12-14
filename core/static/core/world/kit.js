@@ -90,7 +90,7 @@ export function createKit(THREE) {
       const doorGeo = new THREE.BoxGeometry(1.4, 2.2, 0.4);
       const doorMesh = new THREE.Mesh(doorGeo, material('#8b4513'));
       doorMesh.position.set((best.x1 + best.x2) / 2, 1.1, (best.z1 + best.z2) / 2);
-      doorMesh.rotation.y = best.angle + Math.PI / 2;
+      doorMesh.rotation.y = best.angle;
       group.add(doorMesh);
     }
 
@@ -190,41 +190,47 @@ export function createKit(THREE) {
     return out;
   }
 
-  function addSign(group, { text, x, y, z, faces }) {
-    // No post. A vertical plane centred at (x,y,z), rotation.y:
-    // '+z' 0, '+x' PI/2, '-x' -PI/2, '-z' PI
-    let rotationY = 0;
-    if (faces === '+z') rotationY = 0;
-    else if (faces === '+x') rotationY = Math.PI / 2;
-    else if (faces === '-x') rotationY = -Math.PI / 2;
-    else if (faces === '-z') rotationY = Math.PI;
+  function addSign(group, { text, x, y, z, width = 6, faces }) {
+    if (typeof document === 'undefined') return;
 
-    const geo = new THREE.PlaneGeometry(2, 0.8);
-    const boardMat = new THREE.MeshLambertMaterial({ color: 0xfffff0, side: THREE.DoubleSide });
-    const board = new THREE.Mesh(geo, boardMat);
-    board.position.set(x, y, z);
-    board.rotation.y = rotationY;
-    group.add(board);
+    const height = width / 4;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fffff0';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#1a1a2e';
+    ctx.font = 'bold 48px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.needsUpdate = true;
 
-    // Draw the text with a canvas only if typeof document !== 'undefined'
-    if (typeof document !== 'undefined') {
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 128;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#1a1a2e';
-      ctx.font = 'bold 24px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.needsUpdate = true;
-      const textMat = new THREE.MeshLambertMaterial({ map: texture, transparent: true, side: THREE.DoubleSide });
-      textMat.alphaTest = 0.1;
-      const textMesh = new THREE.Mesh(geo, textMat);
-      textMesh.position.set(x, y, z + 0.01);
-      textMesh.rotation.y = rotationY;
-      group.add(textMesh);
+    const geo = new THREE.BoxGeometry(width, height, 0.1);
+    const textMat = new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide });
+
+    const faceConfigs = {
+      '+z': { rotationY: 0, zOffset: 0.05 },
+      '+x': { rotationY: Math.PI / 2, xOffset: 0.05 },
+      '-x': { rotationY: -Math.PI / 2, xOffset: -0.05 },
+      '-z': { rotationY: Math.PI, zOffset: -0.05 }
+    };
+
+    if (faces && faceConfigs[faces]) {
+      const cfg = faceConfigs[faces];
+      const mesh = new THREE.Mesh(geo, textMat);
+      mesh.position.set(x, y, z);
+      if (cfg.xOffset !== undefined) mesh.position.x += cfg.xOffset;
+      if (cfg.zOffset !== undefined) mesh.position.z += cfg.zOffset;
+      mesh.rotation.y = cfg.rotationY;
+      group.add(mesh);
+    } else {
+      const mesh = new THREE.Mesh(geo, textMat);
+      mesh.position.set(x, y, z + 0.05);
+      mesh.rotation.y = 0;
+      group.add(mesh);
     }
   }
 }

@@ -1,20 +1,16 @@
-import { CAMPUS_WIDTH, CAMPUS_PERIMETER } from '../ui/config.js';
-
 export function buildFaculty(THREE, kit, data) {
     const floorHeight = data.floorHeight;
     const buildings = data.buildings;
 
-    // Find faculty building (id 46) - "Faculty Blocks A to E"
     const facultyData = buildings.find(b => b.id === 46);
     if (!facultyData) {
         console.error('Faculty building data (id 46) not found');
-        return { group: new THREE.Group(), colliders: [], landmarks: {} };
+        return { group: new THREE.Group(), colliders: [], landmarks: [] };
     }
 
     const facultyGroup = new THREE.Group();
     const colliders = [];
 
-    // Build the main faculty building
     kit.addBuilding(
         facultyGroup,
         colliders,
@@ -28,18 +24,31 @@ export function buildFaculty(THREE, kit, data) {
         }
     );
 
-    // Landmarks from data.signs
-    const landmarks = {};
     if (data.signs) {
         for (const sign of data.signs) {
-            landmarks[sign.text?.toLowerCase().replace(/\s+/g, '_')] = { x: sign.x, z: sign.z };
+            if (sign.faces === '+x') {
+                kit.addSign(facultyGroup, {
+                    text: sign.text,
+                    x: sign.x,
+                    y: 4,
+                    z: sign.z,
+                    faces: sign.faces
+                });
+            }
         }
     }
 
-    // Add corridor rails on each upper floor along the east face (+x direction)
+    const landmarks = [];
+    if (data.signs) {
+        for (const sign of data.signs) {
+            if (sign.faces === '+x') {
+                landmarks.push({ name: sign.text, x: sign.x + 3, z: sign.z });
+            }
+        }
+    }
+
     const numFloors = facultyData.floors;
 
-    // Get east extent of the building (max x)
     let eastX = -Infinity;
     for (const point of facultyData.points) {
         if (point[0] > eastX) eastX = point[0];
@@ -48,7 +57,6 @@ export function buildFaculty(THREE, kit, data) {
     for (let floor = 1; floor < numFloors; floor++) {
         const railY = floor * floorHeight + floorHeight / 2;
 
-        // Sample a point near the east edge to get z range
         const zSample = facultyData.points.filter(p => p[0] > eastX - 1).map(p => p[1]);
         const minZ = Math.min(...zSample);
         const maxZ = Math.max(...zSample);
@@ -66,7 +74,6 @@ export function buildFaculty(THREE, kit, data) {
         facultyGroup.add(rail);
     }
 
-    // Add entrance steps for each block sign facing +x
     const blockSigns = data.signs.filter(s => s.faces === '+x');
 
     for (const sign of blockSigns) {
