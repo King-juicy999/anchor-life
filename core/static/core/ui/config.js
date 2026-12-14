@@ -1,6 +1,6 @@
 // Campus configuration - shared between game, pathfinding, and campus building
-export const CAMPUS_WIDTH = 420;
-export const CAMPUS_PERIMETER = 210;
+export const CAMPUS_WIDTH = 440;
+export const CAMPUS_PERIMETER = 220;
 
 // Game configuration - single source of truth for 3D settings
 export const GAME_CONFIG = {

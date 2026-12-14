@@ -21,52 +21,36 @@ export function createKit(THREE) {
     return mat;
   }
 
+  // points is ONE ring [[x,z],...], holes is a list of rings
   function addBuilding(group, colliders, { points, holes, floors, floorHeight, wall, roof }) {
     if (!points || points.length === 0) return;
     const height = floors * floorHeight;
 
-    // Build walls from outer ring and holes
-    const allRings = [points[0], ...(holes || [])];
+    // Build walls from outer ring (points) and holes
+    const allRings = [points, ...(holes || [])];
+
     for (const ring of allRings) {
       for (let i = 0; i < ring.length - 1; i++) {
         const [x1, z1] = ring[i];
         const [x2, z2] = ring[i + 1];
         const w = Math.hypot(x2 - x1, z2 - z1);
         if (w < 0.01) continue;
-        const angle = Math.atan2(z2 - z1, x2 - x1);
+
+        // Box length lies along x
+        const angle = -Math.atan2(z2 - z1, x2 - x1);
+
+        // Wall depth 0.3, but window and door are 0.4 so they show outside the 0.3 wall
         const wallGeo = new THREE.BoxGeometry(w, height, 0.3);
         const wallMesh = new THREE.Mesh(wallGeo, material(wall));
         wallMesh.castShadow = true;
         wallMesh.position.set((x1 + x2) / 2, height / 2, (z1 + z2) / 2);
         wallMesh.rotation.y = angle;
         group.add(wallMesh);
-        if (colliders) {
-          colliders.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, width: w, depth: 0.3, height });
-        }
+        // Walls add no colliders of their own
       }
     }
 
-    // Floor bands
-    for (let f = 1; f < floors; f++) {
-      const y = f * floorHeight;
-      for (const ring of allRings) {
-        for (let i = 0; i < ring.length - 1; i++) {
-          const [x1, z1] = ring[i];
-          const [x2, z2] = ring[i + 1];
-          const w = Math.hypot(x2 - x1, z2 - z1);
-          if (w < 0.01) continue;
-          const angle = Math.atan2(z2 - z1, x2 - x1);
-          const bandGeo = new THREE.BoxGeometry(w, 0.2, 0.35);
-          const bandMesh = new THREE.Mesh(bandGeo, material('#6b4a40'));
-          bandMesh.castShadow = true;
-          bandMesh.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
-          bandMesh.rotation.y = angle;
-          group.add(bandMesh);
-        }
-      }
-    }
-
-    // Windows on each floor
+    // Windows on each floor - depth 0.4 so they show outside the 0.3 wall
     for (let f = 0; f < floors; f++) {
       const wy = f * floorHeight + floorHeight / 2;
       for (const ring of allRings) {
@@ -74,17 +58,20 @@ export function createKit(THREE) {
           const [x1, z1] = ring[i];
           const [x2, z2] = ring[i + 1];
           const w = Math.hypot(x2 - x1, z2 - z1);
+          const angle = -Math.atan2(z2 - z1, x2 - x1);
           if (w < 2) continue;
-          const angle = Math.atan2(z2 - z1, x2 - x1);
+
           const winCount = Math.max(1, Math.floor(w / 4));
           for (let wi = 0; wi < winCount; wi++) {
             const t = (wi + 0.5) / winCount;
             const wx = x1 + (x2 - x1) * t;
             const wz = z1 + (z2 - z1) * t;
-            const winGeo = new THREE.BoxGeometry(1.2, 1.2, 0.1);
-            const winMesh = new THREE.Mesh(winGeo, material('#1a1a2e'));
+
+            const winGeo = new THREE.BoxGeometry(1, 1, 0.4);
+            const winMesh = new THREE.Mesh(winGeo, material('#ffffff'));
+            winMesh.castShadow = true;
             winMesh.position.set(wx, wy, wz);
-            winMesh.rotation.y = angle + Math.PI / 2;
+            winMesh.rotation.y = angle;
             group.add(winMesh);
           }
         }
@@ -93,35 +80,33 @@ export function createKit(THREE) {
 
     // One painted door on ground floor, on the longest outer wall segment
     let best = null;
-    const outer = points[0];
-    for (let i = 0; i < outer.length - 1; i++) {
-      const [x1, z1] = outer[i];
-      const [x2, z2] = outer[i + 1];
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x1, z1] = points[i];
+      const [x2, z2] = points[i + 1];
       const w = Math.hypot(x2 - x1, z2 - z1);
-      if (!best || w > best.w) best = { x1, z1, x2, z2, w, angle: Math.atan2(z2 - z1, x2 - x1) };
+      if (!best || w > best.w) best = { x1, z1, x2, z2, w, angle: -Math.atan2(z2 - z1, x2 - x1) };
     }
     if (best) {
-      const doorGeo = new THREE.BoxGeometry(1.4, 2.2, 0.1);
+      const doorGeo = new THREE.BoxGeometry(1.4, 2.2, 0.4);
       const doorMesh = new THREE.Mesh(doorGeo, material('#8b4513'));
       doorMesh.position.set((best.x1 + best.x2) / 2, 1.1, (best.z1 + best.z2) / 2);
       doorMesh.rotation.y = best.angle + Math.PI / 2;
       group.add(doorMesh);
     }
 
-    // Roof
+    // Roof: build the Shape and holes with (x, -z), then geometry.rotateX(-Math.PI / 2), position.y = height
     const roofShape = new THREE.Shape();
-    const outerRing = points[0];
-    for (let i = 0; i < outerRing.length; i++) {
-      const [x, z] = outerRing[i];
-      if (i === 0) roofShape.moveTo(x, z);
-      else roofShape.lineTo(x, z);
+    for (let i = 0; i < points.length; i++) {
+      const [x, z] = points[i];
+      if (i === 0) roofShape.moveTo(x, -z);
+      else roofShape.lineTo(x, -z);
     }
     for (const hole of holes || []) {
       const holePath = new THREE.Path();
       for (let i = 0; i < hole.length; i++) {
         const [x, z] = hole[i];
-        if (i === 0) holePath.moveTo(x, z);
-        else holePath.lineTo(x, z);
+        if (i === 0) holePath.moveTo(x, -z);
+        else holePath.lineTo(x, -z);
       }
       roofShape.holes.push(holePath);
     }
@@ -129,7 +114,7 @@ export function createKit(THREE) {
     const roofMesh = new THREE.Mesh(roofGeo, material(roof));
     roofMesh.castShadow = true;
     roofMesh.receiveShadow = true;
-    roofMesh.rotation.x = -Math.PI / 2;
+    roofGeo.rotateX(-Math.PI / 2);
     roofMesh.position.y = height;
     group.add(roofMesh);
 
@@ -157,65 +142,89 @@ export function createKit(THREE) {
       const [x2, z2] = points[i + 1];
       const w = Math.hypot(x2 - x1, z2 - z1);
       if (w < 0.01) continue;
-      const angle = Math.atan2(z2 - z1, x2 - x1);
-      const geo = new THREE.BoxGeometry(w, height, thickness);
-      const mesh = new THREE.Mesh(geo, material(color));
-      mesh.castShadow = true;
-      mesh.position.set((x1 + x2) / 2, height / 2, (z1 + z2) / 2);
-      mesh.rotation.y = angle;
-      group.add(mesh);
-      if (colliders) {
-        colliders.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, width: w, depth: thickness, height });
+
+      const n = Math.ceil(w);
+      const angle = -Math.atan2(z2 - z1, x2 - x1);
+
+      for (let j = 0; j <= n; j++) {
+        const t = j / n;
+        const wallGeo = new THREE.BoxGeometry(1, height, thickness);
+        const wallMesh = new THREE.Mesh(wallGeo, material(color));
+        wallMesh.castShadow = true;
+        wallMesh.position.set(
+          x1 + (x2 - x1) * t,
+          height / 2,
+          z1 + (z2 - z1) * t
+        );
+        wallMesh.rotation.y = angle;
+        group.add(wallMesh);
+
+        if (colliders) {
+          colliders.push({
+            x: x1 + (x2 - x1) * t,
+            z: z1 + (z2 - z1) * t,
+            width: 1,
+            depth: 1,
+            height
+          });
+        }
       }
     }
   }
 
   function footprintColliders(points, holes, height) {
-    const result = [];
-    // outer ring
-    const outer = points[0];
-    for (let i = 0; i < outer.length - 1; i++) {
-      const [x1, z1] = outer[i];
-      const [x2, z2] = outer[i + 1];
-      const w = Math.hypot(x2 - x1, z2 - z1);
-      if (w < 0.01) continue;
-      result.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, width: w, depth: 0.5, height });
-    }
-    // holes
-    for (const hole of holes || []) {
-      for (let i = 0; i < hole.length - 1; i++) {
-        const [x1, z1] = hole[i];
-        const [x2, z2] = hole[i + 1];
-        const w = Math.hypot(x2 - x1, z2 - z1);
-        if (w < 0.01) continue;
-        result.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, width: w, depth: 0.5, height });
+    const rings = [points, ...(holes || [])];
+    const zs = points.map(p => p[1]);
+    const out = [];
+    for (let z0 = Math.min(...zs); z0 < Math.max(...zs); z0 += 1) {
+      const z = z0 + 0.5;
+      const xs = [];
+      for (const r of rings) for (let i = 0; i < r.length - 1; i++) {
+        const [x1, z1] = r[i], [x2, z2] = r[i + 1];
+        if ((z1 > z) !== (z2 > z)) xs.push(x1 + (x2 - x1) * (z - z1) / (z2 - z1));
       }
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < xs.length; i += 2)
+        out.push({ x: (xs[i] + xs[i + 1]) / 2, z, width: xs[i + 1] - xs[i], depth: 1, height });
     }
-    return result;
+    return out;
   }
 
   function addSign(group, { text, x, y, z, faces }) {
-    const signGroup = new THREE.Group();
-    // post
-    const postGeo = new THREE.CylinderGeometry(0.1, 0.1, y + 0.5, 8);
-    const postMat = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
-    const post = new THREE.Mesh(postGeo, postMat);
-    post.position.set(0, (y + 0.5) / 2, 0);
-    post.rotation.x = -Math.PI / 2;
-    signGroup.add(post);
-    // board
-    const boardWidth = Math.max(2, text.length * 0.3);
-    const boardHeight = 0.8;
-    const boardGeo = new THREE.PlaneGeometry(boardWidth, boardHeight);
+    // No post. A vertical plane centred at (x,y,z), rotation.y:
+    // '+z' 0, '+x' PI/2, '-x' -PI/2, '-z' PI
+    let rotationY = 0;
+    if (faces === '+z') rotationY = 0;
+    else if (faces === '+x') rotationY = Math.PI / 2;
+    else if (faces === '-x') rotationY = -Math.PI / 2;
+    else if (faces === '-z') rotationY = Math.PI;
+
+    const geo = new THREE.PlaneGeometry(2, 0.8);
     const boardMat = new THREE.MeshLambertMaterial({ color: 0xfffff0, side: THREE.DoubleSide });
-    const board = new THREE.Mesh(boardGeo, boardMat);
-    board.position.set(0, y + 0.2, 0);
-    board.rotation.x = -Math.PI / 2;
-    if (faces === '+x') board.rotation.y = -Math.PI / 2;
-    else if (faces === '-x') board.rotation.y = Math.PI / 2;
-    else if (faces === '+z') board.rotation.y = Math.PI;
-    signGroup.add(board);
-    signGroup.position.set(x, 0, z);
-    group.add(signGroup);
+    const board = new THREE.Mesh(geo, boardMat);
+    board.position.set(x, y, z);
+    board.rotation.y = rotationY;
+    group.add(board);
+
+    // Draw the text with a canvas only if typeof document !== 'undefined'
+    if (typeof document !== 'undefined') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#1a1a2e';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.needsUpdate = true;
+      const textMat = new THREE.MeshLambertMaterial({ map: texture, transparent: true, side: THREE.DoubleSide });
+      textMat.alphaTest = 0.1;
+      const textMesh = new THREE.Mesh(geo, textMat);
+      textMesh.position.set(x, y, z + 0.01);
+      textMesh.rotation.y = rotationY;
+      group.add(textMesh);
+    }
   }
 }

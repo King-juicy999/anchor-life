@@ -13,7 +13,7 @@ export function buildGate(THREE, kit, data) {
   // ============================================================
   const wallHeight = 3;
   const wallThickness = 1;
-  const wallColor = new THREE.Color('#bfe3e6');
+  const wallColor = kit.material('#bfe3e6');
 
   // Build boundary wall segments, skipping the gate gap (x 32.5-47, z 143-153)
   const gateGap = { xMin: 32.5, xMax: 47, zMin: 143, zMax: 153 };
@@ -75,8 +75,8 @@ export function buildGate(THREE, kit, data) {
   const gatehouseWidth = 4.5;
   const gatehouseDepth = 6;
   const gatehouseHeight = 7;
-  const gateColor = new THREE.Color('#bfe3e6');
-  const navyColor = new THREE.Color('#1d2a4d');
+  const gateColor = kit.material('#bfe3e6');
+  const navyColor = kit.material('#1d2a4d');
 
   // Gatehouse main body
   const gatehouseGeo = new THREE.BoxGeometry(gatehouseWidth, gatehouseHeight, gatehouseDepth);
@@ -160,7 +160,7 @@ export function buildGate(THREE, kit, data) {
   const securityPostHeight = 3;
 
   const securityPostGeo = new THREE.BoxGeometry(securityPostWidth, securityPostHeight, securityPostDepth);
-  const securityPostMesh = new THREE.Mesh(securityPostGeo, new THREE.Color('#bfe3e6'));
+  const securityPostMesh = new THREE.Mesh(securityPostGeo, kit.material('#bfe3e6'));
   securityPostMesh.castShadow = true;
   securityPostMesh.position.set((28.5 + 32.5) / 2, securityPostHeight / 2, (144 + 149) / 2);
   group.add(securityPostMesh);
@@ -175,7 +175,7 @@ export function buildGate(THREE, kit, data) {
   // ============================================================
   // 5. Draw data.roads as flat grey strips 4 m wide, no colliders
   // ============================================================
-  const roadColor = new THREE.Color('#555555');
+  const roadColor = kit.material('#555555');
   const roadWidth = 4;
 
   if (roads && Array.isArray(roads)) {
@@ -221,9 +221,9 @@ export function buildGate(THREE, kit, data) {
   //    x 48 to 63, z 121 to 139 with lines and two hoops
   //    Color: #3fae8c (green)
   // ============================================================
-  const basketballCourtColor = new THREE.Color('#3fae8c');
-  const lineColor = new THREE.Color('#000000');
-  const hoopColor = new THREE.Color('#1d2a4d');
+  const basketballCourtColor = kit.material('#3fae8c');
+  const lineColor = kit.material('#000000');
+  const hoopColor = kit.material('#1d2a4d');
 
   if (pitch && Array.isArray(pitch)) {
     // Find bounding box of pitch
@@ -290,7 +290,7 @@ export function buildGate(THREE, kit, data) {
     // Fence posts around the basketball court, not blocking the entrance
     const fencePostSize = 0.4;
     const fenceSpacing = 5;
-    const fenceColor = new THREE.Color('#1d2a4d');
+    const fenceColor = kit.material('#1d2a4d');
 
     // Front fence (facing +z, near courtZMax)
     for (let x = courtXMin; x <= courtXMax; x += fenceSpacing) {
@@ -340,7 +340,7 @@ export function buildGate(THREE, kit, data) {
   // ============================================================
   // 7. Sandy football field x 64 to 80 with goals
   // ============================================================
-  const sandColor = new THREE.Color('#f4e1a5');
+  const sandColor = kit.material('#f4e1a5');
 
   const footballXMin = 64;
   const footballXMax = 80;
@@ -376,69 +376,41 @@ export function buildGate(THREE, kit, data) {
   group.add(rightGoalMesh);
 
   // ============================================================
-  // 8. A row of trees midway between the two lanes from z 40 to 120, never on a road
+  // 8. A row of trees from z=65 to z=125, placed using calculated x positions
   // ============================================================
-  // Get road positions to avoid them
-  const roadPositions = new Set();
-  if (roads && Array.isArray(roads)) {
-    for (const road of roads) {
-      if (Array.isArray(road) && road.length >= 2) {
-        for (let i = 0; i < road.length - 1; i++) {
-          const p1 = road[i];
-          const p2 = road[i + 1];
-          const segDist = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
-          const steps = Math.max(1, Math.floor(segDist / 5));
-          for (let s = 0; s <= steps; s++) {
-            const t = s / steps;
-            const x = p1[0] + (p2[0] - p1[0]) * t;
-            const z = p1[1] + (p2[1] - p1[1]) * t;
-            roadPositions.add(`${Math.round(x * 10)}/${Math.round(z * 10)}`);
-          }
-        }
-      }
-    }
-  }
-
-  // Tree configuration
-  const treeTrunkColor = new THREE.Color('#8b4513');
   const treeHeight = 8;
   const trunkDiameter = 0.3;
   const foliageDiameter = 1.5;
+  const treeTrunkColor = kit.material('#8b4513');
+  const treeFoliageColor = kit.material('#228b22');
 
-  // Generate trees in a row from z=40 to z=120, midway between lanes
-  // Place trees at x=0 (center line) from z=40 to z=120, checking against road positions
+  for (let z = 65; z <= 125; z += 8) {
+    const x = ((18 + (z - 38) * 0.243) + (16 + (z - 61) * 0.232)) / 2;
 
-  for (let z = 40; z <= 120; z += 8) {
-    const isNearRoad = roadPositions.has(`0/${Math.round(z * 10)}`);
+    const treeGroup = new THREE.Group();
 
-    if (!isNearRoad) {
-      const treeGroup = new THREE.Group();
+    const trunkGeo = new THREE.CylinderGeometry(trunkDiameter / 2, trunkDiameter / 2, treeHeight, 6);
+    const trunkMesh = new THREE.Mesh(trunkGeo, treeTrunkColor);
+    trunkMesh.castShadow = true;
+    trunkMesh.position.set(0, treeHeight / 2, 0);
+    treeGroup.add(trunkMesh);
 
-      // Trunk
-      const trunkGeo = new THREE.CylinderGeometry(trunkDiameter / 2, trunkDiameter / 2, treeHeight, 6);
-      const trunkMesh = new THREE.Mesh(trunkGeo, treeTrunkColor);
-      trunkMesh.castShadow = true;
-      trunkMesh.position.set(0, treeHeight / 2, 0);
-      treeGroup.add(trunkMesh);
+    const foliageGeo = new THREE.SphereGeometry(foliageDiameter / 2, 12, 12);
+    foliageGeo.scale(1, 1.5, 1);
+    const foliageMesh = new THREE.Mesh(foliageGeo, treeFoliageColor);
+    foliageMesh.castShadow = true;
+    foliageMesh.position.set(0, treeHeight + 1, 0);
+    treeGroup.add(foliageMesh);
 
-      // Foliage
-      const foliageGeo = new THREE.SphereGeometry(foliageDiameter / 2, 12, 12);
-      foliageGeo.scale.set(1, 1.5, 1);
-      const foliageMesh = new THREE.Mesh(foliageGeo, new THREE.Color('#228b22'));
-      foliageMesh.castShadow = true;
-      foliageMesh.position.set(0, treeHeight + 1, 0);
-      treeGroup.add(foliageMesh);
-
-      treeGroup.position.set(0, 0, z);
-      group.add(treeGroup);
-    }
+    treeGroup.position.set(x, 0, z);
+    group.add(treeGroup);
   }
 
   // ============================================================
   // Return group, colliders, and landmarks
   // ============================================================
-  landmarks.push({ name: 'Main Gate', x: 39.7, z: 147 });
-  landmarks.push({ name: 'Sports Area', x: 0, z: -150 });
+  landmarks.push({ name: 'Main Gate', x: 44.4, z: 141 });
+  landmarks.push({ name: 'Sports Area', x: 66, z: 130 });
 
   return {
     group,
