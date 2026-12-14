@@ -26,9 +26,125 @@ export function createKit(THREE) {
     if (!points || points.length === 0) return;
     const height = floors * floorHeight;
 
-    // Build walls from outer ring (points) and holes
     const allRings = [points, ...(holes || [])];
 
+    const glassColor = material('#35506b');
+    const creamColor = material('#fffff0');
+
+    // Find longest wall segment for door placement
+    let best = null;
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x1, z1] = points[i];
+      const [x2, z2] = points[i + 1];
+      const w = Math.hypot(x2 - x1, z2 - z1);
+      if (!best || w > best.w) {
+        best = { x1, z1, x2, z2, w, i, angle: -Math.atan2(z2 - z1, x2 - x1) };
+      }
+    }
+
+    // Windows every 3.5m along all walls, centered on each floor above ground
+    // Skip windows where door is (door is 1.6 wide)
+    for (let f = 1; f < floors; f++) {
+      for (const ring of allRings) {
+        for (let j = 0; j < ring.length - 1; j++) {
+          // Skip this segment if it's the door segment
+          if (ring === points && j === best?.i) continue;
+
+          const [x1, z1] = ring[j];
+          const [x2, z2] = ring[j + 1];
+          const w = Math.hypot(x2 - x1, z2 - z1);
+          if (w < 2) continue;
+
+          const winCount = Math.max(1, Math.floor(w / 3.5));
+          for (let wi = 0; wi < winCount; wi++) {
+            const t = (wi + 0.5) / winCount;
+            const wx = x1 + (x2 - x1) * t;
+            const wz = z1 + (z2 - z1) * t;
+
+            const winGeo = new THREE.BoxGeometry(1.8, 1.5, 0.4);
+            const winMesh = new THREE.Mesh(winGeo, glassColor);
+            winMesh.castShadow = true;
+            winMesh.position.set(wx, f * floorHeight + floorHeight / 2, wz);
+            winMesh.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+            group.add(winMesh);
+          }
+        }
+      }
+    }
+
+    // Cream floor band 0.25 high and 0.45 deep along outer and courtyard walls at each floor above ground
+    // Parapet 0.9 high at roof level, same angle as walls
+    // Only on outer wall (points) and courtyard walls (holes), not inner dividing walls
+    for (let f = 1; f < floors; f++) {
+      // Outer walls
+      for (let i = 0; i < points.length - 1; i++) {
+        const [x1, z1] = points[i];
+        const [x2, z2] = points[i + 1];
+        const w = Math.hypot(x2 - x1, z2 - z1);
+        if (w < 0.01) continue;
+
+        const angle = -Math.atan2(z2 - z1, x2 - x1);
+
+        // Floor band
+        const bandGeo = new THREE.BoxGeometry(w, 0.25, 0.45);
+        const bandMesh = new THREE.Mesh(bandGeo, creamColor);
+        bandMesh.castShadow = true;
+        bandMesh.position.set((x1 + x2) / 2, f * floorHeight + 0.125, (z1 + z2) / 2);
+        bandMesh.rotation.y = angle;
+        group.add(bandMesh);
+
+        // Parapet at roof level
+        const parapetGeo = new THREE.BoxGeometry(w, 0.9, 0.45);
+        const parapetMesh = new THREE.Mesh(parapetGeo, material(roof));
+        parapetMesh.castShadow = true;
+        parapetMesh.position.set((x1 + x2) / 2, height - 0.45, (z1 + z2) / 2);
+        parapetMesh.rotation.y = angle;
+        group.add(parapetMesh);
+      }
+
+      // Courtyard walls (holes)
+      for (const hole of holes || []) {
+        for (let i = 0; i < hole.length - 1; i++) {
+          const [x1, z1] = hole[i];
+          const [x2, z2] = hole[i + 1];
+          const w = Math.hypot(x2 - x1, z2 - z1);
+          if (w < 0.01) continue;
+
+          const angle = -Math.atan2(z2 - z1, x2 - x1);
+
+          // Floor band
+          const bandGeo = new THREE.BoxGeometry(w, 0.25, 0.45);
+          const bandMesh = new THREE.Mesh(bandGeo, creamColor);
+          bandMesh.castShadow = true;
+          bandMesh.position.set((x1 + x2) / 2, f * floorHeight + 0.125, (z1 + z2) / 2);
+          bandMesh.rotation.y = angle;
+          group.add(bandMesh);
+
+          // Parapet at roof level
+          const parapetGeo = new THREE.BoxGeometry(w, 0.9, 0.45);
+          const parapetMesh = new THREE.Mesh(parapetGeo, material(roof));
+          parapetMesh.castShadow = true;
+          parapetMesh.position.set((x1 + x2) / 2, height - 0.45, (z1 + z2) / 2);
+          parapetMesh.rotation.y = angle;
+          group.add(parapetMesh);
+        }
+      }
+    }
+
+    if (best) {
+      // Ground floor door 1.6 wide, 2.6 high, 0.5 deep, standing on the ground
+      const doorGeo = new THREE.BoxGeometry(1.6, 2.6, 0.5);
+      const doorMat = material('#8b4513');
+      const doorMesh = new THREE.Mesh(doorGeo, doorMat);
+      const midX = (best.x1 + best.x2) / 2;
+      const midZ = (best.z1 + best.z2) / 2;
+      doorMesh.position.set(midX, 1.3, midZ);
+      // Rotation.y equal to wall angle (no PI/2 added)
+      doorMesh.rotation.y = best.angle;
+      group.add(doorMesh);
+    }
+
+    // Walls
     for (const ring of allRings) {
       for (let i = 0; i < ring.length - 1; i++) {
         const [x1, z1] = ring[i];
@@ -36,65 +152,16 @@ export function createKit(THREE) {
         const w = Math.hypot(x2 - x1, z2 - z1);
         if (w < 0.01) continue;
 
-        // Box length lies along x
-        const angle = -Math.atan2(z2 - z1, x2 - x1);
-
-        // Wall depth 0.3, but window and door are 0.4 so they show outside the 0.3 wall
         const wallGeo = new THREE.BoxGeometry(w, height, 0.3);
         const wallMesh = new THREE.Mesh(wallGeo, material(wall));
         wallMesh.castShadow = true;
         wallMesh.position.set((x1 + x2) / 2, height / 2, (z1 + z2) / 2);
-        wallMesh.rotation.y = angle;
+        wallMesh.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
         group.add(wallMesh);
-        // Walls add no colliders of their own
       }
     }
 
-    // Windows on each floor - depth 0.4 so they show outside the 0.3 wall
-    for (let f = 0; f < floors; f++) {
-      const wy = f * floorHeight + floorHeight / 2;
-      for (const ring of allRings) {
-        for (let i = 0; i < ring.length - 1; i++) {
-          const [x1, z1] = ring[i];
-          const [x2, z2] = ring[i + 1];
-          const w = Math.hypot(x2 - x1, z2 - z1);
-          const angle = -Math.atan2(z2 - z1, x2 - x1);
-          if (w < 2) continue;
-
-          const winCount = Math.max(1, Math.floor(w / 4));
-          for (let wi = 0; wi < winCount; wi++) {
-            const t = (wi + 0.5) / winCount;
-            const wx = x1 + (x2 - x1) * t;
-            const wz = z1 + (z2 - z1) * t;
-
-            const winGeo = new THREE.BoxGeometry(1, 1, 0.4);
-            const winMesh = new THREE.Mesh(winGeo, material('#ffffff'));
-            winMesh.castShadow = true;
-            winMesh.position.set(wx, wy, wz);
-            winMesh.rotation.y = angle;
-            group.add(winMesh);
-          }
-        }
-      }
-    }
-
-    // One painted door on ground floor, on the longest outer wall segment
-    let best = null;
-    for (let i = 0; i < points.length - 1; i++) {
-      const [x1, z1] = points[i];
-      const [x2, z2] = points[i + 1];
-      const w = Math.hypot(x2 - x1, z2 - z1);
-      if (!best || w > best.w) best = { x1, z1, x2, z2, w, angle: -Math.atan2(z2 - z1, x2 - x1) };
-    }
-    if (best) {
-      const doorGeo = new THREE.BoxGeometry(1.4, 2.2, 0.4);
-      const doorMesh = new THREE.Mesh(doorGeo, material('#8b4513'));
-      doorMesh.position.set((best.x1 + best.x2) / 2, 1.1, (best.z1 + best.z2) / 2);
-      doorMesh.rotation.y = best.angle;
-      group.add(doorMesh);
-    }
-
-    // Roof: build the Shape and holes with (x, -z), then geometry.rotateX(-Math.PI / 2), position.y = height
+    // Roof
     const roofShape = new THREE.Shape();
     for (let i = 0; i < points.length; i++) {
       const [x, z] = points[i];
@@ -121,6 +188,17 @@ export function createKit(THREE) {
     if (colliders) {
       colliders.push(...footprintColliders(points, holes, height));
     }
+  }
+
+  function getRingBounds(ring) {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [x, z] of ring) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z);
+      maxZ = Math.max(maxZ, z);
+    }
+    return { minX, maxX, minZ, maxZ };
   }
 
   function addBox(group, colliders, { x, y, z, width, height, depth, color, rotationY = 0, solid = true }) {
