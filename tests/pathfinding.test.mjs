@@ -1,7 +1,7 @@
 import * as THREE from '../node_modules/three/build/three.module.js';
 import { CAMPUS_WIDTH, CAMPUS_PERIMETER } from '../core/static/core/ui/config.js';
 import { buildCampus } from '../core/static/core/world/campus.js';
-import { isBlocked, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding } from '../core/static/core/ui/pathfinding.js';
+import { isBlocked, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding, buildGrid } from '../core/static/core/ui/pathfinding.js';
 
 const campusHalfSize = CAMPUS_WIDTH / 2;
 
@@ -54,6 +54,16 @@ const runTests = () => {
       failed++;
     }
   };
+
+  // Test buildGrid performance - must finish in under 2 seconds
+  console.log('=== BuildGrid Performance Test ===');
+  const buildGridStart = performance.now();
+  initPathfinding(THREE);
+  const grid = buildGrid(campusHalfSize, obstacles);
+  const buildGridTime = performance.now() - buildGridStart;
+  report(buildGridTime < 2000, `buildGrid finishes in ${buildGridTime.toFixed(2)}ms (under 2000ms)`);
+
+  console.log(''); // blank line
 
   console.log('=== Landmark Reachability Tests ===');
 

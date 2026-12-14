@@ -629,6 +629,12 @@ const hutZ = hutData.hutPosition.z;
 const hutWidth = 8;
 const hutDepth = 8;
 
+// Hut should be at x=53, z=111 with door facing -z
+assertTrue(hutX === 53, `Hut x position is 53, got ${hutX}`);
+assertTrue(hutZ === 111, `Hut z position is 111, got ${hutZ}`);
+// Door should be on front wall (south side) at z = hutZ - hutDepth/2 + wallThickness/2 = 107.15
+assertTrue(Math.abs(doorZ - 107.15) < 0.01, `Door z position is 107.15 (front wall facing -z), got ${doorZ}`);
+
 for (const collider of campusResult.colliders) {
   const overlapX = Math.abs(hutX - collider.x) < (hutWidth / 2 + collider.width / 2);
   const overlapZ = Math.abs(hutZ - collider.z) < (hutDepth / 2 + collider.depth / 2);

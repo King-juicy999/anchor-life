@@ -115,19 +115,40 @@ const buildGrid = (campusHalfSize, obstacles) => {
   const gridSize = 1;
   const cols = Math.ceil(campusHalfSize * 2 / gridSize);
   const rows = Math.ceil(campusHalfSize * 2 / gridSize);
+  const halfCols = cols / 2;
+  const halfRows = rows / 2;
 
   const grid = [];
   for (let i = 0; i < rows; i++) {
-    grid[i] = [];
+    grid[i] = new Array(cols);
     for (let j = 0; j < cols; j++) {
-      const x = (j - cols / 2 + 0.5) * gridSize;
-      const z = (i - rows / 2 + 0.5) * gridSize;
-      const vec = new THREE_Module.Vector3(x, 0, z);
-      grid[i][j] = {
-        x: x,
-        z: z,
-        walkable: !isBlocked(vec, obstacles, GAME_CONFIG.playerRadius)
-      };
+      const x = (j - halfCols + 0.5) * gridSize;
+      const z = (i - halfRows + 0.5) * gridSize;
+      grid[i][j] = { x, z, walkable: true };
+    }
+  }
+
+  const playerRadius = GAME_CONFIG.playerRadius;
+
+  for (const obs of obstacles) {
+    const safeWidth = obs.width / 2 + playerRadius;
+    const safeDepth = obs.depth / 2 + playerRadius;
+
+    const minX = obs.x - safeWidth;
+    const maxX = obs.x + safeWidth;
+    const minZ = obs.z - safeDepth;
+    const maxZ = obs.z + safeDepth;
+
+    const minCol = Math.max(0, Math.floor(minX + halfCols));
+    const maxCol = Math.min(cols - 1, Math.floor(maxX + halfCols - 0.001));
+    const minRow = Math.max(0, Math.floor(minZ + halfRows));
+    const maxRow = Math.min(rows - 1, Math.floor(maxZ + halfRows - 0.001));
+
+    for (let i = minRow; i <= maxRow; i++) {
+      const row = grid[i];
+      for (let j = minCol; j <= maxCol; j++) {
+        row[j].walkable = false;
+      }
     }
   }
 
