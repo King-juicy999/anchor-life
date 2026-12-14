@@ -42,14 +42,12 @@ export function createKit(THREE) {
       }
     }
 
-    // Windows every 3.5m along all walls, centered on each floor above ground
-    // Skip windows where door is (door is 1.6 wide)
-    for (let f = 1; f < floors; f++) {
+    const doorMidX = best ? (best.x1 + best.x2) / 2 : null;
+    const doorMidZ = best ? (best.z1 + best.z2) / 2 : null;
+
+    for (let f = 0; f < floors; f++) {
       for (const ring of allRings) {
         for (let j = 0; j < ring.length - 1; j++) {
-          // Skip this segment if it's the door segment
-          if (ring === points && j === best?.i) continue;
-
           const [x1, z1] = ring[j];
           const [x2, z2] = ring[j + 1];
           const w = Math.hypot(x2 - x1, z2 - z1);
@@ -60,6 +58,11 @@ export function createKit(THREE) {
             const t = (wi + 0.5) / winCount;
             const wx = x1 + (x2 - x1) * t;
             const wz = z1 + (z2 - z1) * t;
+
+            if (f === 0 && doorMidX !== null) {
+              const distToDoor = Math.hypot(wx - doorMidX, wz - doorMidZ);
+              if (distToDoor < 2) continue;
+            }
 
             const winGeo = new THREE.BoxGeometry(1.8, 1.5, 0.4);
             const winMesh = new THREE.Mesh(winGeo, glassColor);
