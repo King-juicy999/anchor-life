@@ -61,22 +61,31 @@ export function buildGate(THREE, kit, data) {
     width: 6
   });
 
-  const gateLeafWidth = 0.4;
+  const gateLeafWidth = 2.1;
   const gateLeafHeight = 4;
-  const gateLeafDepth = 4;
+  const gateLeafDepth = 0.4;
 
-  const gateLeafGeo = new THREE.BoxGeometry(gateLeafWidth, gateLeafHeight, gateLeafDepth);
-  const gateLeafMat = kit.material('#1d2a4d');
+  kit.addBox(group, colliders, {
+    x: 32.7,
+    y: gateLeafHeight / 2,
+    z: 145,
+    width: gateLeafWidth,
+    height: gateLeafHeight,
+    depth: gateLeafDepth,
+    color: '#1d2a4d',
+    solid: true
+  });
 
-  let leftLeaf = new THREE.Mesh(gateLeafGeo, gateLeafMat);
-  leftLeaf.position.set(32.7, gateLeafHeight / 2, 145);
-  group.add(leftLeaf);
-  colliders.push({ x: 32.7, z: 145, width: gateLeafWidth, depth: gateLeafDepth, height: gateLeafHeight });
-
-  let rightLeaf = new THREE.Mesh(gateLeafGeo, gateLeafMat);
-  rightLeaf.position.set(46.8, gateLeafHeight / 2, 145);
-  group.add(rightLeaf);
-  colliders.push({ x: 46.8, z: 145, width: gateLeafWidth, depth: gateLeafDepth, height: gateLeafHeight });
+  kit.addBox(group, colliders, {
+    x: 46.8,
+    y: gateLeafHeight / 2,
+    z: 145,
+    width: gateLeafWidth,
+    height: gateLeafHeight,
+    depth: gateLeafDepth,
+    color: '#1d2a4d',
+    solid: true
+  });
 
   const securityPostWidth = 4;
   const securityPostDepth = 5;

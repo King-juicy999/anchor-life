@@ -24,12 +24,27 @@ export function buildFaculty(THREE, kit, data) {
         }
     );
 
-    const facultySigns = (data.signs || []).filter(s => s.faces === '+x');
-    kit.addSigns(facultyGroup, facultySigns);
+    if (data.signs) {
+        for (const sign of data.signs) {
+            if (sign.faces === '+x') {
+                kit.addSign(facultyGroup, {
+                    text: sign.text,
+                    x: sign.x,
+                    y: 4,
+                    z: sign.z,
+                    faces: sign.faces
+                });
+            }
+        }
+    }
 
     const landmarks = [];
-    for (const sign of facultySigns) {
-        landmarks.push({ name: sign.text, x: sign.x + 3, z: sign.z });
+    if (data.signs) {
+        for (const sign of data.signs) {
+            if (sign.faces === '+x') {
+                landmarks.push({ name: sign.text, x: sign.x + 3, z: sign.z });
+            }
+        }
     }
 
     const numFloors = facultyData.floors;
@@ -59,28 +74,28 @@ export function buildFaculty(THREE, kit, data) {
         facultyGroup.add(rail);
     }
 
-    const blockSigns = (data.signs || []).filter(s => s.text && s.text.includes('BLOCK'));
+    const blockSigns = data.signs.filter(s => s.faces === '+x');
 
     for (const sign of blockSigns) {
-      const stepCount = 3;
-      const stepDepth = 0.3;
+        const stepCount = 3;
+        const stepDepth = 0.3;
 
-      for (let i = 0; i <= stepCount; i++) {
-        const stepY = i * stepDepth;
-        const stepDist = (stepCount - i) * stepDepth;
+        for (let i = 0; i <= stepCount; i++) {
+            const stepY = i * stepDepth;
+            const stepDist = (stepCount - i) * stepDepth;
 
-        const stepX = sign.x - (stepDist + 0.5);
-        const stepZ = sign.z;
+            const stepX = sign.x - (stepDist + 0.5);
+            const stepZ = sign.z;
 
-        const stepGeo = new THREE.BoxGeometry(4, stepDepth, stepDepth);
-        const stepMat = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
-        const step = new THREE.Mesh(stepGeo, stepMat);
+            const stepGeo = new THREE.BoxGeometry(4, stepDepth, stepDepth);
+            const stepMat = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
+            const step = new THREE.Mesh(stepGeo, stepMat);
 
-        step.position.set(stepX, stepY / 2, stepZ + stepDepth / 2);
-        step.rotation.y = 0;
+            step.position.set(stepX, stepY / 2, stepZ + stepDepth / 2);
+            step.rotation.y = 0;
 
-        facultyGroup.add(step);
-      }
+            facultyGroup.add(step);
+        }
     }
 
     return {
