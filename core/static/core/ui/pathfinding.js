@@ -185,7 +185,7 @@ const pathfindingAStar = (start, target, obstacles, campusHalfSize) => {
   const gScore = {};
   const fScore = {};
 
-  const heuristic = (a, b) => Math.abs(a.x - b.x) + Math.abs(b.z - b.z);
+  const heuristic = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
 
   const startKey = `${startRow},${startCol}`;
   gScore[startKey] = 0;

@@ -30,6 +30,11 @@
       border-radius: 8px;
       pointer-events: auto;
       z-index: 100;
+      display: none;
+    }
+
+    #hud.visible {
+      display: block;
     }
 
     #hud .hud-item {
@@ -115,9 +120,169 @@
       border-radius: 50%;
       background: #27ae60;
     }
+
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      background: #1a2a4a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #e0e0e0;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease-out;
+    }
+
+    .loading-title {
+      font-size: clamp(2rem, 8vw, 4rem);
+      font-weight: 700;
+      color: #f8d24e;
+      margin-bottom: 0.5rem;
+    }
+
+    .loading-subtitle {
+      font-size: clamp(1rem, 3vw, 1.5rem);
+      color: #c8d4e0;
+      margin-bottom: 2rem;
+    }
+
+    .loading-illustration {
+      width: min(90vw, 400px);
+      height: min(45vw, 200px);
+      margin-bottom: 2rem;
+    }
+
+    .loading-progress-container {
+      width: min(90vw, 360px);
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 0.75rem;
+    }
+
+    .loading-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: #f8d24e;
+      border-radius: 4px;
+      transition: width 0.3s ease-out;
+    }
+
+    .loading-status {
+      font-size: clamp(0.85rem, 2.5vw, 1rem);
+      color: #c8d4e0;
+      margin-bottom: 0.25rem;
+      text-align: center;
+    }
+
+    .loading-percentage {
+      font-size: clamp(1rem, 3vw, 1.5rem);
+      font-weight: 700;
+      color: #f8d24e;
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .loading-hint {
+      font-size: clamp(0.8rem, 2.5vw, 0.95rem);
+      color: #a8b8c8;
+      text-align: center;
+    }
+
+    .loading-error {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      text-align: center;
+      color: #e74c3c;
+    }
+
+    .loading-error.visible {
+      display: flex;
+    }
+
+    .loading-error-message {
+      font-size: clamp(1rem, 3vw, 1.2rem);
+      color: #f8b8b8;
+    }
+
+    .retry-btn {
+      padding: 0.75rem 2rem;
+      font-size: 1rem;
+      background: #f8d24e;
+      color: #1a2a4a;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .retry-btn:hover {
+      background: #e8c23e;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
+    }
+
+    .loading-hint {
+      animation: pulse 2s ease-in-out infinite;
+    }
   </style>
 </head>
 <body>
+  <div id="loading-screen">
+    <div class="loading-title">Anchor Life</div>
+    <div class="loading-subtitle">Anchor University Lagos</div>
+    <svg class="loading-illustration" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="skyGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#1a2a4a"/>
+          <stop offset="100%" stop-color="#1a2a4a"/>
+        </linearGradient>
+      </defs>
+      <rect width="400" height="200" fill="url(#skyGradient)"/>
+      <g fill="#e8dcb0">
+        <rect x="30" y="80" width="70" height="100"/>
+        <rect x="120" y="60" width="60" height="120"/>
+        <rect x="200" y="70" width="80" height="110"/>
+        <rect x="300" y="90" width="50" height="90"/>
+        <path d="M25 80 L65 40 L105 80 Z" fill="#5a3a32"/>
+        <path d="M115 60 L150 25 L185 60 Z" fill="#5a3a32"/>
+        <path d="M195 70 L240 30 L285 70 Z" fill="#5a3a32"/>
+        <path d="M295 90 L325 60 L355 90 Z" fill="#5a3a32"/>
+        <rect x="50" y="95" width="12" height="15" fill="#3a2a1a"/>
+        <rect x="140" y="80" width="10" height="18" fill="#3a2a1a"/>
+        <rect x="220" y="90" width="14" height="16" fill="#3a2a1a"/>
+        <rect x="315" y="110" width="10" height="14" fill="#3a2a1a"/>
+      </g>
+      <rect x="10" y="180" width="380" height="8" fill="#5a3a32"/>
+      <rect x="175" y="160" width="50" height="20" fill="#3a2a1a"/>
+      <rect x="175" y="180" width="50" height="8" fill="#2a2a2a"/>
+    </svg>
+    <div class="loading-progress-container">
+      <div class="loading-progress-bar" id="loading-progress-bar"></div>
+    </div>
+    <div class="loading-status" id="loading-status">Initializing...</div>
+    <div class="loading-percentage" id="loading-percentage">0%</div>
+    <div class="loading-hint">Press F to open doors and pick things up</div>
+    <div class="loading-error" id="loading-error">
+      <div class="loading-error-message" id="loading-error-message">Loading failed</div>
+      <button class="retry-btn" id="retry-btn">Retry</button>
+    </div>
+  </div>
+
   <div id="game-container"></div>
 
   <div id="hud" class="ui-panel">
@@ -142,48 +307,16 @@
   <script>
     window.ANCHOR_API_BASE = '';
   </script>
-  <!-- Startup log script - classic (non-module) script placed before importmap -->
+  <!-- Startup log - writes to console only -->
   <script>
-    // Startup log box
-    const logBox = document.createElement('div');
-    logBox.style.position = 'fixed';
-    logBox.style.top = '20px';
-    logBox.style.left = '50%';
-    logBox.style.transform = 'translateX(-50%)';
-    logBox.style.zIndex = '9999';
-    logBox.style.background = 'rgba(13, 27, 42, 0.95)';
-    logBox.style.border = '2px solid #1e3a5f';
-    logBox.style.padding = '12px 20px';
-    logBox.style.borderRadius = '6px';
-    logBox.style.color = '#e0e0e0';
-    logBox.style.fontFamily = 'system-ui, -apple-system, sans-serif';
-    logBox.style.fontSize = '13px';
-    logBox.style.minWidth = '300px';
-    logBox.style.pointerEvents = 'auto';
-    logBox.innerHTML = '<strong>Startup Log</strong><div id="log-content" style="margin-top: 8px; height: 200px; overflow-y: auto; font-family: monospace;"></div>';
-    document.body.appendChild(logBox);
-
-    function renderLog() {
-      const content = document.getElementById('log-content');
-      content.innerHTML = '';
-      for (const entry of window._startupLogEntries || []) {
-        const div = document.createElement('div');
-        div.style.marginBottom = '4px';
-        div.style.wordBreak = 'break-all';
-        if (entry.isError) {
-          div.style.color = 'red';
-          div.style.fontWeight = 'bold';
-        }
-        div.textContent = entry.text;
-        content.appendChild(div);
-      }
-      content.scrollTop = content.scrollHeight;
-    }
-
     window._startupLogEntries = [];
     window.startupLog = function(message, isError = false) {
       window._startupLogEntries.push({ text: message, isError: isError ?? false });
-      renderLog();
+      if (isError) {
+        console.error('[Startup]', message);
+      } else {
+        console.log('[Startup]', message);
+      }
     };
 
     window.addEventListener('error', function(e) {
@@ -199,8 +332,8 @@
   <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+    "three": "/static/core/vendor/three/build/three.module.js",
+    "three/addons/": "/static/core/vendor/three/examples/jsm/"
   }
 }
 </script>

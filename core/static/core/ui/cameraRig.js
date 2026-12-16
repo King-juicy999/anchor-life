@@ -7,7 +7,8 @@ export function createCameraRig(THREE, config) {
   let isPushedIn = false;
   let characterTransparency = 1;
   let invertY = config.invertY || false;
-  const minPitch = THREE.MathUtils.degToRad(8);
+  const minPitch = THREE.MathUtils.degToRad(-45);
+  const lowestCameraPitch = THREE.MathUtils.degToRad(8);
   const maxPitch = THREE.MathUtils.degToRad(80);
   const minDistance = config.minDistance || 2.5;
   const maxDistance = config.maxDistance || 14;
@@ -166,9 +167,10 @@ export function createCameraRig(THREE, config) {
     lastCharY = charPosY;
     lastCharZ = charPosZ;
 
+    // Below lowestCameraPitch the camera stays put and the view tilts up instead
+    const elevation = Math.max(pitch, lowestCameraPitch);
+    const lookUp = elevation - pitch;
     const lookAt = new THREE.Vector3(smoothedPivotX, smoothedPivotY, smoothedPivotZ);
-
-    const elevation = pitch;
     const desiredCamX = smoothedPivotX + desiredDistance * Math.cos(elevation) * Math.cos(yaw);
     const desiredCamY = smoothedPivotY + desiredDistance * Math.sin(elevation);
     const desiredCamZ = smoothedPivotZ + desiredDistance * Math.cos(elevation) * Math.sin(yaw);
@@ -177,10 +179,11 @@ export function createCameraRig(THREE, config) {
     const padding = 0.4;
     const minGroundHeight = 0.4;
 
-    if (colliders && Array.isArray(colliders) && currentDistance > padding) {
+    if (colliders && Array.isArray(colliders) && desiredDistance > padding) {
       const pivotPos = new THREE.Vector3(smoothedPivotX, smoothedPivotY, smoothedPivotZ);
       const desiredCamPos = new THREE.Vector3(desiredCamX, desiredCamY, desiredCamZ);
       const rayDir = desiredCamPos.clone().sub(pivotPos).normalize();
+      let nearest = desiredDistance;
 
       for (const col of colliders) {
         const colHeight = col.height || 12;
@@ -196,19 +199,22 @@ export function createCameraRig(THREE, config) {
           col.z + col.depth / 2 + padding
         );
 
-        const hitDist = raycastBoxAgainstLine(pivotPos, rayDir, currentDistance, boxMin, boxMax);
-        if (hitDist !== null && hitDist < currentDistance) {
-          if (hitDist - padding < collisionDistance) {
-            collisionDistance = hitDist - padding;
-          }
+        const hitDist = raycastBoxAgainstLine(pivotPos, rayDir, desiredDistance, boxMin, boxMax);
+        if (hitDist !== null && hitDist - padding < nearest) {
+          nearest = Math.max(0, hitDist - padding);
           collisionPushing = true;
         }
       }
-    }
 
-    if (!collisionPushing) {
-      const easeFactor = 1 - Math.exp(-4 * clampedDt);
-      collisionDistance = THREE.MathUtils.lerp(collisionDistance, desiredDistance, easeFactor);
+      // Pull in quickly, ease out slowly, ignore tiny changes so walls do not shake the view
+      const gap = nearest - collisionDistance;
+      if (gap < -0.05) {
+        collisionDistance += gap * (1 - Math.exp(-30 * clampedDt));
+      } else if (gap > 0.05 || !collisionPushing) {
+        collisionDistance += gap * (1 - Math.exp(-4 * clampedDt));
+      }
+    } else {
+      collisionDistance = THREE.MathUtils.lerp(collisionDistance, desiredDistance, 1 - Math.exp(-4 * clampedDt));
     }
 
     const effectiveDistance = Math.min(collisionDistance, desiredDistance);
@@ -220,6 +226,11 @@ export function createCameraRig(THREE, config) {
     if (finalCamY < minGroundHeight) {
       finalCamY = minGroundHeight;
       collisionPushing = true;
+    }
+
+    if (lookUp > 0) {
+      const flat = Math.hypot(lookAt.x - finalCamX, lookAt.z - finalCamZ);
+      lookAt.y = finalCamY + flat * Math.tan(lookUp - elevation);
     }
 
     const result = {

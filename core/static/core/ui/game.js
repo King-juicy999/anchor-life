@@ -1,4 +1,5 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GAME_CONFIG, CAMPUS_WIDTH } from './config.js';
 import { buildCampus } from '../world/campus.js';
 import { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding, invalidateGrid } from './pathfinding.js';
@@ -35,12 +36,12 @@ let isSprinting = false;
 
 let debugPanelVisible = true;
 let framesSinceLastUpdate = 0;
-let GLTFLoader = null;
 let isRealModel = false;
 let startTime = null;
 let targetAzimuth = 0;
 let hasShownEmptySceneError = false;
 let cameraRig = null;
+let firstFrameDrawn = false;
 
 let interactionSystem = null;
 let inventory = null;
@@ -57,6 +58,56 @@ const CAMERA_DEFAULT_PITCH = 45 * Math.PI / 180;
 
 let pickupItemsRef = null;
 let pickupSequenceInstance = null;
+
+const loadingScreen = document.getElementById('loading-screen');
+const loadingProgressBar = document.getElementById('loading-progress-bar');
+const loadingStatus = document.getElementById('loading-status');
+const loadingPercentage = document.getElementById('loading-percentage');
+const loadingError = document.getElementById('loading-error');
+const loadingErrorMessage = document.getElementById('loading-error-message');
+const retryBtn = document.getElementById('retry-btn');
+const hud = document.getElementById('hud');
+
+let loadingFailed = false;
+let loadingTimeout = null;
+
+function updateLoading(progress, status) {
+  if (loadingProgressBar) loadingProgressBar.style.width = progress + '%';
+  if (loadingPercentage) loadingPercentage.textContent = Math.round(progress) + '%';
+  if (loadingStatus) loadingStatus.textContent = status;
+}
+
+function showLoadingError(message) {
+  loadingFailed = true;
+  if (loadingError) loadingError.classList.add('visible');
+  if (loadingErrorMessage) loadingErrorMessage.textContent = message;
+  if (loadingScreen) loadingScreen.classList.remove('hidden');
+  if (loadingTimeout) clearTimeout(loadingTimeout);
+}
+
+function hideLoadingScreen() {
+  if (loadingScreen) {
+    loadingScreen.classList.add('hidden');
+    setTimeout(() => {
+      loadingScreen.style.display = 'none';
+    }, 500);
+  }
+  if (loadingTimeout) clearTimeout(loadingTimeout);
+}
+
+function retryLoading() {
+  if (loadingError) loadingError.classList.remove('visible');
+  if (loadingScreen) loadingScreen.classList.remove('hidden');
+  loadingFailed = false;
+  loadingTimeout = setTimeout(() => {
+    if (!firstFrameDrawn && !loadingFailed) {
+      showLoadingError('Loading timed out after 20 seconds');
+    }
+  }, 20000);
+  init();
+}
+
+if (retryBtn) retryBtn.addEventListener('click', retryLoading);
 
 const handleInteraction = () => {
   if (!interactionSystem || !interactionUI) return;
@@ -233,6 +284,7 @@ const rebuildObstacles = () => {
 
 const init = async () => {
   window.startupLog('init started');
+  updateLoading(5, 'Engine loading...');
 
   GLTFLoader = await gltfLoaderReady;
   if (GLTFLoader === null) {
@@ -268,7 +320,7 @@ const init = async () => {
   renderer = new THREE.WebGLRenderer({ antialias: true });
   window.startupLog('Renderer created');
   renderer.setSize(container.clientWidth, container.clientHeight);
-  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
@@ -300,25 +352,15 @@ const init = async () => {
   sun.shadow.camera.bottom = -campusPerimeter;
   scene.add(sun);
 
+  updateLoading(30, 'Building campus...');
+
   let campusResult;
   try {
     campusResult = buildCampus(THREE, scene);
     campus = campusResult;
   } catch (e) {
     console.error('Failed to build campus:', e);
-    const errorDiv = document.createElement('div');
-    errorDiv.style.position = 'absolute';
-    errorDiv.style.top = '50%';
-    errorDiv.style.left = '50%';
-    errorDiv.style.transform = 'translate(-50%, -50%)';
-    errorDiv.style.backgroundColor = 'rgba(255, 0, 0, 0.8)';
-    errorDiv.style.color = 'white';
-    errorDiv.style.padding = '20px';
-    errorDiv.style.borderRadius = '10px';
-    errorDiv.style.fontFamily = 'Arial, sans-serif';
-    errorDiv.style.zIndex = '1000';
-    errorDiv.textContent = 'Error loading campus: ' + e.message;
-    document.body.appendChild(errorDiv);
+    showLoadingError('Failed to build campus: ' + e.message);
     throw e;
   }
 
@@ -328,6 +370,7 @@ const init = async () => {
   scene.fog = new THREE.FogExp2(0x1a2a4a, 0.001);
 
   window.startupLog('Campus built');
+  updateLoading(60, 'Campus built');
 
   renderer.setClearColor(0x1a2a4a);
 
@@ -359,11 +402,15 @@ const init = async () => {
     interactionUI.setPrompt(prompt);
   });
 
+  updateLoading(80, 'Loading character...');
+
   const playerModel = await loadPlayerModel();
   window.startupLog(`Player model loaded: ${isRealModel ? 'GLB' : 'Capsule'}`);
   player = playerModel.model;
   mixer = playerModel.mixer;
   actions = playerModel.actions;
+
+  updateLoading(90, 'Character loaded');
 
   const jumpVelocity = Math.sqrt(2 * GAME_CONFIG.jumpHeight * GAME_CONFIG.gravity);
 
@@ -493,6 +540,14 @@ const init = async () => {
 
   window._firstRenderTime = null;
 
+  loadingTimeout = setTimeout(() => {
+    if (!firstFrameDrawn && !loadingFailed) {
+      showLoadingError('Loading timed out after 20 seconds');
+    }
+  }, 20000);
+
+  renderer.compile(scene, camera);
+
   animate();
 };
 
@@ -531,7 +586,6 @@ const loadPlayerData = async () => {
     offlineIndicator.id = 'offline-indicator';
     offlineIndicator.style.cssText = 'color: #f8d24e; font-size: 12px; margin-top: 4px;';
     offlineIndicator.textContent = 'Offline mode';
-    const hud = document.getElementById('hud');
     if (hud) hud.appendChild(offlineIndicator);
   } else {
     offlineIndicator.style.display = 'block';
@@ -1092,27 +1146,15 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
     showErrorBox(e);
   }
 
-  if (window._firstRenderTime === null) {
-    window._firstRenderTime = performance.now();
-    window.startupLog('First frame rendered');
-  }
-
-  if (window._firstRenderTime === null) {
-    window._firstRenderTime = performance.now();
-  } else {
-    const renderElapsed = (performance.now() - window._firstRenderTime) / 1000;
-    if (renderElapsed >= 3) {
-      const logBox = document.querySelector('[style*="position: fixed; top: 20px; left: 50%"]');
-      if (logBox) {
-        logBox.style.display = 'none';
-      }
+  if (!firstFrameDrawn) {
+    const triangles = renderer.info.render.triangles;
+    if (triangles > 0) {
+      firstFrameDrawn = true;
+      window.startupLog('First frame drawn with ' + triangles + ' triangles');
+      updateLoading(100, 'Ready');
+      if (hud) hud.classList.add('visible');
+      hideLoadingScreen();
     }
-  }
-
-  const elapsed = (performance.now() - startTime) / 1000;
-  if (elapsed >= 3 && triangleCount === 0 && !hasShownEmptySceneError) {
-    hasShownEmptySceneError = true;
-    showErrorBox(new Error(`Scene drew nothing. Player: (${playerPos.x.toFixed(1)}, ${playerPos.y.toFixed(1)}, ${playerPos.z.toFixed(1)}), Camera: (${cameraPos.x.toFixed(1)}, ${cameraPos.y.toFixed(1)}, ${cameraPos.z.toFixed(1)}), Scene children: ${scene.children.length}`));
   }
 };
 

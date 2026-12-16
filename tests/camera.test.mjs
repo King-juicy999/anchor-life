@@ -59,7 +59,7 @@ rig.pitch = THREE.MathUtils.degToRad(85);
 assertTrue(rig.pitch <= THREE.MathUtils.degToRad(80), 'Pitch clamped to max 80 degrees');
 
 rig.pitch = THREE.MathUtils.degToRad(-5);
-assertTrue(rig.pitch >= THREE.MathUtils.degToRad(8), 'Pitch clamped to min 8 degrees');
+assertTrue(rig.pitch >= THREE.MathUtils.degToRad(-45), 'Pitch clamped to min -45 degrees (look up)');
 
 console.log('\n=== Default Pitch Test ===');
 const defaultRig = createCameraRig(THREE, testConfig);
