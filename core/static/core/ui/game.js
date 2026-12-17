@@ -1,3 +1,4 @@
+import { createSky } from './sky.js';
 import * as THREE from 'three';
 import { GAME_CONFIG, CAMPUS_WIDTH } from './config.js';
 import { buildCampus } from '../world/campus.js';
@@ -287,20 +288,6 @@ const init = async () => {
     };
   });
 
-  const ambient = new THREE.AmbientLight(0x404040, 0.3);
-  scene.add(ambient);
-
-  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-  sun.position.set(10, 15, 10);
-  sun.castShadow = true;
-  sun.shadow.mapSize.width = 2048;
-  sun.shadow.mapSize.height = 2048;
-  sun.shadow.camera.left = -campusPerimeter;
-  sun.shadow.camera.right = campusPerimeter;
-  sun.shadow.camera.top = campusPerimeter;
-  sun.shadow.camera.bottom = -campusPerimeter;
-  scene.add(sun);
-
   let campusResult;
   try {
     campusResult = buildCampus(THREE, scene);
@@ -327,6 +314,13 @@ const init = async () => {
   const fogDistance = campusPerimeter * 1.5;
 
   scene.fog = new THREE.FogExp2(0x1a2a4a, 0.001);
+
+  // Add ?hour=21 to the address to preview any time of day
+  const previewHour = new URLSearchParams(window.location.search).get('hour');
+  const sky = createSky(THREE, scene);
+  const updateSky = () => sky.update(previewHour === null ? undefined : Number(previewHour));
+  updateSky();
+  setInterval(updateSky, 30000);
 
   window.startupLog('Campus built');
   window.loadStep(65, 'Campus built');

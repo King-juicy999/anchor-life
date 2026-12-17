@@ -6,7 +6,7 @@ export function buildGate(THREE, kit, data) {
 
   kit.addWall(group, colliders, {
     points: boundary,
-    height: 3,
+    height: 4.5,
     thickness: 1,
     color: '#bfe3e6'
   });
@@ -25,84 +25,61 @@ export function buildGate(THREE, kit, data) {
     }
   }
 
-  const gatehouseX = 39.7;
-  const gatehouseZ = 147;
-  const gatehouseWidth = 4.5;
-  const gatehouseDepth = 4;
-  const gatehouseHeight = 7;
-  const gateColor = kit.material('#bfe3e6');
-  const navyColor = kit.material('#1d2a4d');
-  const blueColor = kit.material('#3fae8c');
+  // Sized from the drone photo: two open lanes, a 4.6 m security post, about 10 m to the top
+  const gx = 39.7;
+  const gz = 147;
+  const teal = '#bfe3e6';
+  const navy = '#1d2a4d';
+  const tall = 1.4;
+  const box = (x, y, z, width, height, depth, color, solid = false) =>
+    kit.addBox(group, colliders, { x, y: y * tall, z, width, height: height * tall, depth, color, solid });
 
-  kit.addBox(group, colliders, {
-    x: gatehouseX,
-    y: gatehouseHeight / 2,
-    z: gatehouseZ,
-    width: gatehouseWidth,
-    height: gatehouseHeight,
-    depth: gatehouseDepth,
-    color: '#bfe3e6',
-    solid: true
-  });
+  box(gx, 1.6, gz, 4.6, 3.2, 3.6, teal, true);
+  box(gx, 3.35, gz, 5.4, 0.3, 4.4, navy);
+  box(gx, 4.15, gz, 4.6, 1.3, 2.6, navy);
+  for (const side of [1, -1]) {
+    for (const dx of [-1.3, 0, 1.3]) box(gx + dx, 1.9, gz + side * 1.82, 1.0, 1.1, 0.06, navy);
+    kit.addSign(group, {
+      text: 'ANCHOR UNIVERSITY', x: gx, y: 4.15 * tall, z: gz + side * 1.33,
+      faces: side > 0 ? '+z' : '-z', width: 4.4, background: navy, color: '#ffffff'
+    });
+  }
 
-  const crestGeo = new THREE.CircleGeometry(1.2, 32);
-  const crestMat = kit.material('#1d2a4d');
-  const crestMesh = new THREE.Mesh(crestGeo, crestMat);
-  crestMesh.position.set(gatehouseX, gatehouseHeight - 1.5, gatehouseZ + gatehouseDepth / 2 + 0.05);
-  crestMesh.rotation.y = 0;
-  group.add(crestMesh);
+  // Flared tower above the sign
+  const profile = [[2.3, 4.8], [1.55, 5.3], [1.15, 6], [0.95, 7.1]].map(([r, y]) => new THREE.Vector2(r, y));
+  const tower = new THREE.Mesh(new THREE.LatheGeometry(profile, 24), kit.material(teal));
+  tower.position.set(gx, 0, gz);
+  tower.scale.set(1, tall, 0.55);
+  tower.castShadow = true;
+  group.add(tower);
+  for (const angle of [-0.7, 0, 0.7, Math.PI - 0.7, Math.PI, Math.PI + 0.7]) {
+    const curve = new THREE.CatmullRomCurve3(profile.map(v =>
+      new THREE.Vector3(Math.sin(angle) * v.x, v.y, Math.cos(angle) * v.x)));
+    const rib = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.09, 6), kit.material(navy));
+    rib.position.copy(tower.position);
+    rib.scale.copy(tower.scale);
+    group.add(rib);
+  }
+  box(gx, 7.25, gz, 2.8, 0.3, 1.6, '#4a3b36');
 
-  kit.addSign(group, {
-    text: 'ANCHOR UNIVERSITY',
-    x: gatehouseX,
-    y: 5,
-    z: 149.1,
-    faces: '+z',
-    width: 6
-  });
+  // Round crest on top
+  const disc = (radius, depth, color) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, 32), kit.material(color));
+    mesh.rotation.x = Math.PI / 2;
+    mesh.position.set(gx, 8.3 * tall, gz);
+    mesh.castShadow = true;
+    group.add(mesh);
+  };
+  disc(1.3, 0.4, teal);
+  disc(0.95, 0.46, '#ffffff');
+  disc(0.6, 0.52, navy);
 
-  const gateLeafWidth = 2.1;
-  const gateLeafHeight = 4;
-  const gateLeafDepth = 0.4;
-
-  kit.addBox(group, colliders, {
-    x: 32.7,
-    y: gateLeafHeight / 2,
-    z: 145,
-    width: gateLeafWidth,
-    height: gateLeafHeight,
-    depth: gateLeafDepth,
-    color: '#1d2a4d',
-    solid: true
-  });
-
-  kit.addBox(group, colliders, {
-    x: 46.8,
-    y: gateLeafHeight / 2,
-    z: 145,
-    width: gateLeafWidth,
-    height: gateLeafHeight,
-    depth: gateLeafDepth,
-    color: '#1d2a4d',
-    solid: true
-  });
-
-  const securityPostWidth = 4;
-  const securityPostDepth = 5;
-  const securityPostHeight = 3;
-  const securityPostX = 30.5;
-  const securityPostZ = 146.5;
-
-  kit.addBox(group, colliders, {
-    x: securityPostX,
-    y: securityPostHeight / 2,
-    z: securityPostZ,
-    width: securityPostWidth,
-    height: securityPostHeight,
-    depth: securityPostDepth,
-    color: '#bfe3e6',
-    solid: true
-  });
+  // Pillars at the wall ends, with the sliding leaves standing open inside the campus
+  for (const x of [32.4, 47]) {
+    box(x, 2, gz - 1, 0.8, 4, 0.8, navy, true);
+    box(x, 1.8, gz - 3.7, 0.25, 3.6, 4.6, navy, true);
+    for (let z = gz - 5.6; z <= gz - 1.8; z += 0.76) box(x, 1.8, z, 0.36, 3.6, 0.12, '#2f4170');
+  }
 
   const roadColor = kit.material('#555555');
   const roadWidth = 4;
@@ -279,6 +256,7 @@ export function buildGate(THREE, kit, data) {
     treeGroup.add(foliageMesh);
 
     treeGroup.position.set(x, 0, z);
+    treeGroup.scale.setScalar(1.4);
     group.add(treeGroup);
   }
 

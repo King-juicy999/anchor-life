@@ -128,12 +128,12 @@ export function createKit(THREE) {
       // Ground floor door 1.6 wide, 2.6 high, 0.5 deep, standing on the ground
       const midX = (best.x1 + best.x2) / 2;
       const midZ = (best.z1 + best.z2) / 2;
-      doorSpecs.push({ x: midX, y: 1.3, z: midZ, rotationY: best.angle });
+      doorSpecs.push({ x: midX, y: 1.7, z: midZ, rotationY: best.angle });
     }
 
     // Add windows as instanced mesh
     if (windows.length > 0) {
-      const winGeo = new THREE.BoxGeometry(1.8, 1.5, 0.4);
+      const winGeo = new THREE.BoxGeometry(1.8, 2.1, 0.4);
       const winCount = windows.length;
       const winMesh = new THREE.InstancedMesh(winGeo, glassColor, winCount);
       const tempQuat = new THREE.Quaternion();
@@ -200,7 +200,7 @@ export function createKit(THREE) {
 
     // Add door(s)
     for (const d of doorSpecs) {
-      const doorGeo = new THREE.BoxGeometry(1.6, 2.6, 0.5);
+      const doorGeo = new THREE.BoxGeometry(2.4, 3.4, 0.5);
       const doorMat = material('#8b4513');
       const doorMesh = new THREE.Mesh(doorGeo, doorMat);
       doorMesh.position.set(d.x, d.y, d.z);
@@ -333,7 +333,7 @@ export function createKit(THREE) {
     return out;
   }
 
-  function addSign(group, { text, x, y, z, width = 6, faces }) {
+  function addSign(group, { text, x, y, z, width = 6, faces, background = '#fffff0', color = '#1a1a2e' }) {
     if (typeof document === 'undefined') return;
 
     const height = width / 4;
@@ -341,9 +341,9 @@ export function createKit(THREE) {
     canvas.width = 512;
     canvas.height = 128;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#fffff0';
+    ctx.fillStyle = background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#1a1a2e';
+    ctx.fillStyle = color;
     ctx.font = 'bold 48px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
