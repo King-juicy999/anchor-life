@@ -7,15 +7,15 @@ export const GAME_CONFIG = {
   // Player model
   player: {
     modelPath: '/static/core/models/player.glb',
-    scale: 1
+    scale: 0.85
   },
 
   // Movement
   moveSpeed: 8,
   sprintMultiplier: 1.8,
-  jumpHeight: 1.3,
+  jumpHeight: 1.1,
   gravity: 25,
-  playerRadius: 0.35,
+  playerRadius: 0.3,
 
   // Camera
   camera: {
@@ -25,7 +25,7 @@ export const GAME_CONFIG = {
     maxDistance: 14,
     defaultDistance: 6,
     zoomSpeed: 0.5,
-    targetOffsetY: 1.5,
+    targetOffsetY: 1.3,
     turnSpeed: 100
   },
 

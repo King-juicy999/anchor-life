@@ -49,6 +49,7 @@ let interactionUI = null;
 let gestureController = null;
 let hutData = null;
 let doorSystem = null;
+const campusDoors = [];
 let doorMesh = null;
 let lastLabelItemName = null;
 
@@ -63,6 +64,11 @@ const handleInteraction = () => {
   if (!interactionSystem || !interactionUI) return;
   const target = interactionSystem.getCurrentTarget();
   if (!target) return;
+
+  if (target.type === 'campus_door') {
+    if (pickupSequenceInstance?.isActive()) return { type: 'already_active' };
+    return interactionSystem.interact('player');
+  }
 
   if (target.type !== 'door' && target.type !== 'pickup') return;
 
@@ -220,9 +226,11 @@ const rebuildObstacles = () => {
   const campusColliders = campus ? campus.colliders || [] : [];
   const hutWallColliders = hutData ? hutData.wallColliders || [] : [];
   const doorCollider = doorSystem ? doorSystem.getCollider() : null;
+  const campusDoorColliders = campusDoors.map(d => d.state.getCollider()).filter(Boolean);
 
   obstacles = [
     ...campusColliders,
+    ...campusDoorColliders,
     ...hutWallColliders,
     ...(doorCollider ? [doorCollider] : []),
     { x: 0, z: -campusHalfSize, width: 350, depth: 10 },
@@ -364,7 +372,7 @@ const init = async () => {
   const jumpVelocity = Math.sqrt(2 * GAME_CONFIG.jumpHeight * GAME_CONFIG.gravity);
 
   if (player) {
-    player.scale.set(1, 1, 1);
+    player.scale.setScalar(GAME_CONFIG.player.scale);
     player.position.copy(campusResult.spawnPoint);
     player.position.y = 0;
     player.rotation.set(0, 0, 0);
@@ -437,6 +445,47 @@ const init = async () => {
     }
   });
 
+  // Doors on campus buildings (the Law Faculty entrance)
+  for (const handle of campusResult.doors || []) {
+    const state = createDoor({
+      id: handle.id,
+      position: { x: handle.x, z: handle.z },
+      width: handle.width,
+      height: handle.height,
+      depth: 0.8
+    });
+    const baseCollider = state.getCollider;
+    const alongX = Math.abs(handle.nx) < Math.abs(handle.nz);
+    state.getCollider = () => (baseCollider() ? {
+      x: handle.x,
+      z: handle.z,
+      width: alongX ? handle.width : 0.8,
+      depth: alongX ? 0.8 : handle.width,
+      height: handle.height
+    } : null);
+    campusDoors.push({ state, handle });
+
+    interactionSystem.registerInteractable(handle.id, {
+      type: 'campus_door',
+      position: { x: handle.x, z: handle.z },
+      interactionRadius: handle.width / 2 + 2.5,
+      cone: 170,
+      getPrompt: () => (state.state === 'closed' || state.state === 'closing' ? 'Press F to open the door' : 'Press F to close the door'),
+      canInteract: () => ({ ok: true, reason: null }),
+      onInteract: (actor) => {
+        state.toggle();
+        return {
+          type: 'door_toggle',
+          actorId: actor.id,
+          targetId: handle.id,
+          action: state.state === 'closed' || state.state === 'closing' ? 'open' : 'close',
+          data: { state: state.state },
+          time: Date.now()
+        };
+      }
+    });
+  }
+
   for (const item of pickupItems) {
     if (item.id && item.mesh) {
       scene.add(item.mesh);
@@ -463,6 +512,11 @@ const init = async () => {
   }
 
   rebuildObstacles();
+
+  // Used by browser tests: add ?debug to the address
+  if (new URLSearchParams(window.location.search).has('debug')) {
+    window.__debug = { get player() { return player; }, get obstacles() { return obstacles; }, campusDoors, interactionSystem };
+  }
 
   if (hudName && hudMoney && playerData) {
     hudName.textContent = playerData.name || 'Player';
@@ -1074,6 +1128,28 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
       if (prevState !== doorSystem.state) {
         rebuildObstacles();
         invalidateGrid();
+      }
+    }
+
+    for (const { state, handle } of campusDoors) {
+      const prevState = state.state;
+      state.update(delta);
+      const swing = state.doorAngle * handle.s;
+      handle.leftPivot.rotation.y = swing;
+      handle.rightPivot.rotation.y = -swing;
+      if (prevState !== state.state) {
+        rebuildObstacles();
+        invalidateGrid();
+      }
+    }
+
+    // Hide ceilings and roofs while the player is inside, so the camera can see down into the rooms
+    if (player && campus && campus.cutaways) {
+      for (const cut of campus.cutaways) {
+        const b = cut.bounds;
+        const inside = player.position.x > b.minX && player.position.x < b.maxX &&
+          player.position.z > b.minZ && player.position.z < b.maxZ;
+        for (const mesh of cut.meshes) mesh.visible = !inside;
       }
     }
 

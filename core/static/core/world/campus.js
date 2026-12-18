@@ -39,5 +39,9 @@ export function buildCampus(THREE, scene) {
 
   const spawnPoint = new THREE.Vector3(42.8, 0.85, 135);
 
-  return { spawnPoint, colliders, landmarks: allLandmarks };
+  return {
+    spawnPoint, colliders, landmarks: allLandmarks,
+    doors: faculty.doors || [],
+    cutaways: faculty.cutaway ? [faculty.cutaway] : []
+  };
 }

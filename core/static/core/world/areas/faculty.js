@@ -1,3 +1,5 @@
+import { buildLawInterior } from './lawInterior.js';
+
 export function buildFaculty(THREE, kit, data) {
     const floorHeight = data.floorHeight;
     const buildings = data.buildings;
@@ -11,7 +13,7 @@ export function buildFaculty(THREE, kit, data) {
     const facultyGroup = new THREE.Group();
     const colliders = [];
 
-    kit.addBuilding(
+    const built = kit.addBuilding(
         facultyGroup,
         colliders,
         {
@@ -20,25 +22,38 @@ export function buildFaculty(THREE, kit, data) {
             floors: facultyData.floors,
             floorHeight: floorHeight,
             wall: facultyData.wall,
-            roof: facultyData.roof
+            roof: facultyData.roof,
+            // Grand entrance of the Faculty of Law (Block A), where its sign is
+            doors: [{ id: 'law_door', x: 22, z: 142, width: 6, height: 5.5 }]
         }
     );
+
+    // The ground floor of Block A (the Faculty of Law) is hollow, so remove its solid footprint
+    // and add the real walls, rooms and furniture instead
+    for (let i = colliders.length - 1; i >= 0; i--) {
+        if (colliders[i].z > 132 && colliders[i].z < 152) colliders.splice(i, 1);
+    }
+    const interior = buildLawInterior(THREE, kit);
+    facultyGroup.add(interior.group);
+    colliders.push(...interior.colliders);
 
     if (data.signs) {
         for (const sign of data.signs) {
             if (sign.faces === '+x') {
+                const isLaw = sign.text.startsWith('BLOCK A');
                 kit.addSign(facultyGroup, {
                     text: sign.text,
-                    x: sign.x,
-                    y: 4,
-                    z: sign.z,
-                    faces: sign.faces
+                    x: isLaw ? 22.25 : sign.x,
+                    y: isLaw ? 9.2 : 4,
+                    z: isLaw ? 142 : sign.z,
+                    faces: sign.faces,
+                    width: isLaw ? 11 : 6
                 });
             }
         }
     }
 
-    const landmarks = [];
+    const landmarks = [...interior.landmarks];
     if (data.signs) {
         for (const sign of data.signs) {
             if (sign.faces === '+x') {
@@ -76,7 +91,7 @@ export function buildFaculty(THREE, kit, data) {
 
     const blockSigns = data.signs.filter(s => s.faces === '+x');
 
-    for (const sign of blockSigns) {
+    for (const sign of blockSigns.filter(s => !s.text.startsWith('BLOCK A'))) {
         const stepCount = 3;
         const stepDepth = 0.3;
 
@@ -101,6 +116,8 @@ export function buildFaculty(THREE, kit, data) {
     return {
         group: facultyGroup,
         colliders,
-        landmarks
+        landmarks,
+        doors: built.doors,
+        cutaway: { bounds: interior.cutaway.bounds, meshes: [...interior.cutaway.meshes, built.roofMesh] }
     };
 }

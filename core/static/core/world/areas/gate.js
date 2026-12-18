@@ -6,7 +6,7 @@ export function buildGate(THREE, kit, data) {
 
   kit.addWall(group, colliders, {
     points: boundary,
-    height: 4.5,
+    height: 8,
     thickness: 1,
     color: '#bfe3e6'
   });
@@ -30,7 +30,7 @@ export function buildGate(THREE, kit, data) {
   const gz = 147;
   const teal = '#bfe3e6';
   const navy = '#1d2a4d';
-  const tall = 1.4;
+  const tall = 2.1;
   const box = (x, y, z, width, height, depth, color, solid = false) =>
     kit.addBox(group, colliders, { x, y: y * tall, z, width, height: height * tall, depth, color, solid });
 
@@ -76,9 +76,11 @@ export function buildGate(THREE, kit, data) {
 
   // Pillars at the wall ends, with the sliding leaves standing open inside the campus
   for (const x of [32.4, 47]) {
+    const away = x < gx ? -1 : 1;
+    const leafZ = gz - 1.9;
     box(x, 2, gz - 1, 0.8, 4, 0.8, navy, true);
-    box(x, 1.8, gz - 3.7, 0.25, 3.6, 4.6, navy, true);
-    for (let z = gz - 5.6; z <= gz - 1.8; z += 0.76) box(x, 1.8, z, 0.36, 3.6, 0.12, '#2f4170');
+    box(x + away * 2.6, 1.8, leafZ, 4.6, 3.6, 0.25, navy, true);
+    for (let i = 0; i < 6; i++) box(x + away * (0.8 + i * 0.76), 1.8, leafZ, 0.12, 3.6, 0.36, '#2f4170');
   }
 
   const roadColor = kit.material('#555555');
@@ -256,7 +258,7 @@ export function buildGate(THREE, kit, data) {
     treeGroup.add(foliageMesh);
 
     treeGroup.position.set(x, 0, z);
-    treeGroup.scale.setScalar(1.4);
+    treeGroup.scale.setScalar(2);
     group.add(treeGroup);
   }
 
