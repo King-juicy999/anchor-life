@@ -1,6 +1,6 @@
 // Test hut building - 8x8 hut at x=53, z=111, door facing -z (toward campus interior)
 
-import { WORLD_SCALE } from '../core/static/core/ui/config.js';
+import { WORLD_SCALE } from '../ui/config.js';
 
 const buildTestHut = (THREE, scene, config) => {
   const spawnPoint = { x: 0, z: 145 * WORLD_SCALE };
@@ -73,7 +73,7 @@ const buildTestHut = (THREE, scene, config) => {
     position: { x: hutX + doorLocalX, z: frontWallZ, y: 1 },
     width: doorWidth,
     height: hutHeight - 0.5,
-    depth: wallThickness,
+    depth: 0.8 * WORLD_SCALE,
     rotationY: 0
   };
 

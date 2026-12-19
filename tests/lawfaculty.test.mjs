@@ -6,6 +6,7 @@ import { isBlocked, buildGrid, initPathfinding } from '../core/static/core/ui/pa
 
 initPathfinding(THREE);
 const half = CAMPUS_WIDTH / 2;
+const halfScaled = half * WORLD_SCALE;
 const scene = { children: [], add(c) { this.children.push(c); } };
 const campus = buildCampus(THREE, scene);
 const door = campus.doors.find(d => d.id === 'law_door');
@@ -26,14 +27,16 @@ const edges = [
   { x: 0, z: -half, width: CAMPUS_WIDTH, depth: 10 }, { x: 0, z: half, width: CAMPUS_WIDTH, depth: 10 },
   { x: -half, z: 0, width: 10, depth: CAMPUS_WIDTH }, { x: half, z: 0, width: 10, depth: CAMPUS_WIDTH }
 ];
-const closedDoor = { x: door.x, z: door.z, width: 0.8, depth: door.width, height: door.height };
-const openObstacles = [...campus.colliders, ...edges];
-const closedObstacles = [...campus.colliders, closedDoor, ...edges];
+const DOOR_THICKNESS = 0.8 * WORLD_SCALE;
+const closedDoor = { x: door.x, z: door.z, width: DOOR_THICKNESS, depth: door.width, height: door.height };
+const scaledColliders = campus.colliders.map(c => ({ x: c.x * WORLD_SCALE, z: c.z * WORLD_SCALE, width: c.width * WORLD_SCALE, depth: c.depth * WORLD_SCALE, height: c.height }));
+const openObstacles = [...scaledColliders, ...edges.map(e => ({ x: e.x * WORLD_SCALE, z: e.z * WORLD_SCALE, width: e.width * WORLD_SCALE, depth: e.depth * WORLD_SCALE }))];
+const closedObstacles = [...scaledColliders, closedDoor, ...edges.map(e => ({ x: e.x * WORLD_SCALE, z: e.z * WORLD_SCALE, width: e.width * WORLD_SCALE, depth: e.depth * WORLD_SCALE }))];
 
 // Flood fill over the same walkable grid the game uses, so thin walls count as walls
 const reaches = (from, to, obstacles) => {
-  const grid = buildGrid(half, obstacles);
-  const cell = ([x, z]) => [Math.floor(z + half), Math.floor(x + half)];
+  const grid = buildGrid(halfScaled, obstacles);
+  const cell = ([x, z]) => [Math.floor(z + halfScaled), Math.floor(x + halfScaled)];
   const [r0, c0] = cell(from);
   const [r1, c1] = cell(to);
   if (!grid[r0][c0].walkable || !grid[r1][c1].walkable) return false;
@@ -60,11 +63,11 @@ const spots = {
   'corridor west end': [-34 * WORLD_SCALE, 142 * WORLD_SCALE]
 };
 for (const r of LAW_ROOMS) {
-  const wallZ = (r.north ? LAW_FLOOR_PLAN.corridor.minZ : LAW_FLOOR_PLAN.corridor.maxZ) * WORLD_SCALE;
+  const wallZ = r.north ? LAW_FLOOR_PLAN.corridor.minZ : LAW_FLOOR_PLAN.corridor.maxZ;
   const dir = r.north ? 1 : -1;
-  const farFace = r.north ? LAW_FLOOR_PLAN.minZ * WORLD_SCALE + 0.2 : LAW_FLOOR_PLAN.maxZ * WORLD_SCALE - 0.2;
-  spots[`${r.name} doorway`] = [r.cx * WORLD_SCALE, wallZ - dir * 1.5];
-  spots[`${r.name} back of the room`] = [r.cx * WORLD_SCALE + 1.8, farFace + dir * 2.4];
+  const farFace = r.north ? LAW_FLOOR_PLAN.minZ + 0.2 : LAW_FLOOR_PLAN.maxZ - 0.2;
+  spots[`${r.name} doorway`] = [r.cx * WORLD_SCALE, (wallZ - dir * 1.5) * WORLD_SCALE];
+  spots[`${r.name} back of the room`] = [(r.cx + 1.8) * WORLD_SCALE, (farFace + dir * 2.4) * WORLD_SCALE];
 }
 for (const [name, spot] of Object.entries(spots)) {
   report(!isBlocked(new THREE.Vector3(spot[0], 0, spot[1]), openObstacles), `${name} is a free spot to stand`);
@@ -72,8 +75,8 @@ for (const [name, spot] of Object.entries(spots)) {
   report(!reaches([30 * WORLD_SCALE, 142 * WORLD_SCALE], spot, closedObstacles), `${name} cannot be reached with the door closed`);
 }
 report(LAW_ROOMS.length === 8, 'The ground floor has eight offices');
-report(isBlocked(new THREE.Vector3(33, 0, 202.5), openObstacles), 'The east wall beside the door is solid');
-report(isBlocked(new THREE.Vector3(-23.25, 0, 202.5), openObstacles), 'The wall between two rooms is solid');
+report(isBlocked(new THREE.Vector3(33, 0, 199), openObstacles), 'The east wall beside the door is solid');
+report(isBlocked(new THREE.Vector3(-23.25 * WORLD_SCALE, 0, 135 * WORLD_SCALE), openObstacles), 'The wall between two rooms is solid');
 report(!isBlocked(new THREE.Vector3(-13 * WORLD_SCALE, 0, 142 * WORLD_SCALE), openObstacles), 'The corridor is open');
 
 console.log(`\nResults: ${passed}/${passed + failed} tests passed`);

@@ -1,6 +1,6 @@
 import { createSky } from './sky.js';
 import * as THREE from 'three';
-import { GAME_CONFIG, CAMPUS_WIDTH } from './config.js';
+import { GAME_CONFIG, CAMPUS_WIDTH, WORLD_SCALE } from './config.js';
 import { buildCampus } from '../world/campus.js';
 import { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding, invalidateGrid } from './pathfinding.js';
 import { createCameraRig } from './cameraRig.js';
@@ -446,21 +446,22 @@ const init = async () => {
   });
 
   // Doors on campus buildings (the Law Faculty entrance)
+  const DOOR_THICKNESS = 0.8 * WORLD_SCALE;
   for (const handle of campusResult.doors || []) {
     const state = createDoor({
       id: handle.id,
       position: { x: handle.x, z: handle.z },
       width: handle.width,
       height: handle.height,
-      depth: 0.8
+      depth: DOOR_THICKNESS
     });
     const baseCollider = state.getCollider;
     const alongX = Math.abs(handle.nx) < Math.abs(handle.nz);
     state.getCollider = () => (baseCollider() ? {
       x: handle.x,
       z: handle.z,
-      width: alongX ? handle.width : 0.8,
-      depth: alongX ? 0.8 : handle.width,
+      width: alongX ? handle.width : DOOR_THICKNESS,
+      depth: alongX ? DOOR_THICKNESS : handle.width,
       height: handle.height
     } : null);
     campusDoors.push({ state, handle });

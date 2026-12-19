@@ -560,6 +560,12 @@ for (let i = 0; i < 32; i++) {
 assertTrue(doorTest15.openAmount === 1, 'door openAmount is 1 when fully open');
 assertTrue(doorTest15.doorAngle > 0, 'doorAngle is nonzero when fully open');
 
+doorTest15.close();
+for (let i = 0; i < 32; i++) {
+  doorTest15.update(1 / 60);
+}
+assertTrue(doorTest15.openAmount === 0, 'door openAmount is 0 when fully closed');
+
 // ========== TEST 16: Door within radius is selected with correct facing ==========
 console.log('\n=== TEST 16: Door within radius is selected with correct facing ===');
 
@@ -592,7 +598,7 @@ console.log('\n=== TEST 17: Hut geometry and colliders ===');
 const scene16 = new THREE.Scene();
 
 const campusResult = buildCampus(THREE, scene16);
-const hutData = buildTestHut(THREE, scene16, { interaction: { doorRadius: 2.2, pickupRadius: 2.5 } });
+const hutData = buildTestHut(THREE, scene16);
 
 const spawnPoint = campusResult.spawnPoint;
 
@@ -662,14 +668,15 @@ assertFalse(distToSpawn < 3 + 4, 'Hut footprint does not overlap spawn point');
 const spawnInsideHut = Math.abs(spawnPoint.x - hutX) < hutWidthScaled / 2 && Math.abs(spawnPoint.z - hutZ) < hutDepthScaled / 2;
 assertFalse(spawnInsideHut, 'Spawn is not inside the hut');
 
-// Check pickups marked as outside are outside hut footprint and within 2.5 units of door
+// Check pickups marked as outside are outside hut footprint and within pickupRadius units of door
 const doorPos = hutData.doorSpec.position;
+const pickupRadius = GAME_CONFIG.interaction.pickupRadius;
 for (const pickup of hutData.pickups) {
   const distToDoor = Math.sqrt(Math.pow(pickup.position.x - doorPos.x, 2) + Math.pow(pickup.position.z - doorPos.z, 2));
   const inHut = Math.abs(pickup.position.x - hutX) < hutWidthScaled / 2 && Math.abs(pickup.position.z - hutZ) < hutDepthScaled / 2;
 
   if (pickup.id === 'student_id' || pickup.id === 'phone') {
-    assertTrue(distToDoor < 2.5, `Outside pickup ${pickup.id} is within 2.5 units of door`);
+    assertTrue(distToDoor < pickupRadius, `Outside pickup ${pickup.id} is within ${pickupRadius} units of door`);
     assertFalse(inHut, `Outside pickup ${pickup.id} is not inside hut footprint`);
   } else if (pickup.id === 'notebook' || pickup.id === 'water_bottle') {
     assertTrue(inHut, `Inside pickup ${pickup.id} is inside hut footprint`);
@@ -698,7 +705,7 @@ const doorTest = createDoor({
   position: { x: hutX, z: doorZ },
   width: doorWidth,
   height: 3,
-  depth: 0.5
+  depth: 0.8 * WORLD_SCALE
 });
 
 doorTest.close();

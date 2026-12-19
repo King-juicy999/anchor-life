@@ -1,3 +1,5 @@
+import { WORLD_SCALE } from './config.js';
+
 const createActionSequence = (options = {}) => {
   const config = {
     approachSpeed: options.approachSpeed || 3,
@@ -297,10 +299,10 @@ const createDoorSequence = () => {
     const isOutside = playerPos.z < doorZ;
 
     const walkTarget = {
-      x: doorX + 0.6,
-      z: isOutside ? doorZ - 1.3 : doorZ + 1.3
+      x: doorX + 0.6 * WORLD_SCALE,
+      z: isOutside ? doorZ - 1.3 * WORLD_SCALE : doorZ + 1.3 * WORLD_SCALE
     };
-    const facePos = { x: doorX + 0.6, z: doorZ };
+    const facePos = { x: doorX + 0.6 * WORLD_SCALE, z: doorZ };
 
     const mockItem = {
       type: 'door',

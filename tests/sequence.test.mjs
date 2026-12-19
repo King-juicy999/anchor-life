@@ -179,7 +179,11 @@ const playerModel3 = new THREE.Group();
 playerModel3.position.set(25 * WORLD_SCALE, 0, 137.6 * WORLD_SCALE);
 
 toggleCallCount = 0;
-doorSequence3.start(playerModel3, gestureController3, [], { position: { x: 25 * WORLD_SCALE, z: 136.15 * WORLD_SCALE }, toggle: () => {} });
+const doorSpec3 = {
+  position: { x: 25 * WORLD_SCALE, z: 136.15 * WORLD_SCALE },
+  toggle: () => { toggleCallCount++; }
+};
+doorSequence3.start(playerModel3, gestureController3, [], doorSpec3);
 
 time = 0;
 while (!doorSequence3.isFinished() && time < maxTime) {
