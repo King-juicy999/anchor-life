@@ -11,7 +11,7 @@ export function buildGate(THREE, kit, data) {
     color: '#bfe3e6'
   });
 
-  const gateGap = { xMin: 32.5, xMax: 47, zMin: 143, zMax: 153 };
+  const gateGap = { xMin: 32.5, xMax: 47, zMin: 178, zMax: 186 };
 
   for (let i = group.children.length - 1; i >= 0; i--) {
     const child = group.children[i];
@@ -90,35 +90,35 @@ export function buildGate(THREE, kit, data) {
   const foliageRadius = 1.2;
   const treeTrunkColor = kit.material('#8b4513');
   const treeFoliageColor = kit.material('#228b22');
+  const addTree = (x, z, scale = 1) => {
+    const treeGroup = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(trunkDiameter / 2, trunkDiameter / 2, treeHeight, 6), treeTrunkColor);
+    trunk.castShadow = true;
+    trunk.position.set(0, treeHeight / 2, 0);
+    treeGroup.add(trunk);
+    const foliageGeo = new THREE.SphereGeometry(foliageRadius, 12, 12);
+    foliageGeo.scale(1, 1.5, 1);
+    const foliage = new THREE.Mesh(foliageGeo, treeFoliageColor);
+    foliage.castShadow = true;
+    foliage.position.set(0, treeHeight + 1, 0);
+    treeGroup.add(foliage);
+    treeGroup.position.set(x, 0, z);
+    treeGroup.scale.setScalar(scale);
+    group.add(treeGroup);
+    colliders.push({ x, z, width: trunkDiameter * 2 * scale, depth: trunkDiameter * 2 * scale, height: treeHeight * scale });
+  };
 
-  const treeCollider = (x, z) => ({ x, z, width: trunkDiameter * 2, depth: trunkDiameter * 2, height: treeHeight });
+  // Trees at the corners of the plaza
+  for (const [x, z] of [[plazaXMin + 1, plazaZMin - 1.5], [plazaXMax - 1, plazaZMin - 1.5], [plazaXMin + 1, plazaZMax + 1.5], [plazaXMax - 1, plazaZMax + 1.5]]) addTree(x, z, 1.3);
 
-  for (let row = 0; row < 2; row++) {
-    const basePathX = plazaXMin - 2;
-    const pathZ = plazaZMax + 5 + row * 8;
-    for (let i = 0; i < 3; i++) {
-      const treeGroup = new THREE.Group();
-
-      const trunkGeo = new THREE.CylinderGeometry(trunkDiameter / 2, trunkDiameter / 2, treeHeight, 6);
-      const trunkMesh = new THREE.Mesh(trunkGeo, treeTrunkColor);
-      trunkMesh.castShadow = true;
-      trunkMesh.position.set(0, treeHeight / 2, 0);
-      treeGroup.add(trunkMesh);
-
-      const foliageGeo = new THREE.SphereGeometry(foliageRadius, 12, 12);
-      foliageGeo.scale(1, 1.5, 1);
-      const foliageMesh = new THREE.Mesh(foliageGeo, treeFoliageColor);
-      foliageMesh.castShadow = true;
-      foliageMesh.position.set(0, treeHeight + 1, 0);
-      treeGroup.add(foliageMesh);
-
-      treeGroup.position.set(basePathX + i * 6 + row * 3, 0, pathZ);
-      treeGroup.scale.setScalar(1);
-      group.add(treeGroup);
-
-      colliders.push(treeCollider(treeGroup.position.x, treeGroup.position.z));
-    }
+  // The entrance avenue: trees along both walls and a planted strip between the two lanes
+  for (let z = 156; z <= 176; z += 6) {
+    addTree(30.4, z, 1.3);
+    addTree(49.6, z, 1.3);
   }
+  const median = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.7, 24), hedgeColor);
+  median.position.set(39.7, 0.35, 163);
+  group.add(median);
 
   const benchGeo = new THREE.BoxGeometry(1.2, 0.3, 0.4);
   const benchMesh1 = new THREE.Mesh(benchGeo, benchColor);
@@ -137,18 +137,30 @@ export function buildGate(THREE, kit, data) {
   const flagpoleGeo = new THREE.CylinderGeometry(0.1, 0.1, flagpoleHeight, 8);
   const flagpoleMesh = new THREE.Mesh(flagpoleGeo, flagpoleColor);
   flagpoleMesh.castShadow = true;
-  flagpoleMesh.position.set(plazaXMin + 5, flagpoleHeight / 2, plazaZMax - 6);
+  flagpoleMesh.position.set(plazaXMax - 1, flagpoleHeight / 2, plazaZMin + 1.5);
   group.add(flagpoleMesh);
-  colliders.push({ x: plazaXMin + 5, z: plazaZMax - 6, width: 0.2, depth: 0.2, height: flagpoleHeight });
+  colliders.push({ x: plazaXMax - 1, z: plazaZMin + 1.5, width: 0.2, depth: 0.2, height: flagpoleHeight });
 
-  const wallBoundaryX = 34.77;
-
-  for (const x of [32.4, wallBoundaryX]) {
-    const away = x < gx ? -1 : 1;
+  // Pillars at both sides of the opening, with the right leaf folded back and the left leaf along the boundary wall below the plaza
+  box(32.4, 2, gz - 1, 0.8, 4, 0.8, navy, true);
+  // Right leaf at x = 47 pillar
+  {
+    const x = 47;
+    const away = 1;
     const leafZ = gz - 1.9;
     box(x, 2, gz - 1, 0.8, 4, 0.8, navy, true);
-    box(x + away * 2.6, 1.8, leafZ, 4.6, 3.6, 0.25, navy, true);
-    for (let i = 0; i < 6; i++) box(x + away * (0.8 + i * 0.76), 1.8, leafZ, 0.12, 3.6, 0.36, '#2f4170');
+    box(x + away * 2.2, 1.8, leafZ, 4.0, 3.6, 0.25, navy, true);
+    for (let i = 0; i < 5; i++) box(x + away * (0.8 + i * 0.76), 1.8, leafZ, 0.12, 3.6, 0.36, '#2f4170');
+  }
+  // Left pillar at x = 32.4, and left leaf along the boundary wall below plaza (z < 136)
+  {
+    // Boundary wall near Law Faculty: from (34.77, 146.37) through (31.51, 148.45)
+    // Leaf at z=135.4 (0.6 below plazaZMin=136), outside plaza and clear of gate lanes
+    // Positioned at x=30.0: leaf spans x 28.0-32.0, clearly clear of gate lanes at x 32.5-47
+    const leafZ = 135.4;
+    const leafCenterX = 30.0;
+    box(leafCenterX, 1.8, leafZ, 4.0, 3.6, 0.25, navy, true);
+    for (let i = 0; i < 5; i++) box(leafCenterX - 1.4 + i * 0.7, 1.8, leafZ, 0.36, 3.6, 0.12, '#2f4170');
   }
 
   box(gx, 1.6, gz, 4.6, 3.2, 3.6, teal, true);
@@ -160,16 +172,6 @@ export function buildGate(THREE, kit, data) {
       text: 'ANCHOR UNIVERSITY', x: gx, y: 4.15 * tall, z: gz + side * 1.33,
       faces: side > 0 ? '+z' : '-z', width: 4.4, background: navy, color: '#ffffff'
     });
-  }
-
-  box(32.4, 2, gz - 1, 0.8, 4, 0.8, navy, true);
-  box(wallBoundaryX, 2, gz - 1, 0.8, 4, 0.8, navy, true);
-
-  const leafZ = gz - 1.9;
-  for (const x of [32.4, wallBoundaryX]) {
-    const away = x < gx ? -1 : 1;
-    box(x + away * 2.6, 1.8, leafZ, 4.6, 3.6, 0.25, navy, true);
-    for (let i = 0; i < 6; i++) box(x + away * (0.8 + i * 0.76), 1.8, leafZ, 0.12, 3.6, 0.36, '#2f4170');
   }
 
   const profile = [[2.3, 4.8], [1.55, 5.3], [1.15, 6], [0.95, 7.1]].map(([r, y]) => new THREE.Vector2(r, y));
@@ -379,7 +381,7 @@ export function buildGate(THREE, kit, data) {
     group.add(treeGroup);
   }
 
-  landmarks.push({ name: 'Main Gate', x: 44.4, z: 141 });
+  landmarks.push({ name: 'Main Gate', x: 44.4, z: 176 });
   landmarks.push({ name: 'Sports Area', x: 66, z: 130 });
   landmarks.push({ name: 'Law Faculty', x: 22, z: 142 });
 

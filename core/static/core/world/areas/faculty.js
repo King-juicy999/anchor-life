@@ -43,8 +43,8 @@ export function buildFaculty(THREE, kit, data) {
                 const isLaw = sign.text.startsWith('BLOCK A');
                 kit.addSign(facultyGroup, {
                     text: sign.text,
-                    x: isLaw ? 22.25 : sign.x,
-                    y: isLaw ? 9.2 : 4,
+                    x: isLaw ? 22.7 : sign.x,
+                    y: isLaw ? 11 : 4,
                     z: isLaw ? 142 : sign.z,
                     faces: sign.faces,
                     width: isLaw ? 11 : 6

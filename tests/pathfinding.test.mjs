@@ -112,14 +112,14 @@ const runTests = () => {
 
   console.log('\n=== Lane Block Tests ===');
 
-  const lane1 = { x: 35 * WORLD_SCALE, z: 147 * WORLD_SCALE, width: 2 * WORLD_SCALE, depth: 5 * WORLD_SCALE };
-  const lane2 = { x: 44.4 * WORLD_SCALE, z: 147 * WORLD_SCALE, width: 2 * WORLD_SCALE, depth: 5 * WORLD_SCALE };
+  const lane1 = { x: 35 * WORLD_SCALE, z: 182 * WORLD_SCALE, width: 2 * WORLD_SCALE, depth: 5 * WORLD_SCALE };
+  const lane2 = { x: 44.4 * WORLD_SCALE, z: 182 * WORLD_SCALE, width: 2 * WORLD_SCALE, depth: 5 * WORLD_SCALE };
 
   const lane1Blocked = isBlocked(new THREE.Vector3(lane1.x, 0, lane1.z), obstacles);
   const lane2Blocked = isBlocked(new THREE.Vector3(lane2.x, 0, lane2.z), obstacles);
 
-  report(!lane1Blocked, `Lane at x=35, z=147 is not blocked`);
-  report(!lane2Blocked, `Lane at x=44.4, z=147 is not blocked`);
+  report(!lane1Blocked, `Lane at x=35, z=182 is not blocked`);
+  report(!lane2Blocked, `Lane at x=44.4, z=182 is not blocked`);
 
   console.log(`\nResults: ${passed}/${passed + failed} tests passed`);
 

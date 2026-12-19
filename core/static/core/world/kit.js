@@ -58,6 +58,142 @@ export function createKit(THREE) {
     return { id, x: best.px, z: best.pz, nx, nz, angle: best.angle, width, height, edge: best.edge, t: best.t, len: best.len };
   }
 
+  // Details seen on the real faculty and hostel blocks: white bands at every floor, recessed
+  // balconies with railings, white window frames with bars, and water tanks on the roof.
+  function addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ }) {
+    const white = material('#f6f5f0');
+    const recessColor = material('#2b303b');
+    const tankColor = material('#8a8f8c');
+    const rings = [points, ...(holes || [])];
+    const height = floors * floorHeight;
+
+    const isInside = (x, z) => {
+      let inside = false;
+      for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+        const [xi, zi] = points[i];
+        const [xj, zj] = points[j];
+        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+      }
+      return inside;
+    };
+
+    const bands = [];
+    const frames = [];
+    const bars = [];
+    const recesses = [];
+    const slabs = [];
+    const rails = [];
+    const posts = [];
+
+    rings.forEach((ring, ringIndex) => {
+      for (let j = 0; j < ring.length - 1; j++) {
+        const [x1, z1] = ring[j];
+        const [x2, z2] = ring[j + 1];
+        const w = Math.hypot(x2 - x1, z2 - z1);
+        if (w < 2) continue;
+        const angle = -Math.atan2(z2 - z1, x2 - x1);
+        const ux = (x2 - x1) / w;
+        const uz = (z2 - z1) / w;
+        const mx = (x1 + x2) / 2;
+        const mz = (z1 + z2) / 2;
+        // Which way is outside this wall? Only the outer ring carries balconies
+        let nx = -uz;
+        let nz = ux;
+        if (isInside(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; }
+        const door = ringIndex === 0 ? customDoors.find(d => d.edge === j) : null;
+        const at = t => [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t];
+
+        // Floor bands, skipping the doorway
+        const spans = [[0, 1]];
+        if (door) {
+          const half = (door.width / 2 + 0.5) / w;
+          spans.length = 0;
+          if (door.t - half > 0) spans.push([0, door.t - half]);
+          if (door.t + half < 1) spans.push([door.t + half, 1]);
+        }
+        for (let f = 1; f <= floors; f++) {
+          for (const [ta, tb] of spans) {
+            const [ax, az] = at(ta);
+            const [bx, bz] = at(tb);
+            bands.push({ x: (ax + bx) / 2, y: f * floorHeight - 0.2, z: (az + bz) / 2, length: Math.hypot(bx - ax, bz - az) + 0.2, angle, thick: f === floors ? 0.7 : 0.4 });
+          }
+        }
+
+        // Window frames and bars, at the same places as the windows
+        const winCount = Math.max(1, Math.floor(w / 4.6));
+        for (let f = 0; f < floors; f++) {
+          for (let wi = 0; wi < winCount; wi++) {
+            const t = (wi + 0.5) / winCount;
+            const [wx, wz] = at(t);
+            if (f === 0 && doorMidX !== null && Math.hypot(wx - doorMidX, wz - doorMidZ) < 2) continue;
+            if (f === 0 && customDoors.some(d => Math.hypot(wx - d.x, wz - d.z) < d.width / 2 + 1.8)) continue;
+            const y = f * floorHeight + floorHeight / 2;
+            frames.push({ x: wx, y, z: wz, angle });
+            // Every third window on an upper floor of a long outer wall becomes a balcony
+            if (ringIndex === 0 && !door && f >= 1 && w >= 14 && wi % 3 === 1) {
+              recesses.push({ x: wx + nx * 0.12, y, z: wz + nz * 0.12, angle });
+              slabs.push({ x: wx + nx * 0.7, y: f * floorHeight + 0.1, z: wz + nz * 0.7, angle });
+              rails.push({ x: wx + nx * 1.25, y: f * floorHeight + 1.1, z: wz + nz * 1.25, angle });
+              for (const dx of [-1.6, -0.8, 0, 0.8, 1.6]) {
+                posts.push({ x: wx + ux * dx + nx * 1.25, y: f * floorHeight + 0.65, z: wz + uz * dx + nz * 1.25, angle });
+              }
+            }
+          }
+        }
+      }
+    });
+
+    const place = (geo, mat, items, build) => {
+      if (!items.length) return;
+      const mesh = new THREE.InstancedMesh(geo, mat, items.length);
+      const q = new THREE.Quaternion();
+      const up = new THREE.Vector3(0, 1, 0);
+      items.forEach((it, i) => {
+        q.setFromAxisAngle(up, it.angle);
+        const [px, py, pz, sx, sy, sz] = build(it);
+        mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(px, py, pz), q, new THREE.Vector3(sx, sy, sz)));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      mesh.castShadow = true;
+      group.add(mesh);
+    };
+    const unit = new THREE.BoxGeometry(1, 1, 1);
+    place(unit, white, bands, b => [b.x, b.y, b.z, b.length, 0.4, 0.5 + b.thick]);
+    place(unit, white, frames, f => [f.x, f.y, f.z, 2.75, 3.35, 0.28]);
+    place(unit, white, frames, f => [f.x, f.y, f.z, 0.1, 3, 0.47]);
+    place(unit, white, frames, f => [f.x, f.y, f.z, 2.4, 0.1, 0.47]);
+    place(unit, recessColor, recesses, r => [r.x, r.y, r.z, 3.6, floorHeight - 0.7, 0.46]);
+    place(unit, white, slabs, sl => [sl.x, sl.y, sl.z, 3.8, 0.2, 1.3]);
+    place(unit, white, rails, r => [r.x, r.y, r.z, 3.8, 0.1, 0.1]);
+    place(unit, white, posts, p => [p.x, p.y, p.z, 0.07, 1.0, 0.07]);
+
+    // Two water tanks on the roof, set back from the longest outer wall
+    let longest = null;
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x1, z1] = points[i];
+      const [x2, z2] = points[i + 1];
+      const w = Math.hypot(x2 - x1, z2 - z1);
+      if (!longest || w > longest.w) longest = { x1, z1, x2, z2, w };
+    }
+    if (longest && longest.w > 12) {
+      const ux = (longest.x2 - longest.x1) / longest.w;
+      const uz = (longest.z2 - longest.z1) / longest.w;
+      let nx = -uz;
+      let nz = ux;
+      const mx = (longest.x1 + longest.x2) / 2;
+      const mz = (longest.z1 + longest.z2) / 2;
+      if (isInside(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; }
+      for (const t of [-5, 1.5]) {
+        const tank = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.6, 3), tankColor);
+        tank.position.set(mx + ux * t * 1.4 - nx * 3, height + 1.3, mz + uz * t * 1.4 - nz * 3);
+        tank.rotation.y = -Math.atan2(uz, ux);
+        tank.castShadow = true;
+        group.add(tank);
+      }
+    }
+  }
+
   // Double doors with a frame, a glass panel above and a canopy. The two leaves swing on hinges.
   function addGrandDoor(group, d) {
     const frameColor = material('#1d2a4d');
@@ -277,6 +413,7 @@ export function createKit(THREE) {
     }
 
     const doorHandles = customDoors.map(d => addGrandDoor(group, d));
+    if (floors >= 3) addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ });
 
     // Walls, with an opening cut for each custom door
     const wallSegments = [];

@@ -41,7 +41,7 @@ export function buildCampus(THREE, scene) {
     else if (l) allLandmarks.push(...Object.entries(l).map(([name, p]) => ({ name, ...p })));
   }
 
-  const spawnPoint = new THREE.Vector3(42.8 * WORLD_SCALE, 0.85, 135 * WORLD_SCALE);
+  const spawnPoint = new THREE.Vector3(39.7 * WORLD_SCALE, 0.85, 172 * WORLD_SCALE);
 
   const scaleDoor = (d) => ({
     ...d,

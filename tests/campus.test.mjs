@@ -56,16 +56,16 @@ runTest('All buildings have colliders', () => {
   assert(result.colliders.length > 0, 'No colliders generated');
 });
 
-// Test 2: Spawn point is at spec (42.8 * 1.5, 0.85, 135 * 1.5)
+// Test 2: Spawn point is at spec (39.7 * 1.5, 0.85, 172 * 1.5), just inside the gate
 runTest('Spawn point matches spec', () => {
-  assert(Math.abs(result.spawnPoint.x - 42.8 * WORLD_SCALE) < 0.01, `Spawn x: ${result.spawnPoint.x}`);
+  assert(Math.abs(result.spawnPoint.x - 39.7 * WORLD_SCALE) < 0.01, `Spawn x: ${result.spawnPoint.x}`);
   assert(Math.abs(result.spawnPoint.y - 0.85) < 0.01, `Spawn y: ${result.spawnPoint.y}`);
-  assert(Math.abs(result.spawnPoint.z - 135 * WORLD_SCALE) < 0.01, `Spawn z: ${result.spawnPoint.z}`);
+  assert(Math.abs(result.spawnPoint.z - 172 * WORLD_SCALE) < 0.01, `Spawn z: ${result.spawnPoint.z}`);
 });
 
 // Test 3: Spawn point is clear (no collider within 1m)
 runTest('Spawn point clear', () => {
-  const spawn = { x: 42.8 * WORLD_SCALE, z: 135 * WORLD_SCALE };
+  const spawn = { x: 39.7 * WORLD_SCALE, z: 172 * WORLD_SCALE };
   const blocked = result.colliders.some(c => {
     const halfW = c.width / 2;
     const halfD = c.depth / 2;
