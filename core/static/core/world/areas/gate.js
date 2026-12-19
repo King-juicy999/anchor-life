@@ -40,8 +40,8 @@ export function buildGate(THREE, kit, data) {
 
   const plazaXMin = 22.5;
   const plazaXMax = 30.5;
-  const plazaZMin = 130;
-  const plazaZMax = 142;
+  const plazaZMin = 136;
+  const plazaZMax = 148;
   const plazaWidth = plazaXMax - plazaXMin;
   const plazaDepth = plazaZMax - plazaZMin;
 
@@ -55,7 +55,7 @@ export function buildGate(THREE, kit, data) {
   const pathWidth = 4;
   const pathXMax = plazaXMax;
   const pathXMin = pathXMax - pathWidth;
-  const pathZMax = 144.6;
+  const pathZMax = 150.6;
   const pathZMin = plazaZMax;
   const pathDepth = pathZMax - pathZMin;
 
