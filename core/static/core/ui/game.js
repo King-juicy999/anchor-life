@@ -233,10 +233,10 @@ const rebuildObstacles = () => {
     ...campusDoorColliders,
     ...hutWallColliders,
     ...(doorCollider ? [doorCollider] : []),
-    { x: 0, z: -campusHalfSize, width: 350, depth: 10 },
-    { x: 0, z: campusHalfSize, width: 350, depth: 10 },
-    { x: -campusHalfSize, z: 0, width: 10, depth: 350 },
-    { x: campusHalfSize, z: 0, width: 10, depth: 350 }
+    { x: 0, z: -campusHalfSize, width: CAMPUS_WIDTH, depth: 10 },
+    { x: 0, z: campusHalfSize, width: CAMPUS_WIDTH, depth: 10 },
+    { x: -campusHalfSize, z: 0, width: 10, depth: CAMPUS_WIDTH },
+    { x: campusHalfSize, z: 0, width: 10, depth: CAMPUS_WIDTH }
   ];
 };
 
@@ -321,7 +321,7 @@ const init = async () => {
   const shadowArea = campusPerimeter * 1.2;
   const fogDistance = campusPerimeter * 1.5;
 
-  scene.fog = new THREE.FogExp2(0x1a2a4a, 0.001);
+  scene.fog = new THREE.FogExp2(0x1a2a4a, 0.00067);
 
   // Add ?hour=21 to the address to preview any time of day
   const previewHour = new URLSearchParams(window.location.search).get('hour');
@@ -337,10 +337,10 @@ const init = async () => {
 
   obstacles = [
     ...campusResult.colliders,
-    { x: 0, z: -campusHalfSize, width: 350, depth: 10 },
-    { x: 0, z: campusHalfSize, width: 350, depth: 10 },
-    { x: -campusHalfSize, z: 0, width: 10, depth: 350 },
-    { x: campusHalfSize, z: 0, width: 10, depth: 350 }
+    { x: 0, z: -campusHalfSize, width: CAMPUS_WIDTH, depth: 10 },
+    { x: 0, z: campusHalfSize, width: CAMPUS_WIDTH, depth: 10 },
+    { x: -campusHalfSize, z: 0, width: 10, depth: CAMPUS_WIDTH },
+    { x: campusHalfSize, z: 0, width: 10, depth: CAMPUS_WIDTH }
   ];
 
   hutData = buildTestHut(THREE, scene, GAME_CONFIG);

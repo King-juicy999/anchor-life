@@ -2,6 +2,7 @@
 import { buildCampus } from '../core/static/core/world/campus.js';
 import * as THREE from 'three';
 import { CAMPUS_DATA } from '../core/static/core/data/campusData.js';
+import { WORLD_SCALE } from '../core/static/core/ui/config.js';
 
 function runTest(name, fn) {
   try {
@@ -48,23 +49,23 @@ function pointInAnyHole(x, z, holes) {
 }
 
 const scene = new THREE.Scene();
-const result = buildCampus(THREE, scene, CAMPUS_DATA);
+const result = buildCampus(THREE, scene);
 
 // Test 1: Every building collider set matches its footprint within 1 m
 runTest('All buildings have colliders', () => {
   assert(result.colliders.length > 0, 'No colliders generated');
 });
 
-// Test 2: Spawn point is at spec (42.8, 0.85, 135)
+// Test 2: Spawn point is at spec (42.8 * 1.5, 0.85, 135 * 1.5)
 runTest('Spawn point matches spec', () => {
-  assert(Math.abs(result.spawnPoint.x - 42.8) < 0.01, `Spawn x: ${result.spawnPoint.x}`);
+  assert(Math.abs(result.spawnPoint.x - 42.8 * WORLD_SCALE) < 0.01, `Spawn x: ${result.spawnPoint.x}`);
   assert(Math.abs(result.spawnPoint.y - 0.85) < 0.01, `Spawn y: ${result.spawnPoint.y}`);
-  assert(Math.abs(result.spawnPoint.z - 135) < 0.01, `Spawn z: ${result.spawnPoint.z}`);
+  assert(Math.abs(result.spawnPoint.z - 135 * WORLD_SCALE) < 0.01, `Spawn z: ${result.spawnPoint.z}`);
 });
 
 // Test 3: Spawn point is clear (no collider within 1m)
 runTest('Spawn point clear', () => {
-  const spawn = { x: 42.8, z: 135 };
+  const spawn = { x: 42.8 * WORLD_SCALE, z: 135 * WORLD_SCALE };
   const blocked = result.colliders.some(c => {
     const halfW = c.width / 2;
     const halfD = c.depth / 2;
@@ -89,7 +90,7 @@ runTest('Boundary colliders present', () => {
 
 // Test 6: Faculty building collider coverage (building id 46)
 runTest('Faculty building has colliders', () => {
-  const facultyColliders = result.colliders.filter(c => c.x >= 20 && c.x <= 80);
+  const facultyColliders = result.colliders.filter(c => c.x >= 20 * WORLD_SCALE && c.x <= 80 * WORLD_SCALE);
   assert(facultyColliders.length > 0, 'No faculty building colliders found');
 });
 

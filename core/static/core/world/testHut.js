@@ -1,23 +1,25 @@
 // Test hut building - 8x8 hut at x=53, z=111, door facing -z (toward campus interior)
 
+import { WORLD_SCALE } from '../core/static/core/ui/config.js';
+
 const buildTestHut = (THREE, scene, config) => {
-  const spawnPoint = { x: 0, z: 145 };
-  const hutWidth = 8;
-  const hutDepth = 8;
-  const wallThickness = 0.3;
+  const spawnPoint = { x: 0, z: 145 * WORLD_SCALE };
+  const hutWidth = 8 * WORLD_SCALE;
+  const hutDepth = 8 * WORLD_SCALE;
+  const wallThickness = 0.3 * WORLD_SCALE;
   const hutHeight = 4;
 
   // Hut center at x=53, z=111, door facing -z (toward campus interior)
-  const hutX = 53;
-  const hutZ = 111;
+  const hutX = 53 * WORLD_SCALE;
+  const hutZ = 111 * WORLD_SCALE;
 
   const wallThicknessHalf = wallThickness / 2;
   const frontWallZ = hutZ - hutDepth / 2 + wallThicknessHalf;
   const backWallZ = hutZ + hutDepth / 2 - wallThicknessHalf;
   const leftWallX = hutX - hutWidth / 2 + wallThicknessHalf;
   const rightWallX = hutX + hutWidth / 2 - wallThicknessHalf;
-  const doorWidth = 2;
-  const doorGap = 2;
+  const doorWidth = 2 * WORLD_SCALE;
+  const doorGap = 2 * WORLD_SCALE;
   const halfFrontWidth = hutWidth / 2;
 
   const segmentWidth = (hutWidth - doorGap) / 2;
@@ -93,12 +95,12 @@ const buildTestHut = (THREE, scene, config) => {
   const pickups = [];
 
   pickups.push(createPickup('notebook', 'Notebook', hutX, hutZ - 1));
-  pickups.push(createPickup('water_bottle', 'Water Bottle', hutX + 2, hutZ - 1));
+  pickups.push(createPickup('water_bottle', 'Water Bottle', hutX + 2 * WORLD_SCALE, hutZ - 1));
 
   const doorZ = doorSpec.position.z;
-  const frontOfDoorZ = doorZ - 1.8;
-  pickups.push(createPickup('student_id', 'Student ID', hutX - 1.5, frontOfDoorZ));
-  pickups.push(createPickup('phone', 'Phone', hutX + 1.5, frontOfDoorZ));
+  const frontOfDoorZ = doorZ - 1.8 * WORLD_SCALE;
+  pickups.push(createPickup('student_id', 'Student ID', hutX - 1.5 * WORLD_SCALE, frontOfDoorZ));
+  pickups.push(createPickup('phone', 'Phone', hutX + 1.5 * WORLD_SCALE, frontOfDoorZ));
 
   const gapMinX = hutX - doorGap / 2;
   const gapMaxX = hutX + doorGap / 2;

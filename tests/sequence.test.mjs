@@ -2,6 +2,7 @@ import * as THREE from '../node_modules/three/build/three.module.js';
 import { createPickupSequence, createDoorSequence } from '../core/static/core/ui/pickupSequence.js';
 import { createGestureController, updateGestures } from '../core/static/core/ui/gestures.js';
 import { createInventory } from '../core/static/core/ui/inventory.js';
+import { WORLD_SCALE } from '../core/static/core/ui/config.js';
 
 let passed = 0;
 let failed = 0;
@@ -140,7 +141,7 @@ console.log('\n=== TEST 2: Door sequence toggle runs exactly once (outside) ==='
 const inventory2 = createInventory();
 const scene2 = new THREE.Scene();
 
-const doorPos = { x: 25, z: 136.15 };
+const doorPos = { x: 25 * WORLD_SCALE, z: 136.15 * WORLD_SCALE };
 
 let toggleCallCount = 0;
 const doorSpec = {
@@ -154,7 +155,7 @@ const doorSequence = createDoorSequence();
 const gestureController2 = createGestureController();
 
 const playerModel2 = new THREE.Group();
-playerModel2.position.set(25, 0, 134.6);
+playerModel2.position.set(25 * WORLD_SCALE, 0, 134.6 * WORLD_SCALE);
 
 const startResult2 = doorSequence.start(playerModel2, gestureController2, [], doorSpec);
 assertTrue(startResult2 === true, 'Door sequence starts successfully');
@@ -175,10 +176,10 @@ const doorSequence3 = createDoorSequence();
 const gestureController3 = createGestureController();
 
 const playerModel3 = new THREE.Group();
-playerModel3.position.set(25, 0, 137.6);
+playerModel3.position.set(25 * WORLD_SCALE, 0, 137.6 * WORLD_SCALE);
 
 toggleCallCount = 0;
-doorSequence3.start(playerModel3, gestureController3, [], doorSpec);
+doorSequence3.start(playerModel3, gestureController3, [], { position: { x: 25 * WORLD_SCALE, z: 136.15 * WORLD_SCALE }, toggle: () => {} });
 
 time = 0;
 while (!doorSequence3.isFinished() && time < maxTime) {
@@ -189,7 +190,7 @@ while (!doorSequence3.isFinished() && time < maxTime) {
 
 assertTrue(toggleCallCount === 1, 'Door toggle called exactly once (inside)');
 
-const playerStayedInside = playerModel3.position.z > 136.15;
+const playerStayedInside = playerModel3.position.z > 136.15 * WORLD_SCALE;
 assertTrue(playerStayedInside, 'Player stayed on inside (z > 136.15)');
 
 // ========== TEST 4: Runs at delta 0.15 ==========
@@ -232,8 +233,9 @@ assertTrue(hasItem4a === true, 'Item added at delta 0.15');
 const inventory4b = createInventory();
 
 let toggleCallCount4b = 0;
+const doorPos4b = { x: 25 * WORLD_SCALE, z: 136.15 * WORLD_SCALE };
 const doorSpec4b = {
-  position: { x: 25, z: 136.15 },
+  position: doorPos4b,
   toggle: () => {
     toggleCallCount4b++;
   }
@@ -243,7 +245,7 @@ const doorSequence4b = createDoorSequence();
 const gestureController4b = createGestureController();
 
 const playerModel4b = new THREE.Group();
-playerModel4b.position.set(25, 0, 134.6);
+playerModel4b.position.set(25 * WORLD_SCALE, 0, 134.6 * WORLD_SCALE);
 
 doorSequence4b.start(playerModel4b, gestureController4b, [], doorSpec4b);
 
@@ -260,7 +262,7 @@ assertTrue(toggleCallCount4b === 1, 'Door toggle called exactly once at delta 0.
 console.log('\n=== TEST 5: Player stays on same side after door toggle ===');
 
 const doorSpec5 = {
-  position: { x: 25, z: 136.15 },
+  position: { x: 25 * WORLD_SCALE, z: 136.15 * WORLD_SCALE },
   toggle: () => {}
 };
 
@@ -268,7 +270,7 @@ const doorSequence5 = createDoorSequence();
 const gestureController5 = createGestureController();
 
 const playerModel5 = new THREE.Group();
-playerModel5.position.set(25, 0, 138);
+playerModel5.position.set(25 * WORLD_SCALE, 0, 138 * WORLD_SCALE);
 
 doorSequence5.start(playerModel5, gestureController5, [], doorSpec5);
 
@@ -284,8 +286,9 @@ while (!doorSequence5.isFinished() && time < maxTime) {
 assertTrue(doorSequence5.isFinished() === true, 'Door sequence finished');
 
 const endPos5 = playerModel5.position.z;
-const startedInside = startPos5 > 136.15;
-const endedInside = endPos5 > 136.15;
+const doorZ = 136.15 * WORLD_SCALE;
+const startedInside = startPos5 > doorZ;
+const endedInside = endPos5 > doorZ;
 assertTrue(startedInside === endedInside, 'Player stayed on same side (inside)');
 
 console.log('\n==========');

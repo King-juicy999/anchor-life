@@ -1,9 +1,12 @@
 import * as THREE from '../node_modules/three/build/three.module.js';
-import { CAMPUS_WIDTH, CAMPUS_PERIMETER } from '../core/static/core/ui/config.js';
+import { CAMPUS_WIDTH, CAMPUS_PERIMETER, WORLD_SCALE } from '../core/static/core/ui/config.js';
 import { buildCampus } from '../core/static/core/world/campus.js';
 import { isBlocked, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding, buildGrid } from '../core/static/core/ui/pathfinding.js';
 
 const campusHalfSize = CAMPUS_WIDTH / 2;
+const OBSTACLE_WIDTH = 350 * WORLD_SCALE;
+const OBSTACLE_DEPTH = 10 * WORLD_SCALE;
+const SPAWN_Z = 145 * WORLD_SCALE;
 
 const createTestScene = () => {
   const children = [];
@@ -21,7 +24,7 @@ const rectOverlaps = (a, b) => (
 
 const runTests = () => {
   console.log('Running pathfinding tests...\n');
-  console.log(`Campus width: ${CAMPUS_WIDTH}, Perimeter: ${CAMPUS_PERIMETER}, Half-size: ${campusHalfSize}`);
+  console.log(`Campus width: ${CAMPUS_WIDTH}, Perimeter: ${CAMPUS_PERIMETER}, Half-size: ${campusHalfSize}, WORLD_SCALE: ${WORLD_SCALE}`);
 
   initPathfinding(THREE);
 
@@ -30,13 +33,13 @@ const runTests = () => {
 
   const obstacles = [
     ...campus.colliders,
-    { x: 0, z: -campusHalfSize, width: 350, depth: 10 },
-    { x: 0, z: campusHalfSize, width: 350, depth: 10 },
-    { x: -campusHalfSize, z: 0, width: 10, depth: 350 },
-    { x: campusHalfSize, z: 0, width: 10, depth: 350 }
+    { x: 0, z: -campusHalfSize, width: OBSTACLE_WIDTH, depth: OBSTACLE_DEPTH },
+    { x: 0, z: campusHalfSize, width: OBSTACLE_WIDTH, depth: OBSTACLE_DEPTH },
+    { x: -campusHalfSize, z: 0, width: OBSTACLE_DEPTH, depth: OBSTACLE_WIDTH },
+    { x: campusHalfSize, z: 0, width: OBSTACLE_DEPTH, depth: OBSTACLE_WIDTH }
   ];
 
-  const spawnPoint = new THREE.Vector3(0, 0, 145);
+  const spawnPoint = new THREE.Vector3(0, 0, SPAWN_Z);
 
   console.log(`Spawn point: (${spawnPoint.x.toFixed(1)}, ${spawnPoint.z.toFixed(1)})`);
   console.log(`Total landmarks: ${campus.landmarks.length}`);
@@ -109,8 +112,8 @@ const runTests = () => {
 
   console.log('\n=== Lane Block Tests ===');
 
-  const lane1 = { x: 35, z: 147, width: 2, depth: 5 };
-  const lane2 = { x: 44.4, z: 147, width: 2, depth: 5 };
+  const lane1 = { x: 35 * WORLD_SCALE, z: 147 * WORLD_SCALE, width: 2 * WORLD_SCALE, depth: 5 * WORLD_SCALE };
+  const lane2 = { x: 44.4 * WORLD_SCALE, z: 147 * WORLD_SCALE, width: 2 * WORLD_SCALE, depth: 5 * WORLD_SCALE };
 
   const lane1Blocked = isBlocked(new THREE.Vector3(lane1.x, 0, lane1.z), obstacles);
   const lane2Blocked = isBlocked(new THREE.Vector3(lane2.x, 0, lane2.z), obstacles);

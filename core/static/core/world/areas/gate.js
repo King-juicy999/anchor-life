@@ -25,7 +25,6 @@ export function buildGate(THREE, kit, data) {
     }
   }
 
-  // Sized from the drone photo: two open lanes, a 4.6 m security post, about 10 m to the top
   const gx = 39.7;
   const gz = 147;
   const teal = '#bfe3e6';
@@ -33,6 +32,124 @@ export function buildGate(THREE, kit, data) {
   const tall = 2.1;
   const box = (x, y, z, width, height, depth, color, solid = false) =>
     kit.addBox(group, colliders, { x, y: y * tall, z, width, height: height * tall, depth, color, solid });
+
+  const stoneColor = kit.material('#d4c0a1');
+  const hedgeColor = kit.material('#3a5a2e');
+  const benchColor = kit.material('#8b4513');
+  const flagpoleColor = kit.material('#8b4513');
+
+  const plazaXMin = 22.5;
+  const plazaXMax = 30.5;
+  const plazaZMin = 130;
+  const plazaZMax = 142;
+  const plazaWidth = plazaXMax - plazaXMin;
+  const plazaDepth = plazaZMax - plazaZMin;
+
+  const plazaGeo = new THREE.BoxGeometry(plazaWidth, 0.1, plazaDepth);
+  const plazaMesh = new THREE.Mesh(plazaGeo, stoneColor);
+  plazaMesh.castShadow = true;
+  plazaMesh.receiveShadow = true;
+  plazaMesh.position.set((plazaXMin + plazaXMax) / 2, 0.05, (plazaZMin + plazaZMax) / 2);
+  group.add(plazaMesh);
+
+  const pathWidth = 4;
+  const pathXMax = plazaXMax;
+  const pathXMin = pathXMax - pathWidth;
+  const pathZMax = 144.6;
+  const pathZMin = plazaZMax;
+  const pathDepth = pathZMax - pathZMin;
+
+  const pathGeo = new THREE.BoxGeometry(pathWidth, 0.1, pathDepth);
+  const pathMesh = new THREE.Mesh(pathGeo, stoneColor);
+  pathMesh.castShadow = true;
+  pathMesh.receiveShadow = true;
+  pathMesh.position.set((pathXMin + pathXMax) / 2, 0.05, (pathZMin + pathZMax) / 2);
+  group.add(pathMesh);
+
+  const hedgeDepth = 0.3;
+  const hedgeHeight = 0.6;
+  const hedgeThick = 0.25;
+
+  for (let x = plazaXMin + 2; x <= plazaXMax; x += 4) {
+    const hedgeGeo = new THREE.BoxGeometry(hedgeThick, hedgeHeight, hedgeDepth);
+    const hedgeMesh = new THREE.Mesh(hedgeGeo, hedgeColor);
+    hedgeMesh.castShadow = true;
+    hedgeMesh.position.set(x, hedgeHeight / 2, plazaZMin - hedgeDepth / 2);
+    group.add(hedgeMesh);
+  }
+  for (let x = pathXMin + 2; x <= pathXMax; x += 4) {
+    const hedgeGeo = new THREE.BoxGeometry(hedgeThick, hedgeHeight, hedgeDepth);
+    const hedgeMesh = new THREE.Mesh(hedgeGeo, hedgeColor);
+    hedgeMesh.castShadow = true;
+    hedgeMesh.position.set(x, hedgeHeight / 2, pathZMax + hedgeDepth / 2);
+    group.add(hedgeMesh);
+  }
+
+  const treeHeight = 3;
+  const trunkDiameter = 0.3;
+  const foliageRadius = 1.2;
+  const treeTrunkColor = kit.material('#8b4513');
+  const treeFoliageColor = kit.material('#228b22');
+
+  const treeCollider = (x, z) => ({ x, z, width: trunkDiameter * 2, depth: trunkDiameter * 2, height: treeHeight });
+
+  for (let row = 0; row < 2; row++) {
+    const basePathX = plazaXMin - 2;
+    const pathZ = plazaZMax + 5 + row * 8;
+    for (let i = 0; i < 3; i++) {
+      const treeGroup = new THREE.Group();
+
+      const trunkGeo = new THREE.CylinderGeometry(trunkDiameter / 2, trunkDiameter / 2, treeHeight, 6);
+      const trunkMesh = new THREE.Mesh(trunkGeo, treeTrunkColor);
+      trunkMesh.castShadow = true;
+      trunkMesh.position.set(0, treeHeight / 2, 0);
+      treeGroup.add(trunkMesh);
+
+      const foliageGeo = new THREE.SphereGeometry(foliageRadius, 12, 12);
+      foliageGeo.scale(1, 1.5, 1);
+      const foliageMesh = new THREE.Mesh(foliageGeo, treeFoliageColor);
+      foliageMesh.castShadow = true;
+      foliageMesh.position.set(0, treeHeight + 1, 0);
+      treeGroup.add(foliageMesh);
+
+      treeGroup.position.set(basePathX + i * 6 + row * 3, 0, pathZ);
+      treeGroup.scale.setScalar(1);
+      group.add(treeGroup);
+
+      colliders.push(treeCollider(treeGroup.position.x, treeGroup.position.z));
+    }
+  }
+
+  const benchGeo = new THREE.BoxGeometry(1.2, 0.3, 0.4);
+  const benchMesh1 = new THREE.Mesh(benchGeo, benchColor);
+  benchMesh1.castShadow = true;
+  benchMesh1.position.set(plazaXMin + 3, 0.15, plazaZMax - 4);
+  group.add(benchMesh1);
+  colliders.push({ x: plazaXMin + 3, z: plazaZMax - 4, width: 1.2, depth: 0.4, height: 0.3 });
+
+  const benchMesh2 = new THREE.Mesh(benchGeo, benchColor);
+  benchMesh2.castShadow = true;
+  benchMesh2.position.set(plazaXMin + 7, 0.15, plazaZMax - 2);
+  group.add(benchMesh2);
+  colliders.push({ x: plazaXMin + 7, z: plazaZMax - 2, width: 1.2, depth: 0.4, height: 0.3 });
+
+  const flagpoleHeight = 5;
+  const flagpoleGeo = new THREE.CylinderGeometry(0.1, 0.1, flagpoleHeight, 8);
+  const flagpoleMesh = new THREE.Mesh(flagpoleGeo, flagpoleColor);
+  flagpoleMesh.castShadow = true;
+  flagpoleMesh.position.set(plazaXMin + 5, flagpoleHeight / 2, plazaZMax - 6);
+  group.add(flagpoleMesh);
+  colliders.push({ x: plazaXMin + 5, z: plazaZMax - 6, width: 0.2, depth: 0.2, height: flagpoleHeight });
+
+  const wallBoundaryX = 34.77;
+
+  for (const x of [32.4, wallBoundaryX]) {
+    const away = x < gx ? -1 : 1;
+    const leafZ = gz - 1.9;
+    box(x, 2, gz - 1, 0.8, 4, 0.8, navy, true);
+    box(x + away * 2.6, 1.8, leafZ, 4.6, 3.6, 0.25, navy, true);
+    for (let i = 0; i < 6; i++) box(x + away * (0.8 + i * 0.76), 1.8, leafZ, 0.12, 3.6, 0.36, '#2f4170');
+  }
 
   box(gx, 1.6, gz, 4.6, 3.2, 3.6, teal, true);
   box(gx, 3.35, gz, 5.4, 0.3, 4.4, navy);
@@ -45,14 +162,24 @@ export function buildGate(THREE, kit, data) {
     });
   }
 
-  // Flared tower above the sign
+  box(32.4, 2, gz - 1, 0.8, 4, 0.8, navy, true);
+  box(wallBoundaryX, 2, gz - 1, 0.8, 4, 0.8, navy, true);
+
+  const leafZ = gz - 1.9;
+  for (const x of [32.4, wallBoundaryX]) {
+    const away = x < gx ? -1 : 1;
+    box(x + away * 2.6, 1.8, leafZ, 4.6, 3.6, 0.25, navy, true);
+    for (let i = 0; i < 6; i++) box(x + away * (0.8 + i * 0.76), 1.8, leafZ, 0.12, 3.6, 0.36, '#2f4170');
+  }
+
   const profile = [[2.3, 4.8], [1.55, 5.3], [1.15, 6], [0.95, 7.1]].map(([r, y]) => new THREE.Vector2(r, y));
   const tower = new THREE.Mesh(new THREE.LatheGeometry(profile, 24), kit.material(teal));
   tower.position.set(gx, 0, gz);
   tower.scale.set(1, tall, 0.55);
   tower.castShadow = true;
   group.add(tower);
-  for (const angle of [-0.7, 0, 0.7, Math.PI - 0.7, Math.PI, Math.PI + 0.7]) {
+  for (let i = 0; i < 6; i++) {
+    const angle = i < 3 ? [-0.7, 0, 0.7][i] : [Math.PI - 0.7, Math.PI, Math.PI + 0.7][i - 3];
     const curve = new THREE.CatmullRomCurve3(profile.map(v =>
       new THREE.Vector3(Math.sin(angle) * v.x, v.y, Math.cos(angle) * v.x)));
     const rib = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.09, 6), kit.material(navy));
@@ -62,7 +189,6 @@ export function buildGate(THREE, kit, data) {
   }
   box(gx, 7.25, gz, 2.8, 0.3, 1.6, '#4a3b36');
 
-  // Round crest on top
   const disc = (radius, depth, color) => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, 32), kit.material(color));
     mesh.rotation.x = Math.PI / 2;
@@ -73,15 +199,6 @@ export function buildGate(THREE, kit, data) {
   disc(1.3, 0.4, teal);
   disc(0.95, 0.46, '#ffffff');
   disc(0.6, 0.52, navy);
-
-  // Pillars at the wall ends, with the sliding leaves standing open inside the campus
-  for (const x of [32.4, 47]) {
-    const away = x < gx ? -1 : 1;
-    const leafZ = gz - 1.9;
-    box(x, 2, gz - 1, 0.8, 4, 0.8, navy, true);
-    box(x + away * 2.6, 1.8, leafZ, 4.6, 3.6, 0.25, navy, true);
-    for (let i = 0; i < 6; i++) box(x + away * (0.8 + i * 0.76), 1.8, leafZ, 0.12, 3.6, 0.36, '#2f4170');
-  }
 
   const roadColor = kit.material('#555555');
   const roadWidth = 4;
@@ -233,28 +350,28 @@ export function buildGate(THREE, kit, data) {
   rightGoalMesh.position.set(footballXMax - goalDepth / 2 - 0.1, goalHeight / 2, (footballZMin + footballZMax) / 2);
   group.add(rightGoalMesh);
 
-  const treeHeight = 3;
-  const trunkDiameter = 0.5;
-  const foliageRadius = 1.8;
-  const treeTrunkColor = kit.material('#8b4513');
-  const treeFoliageColor = kit.material('#228b22');
+  const treeHeightOld = 3;
+  const trunkDiameterOld = 0.5;
+  const foliageRadiusOld = 1.8;
+  const treeTrunkColorOld = kit.material('#8b4513');
+  const treeFoliageColorOld = kit.material('#228b22');
 
   for (let z = 65; z <= 125; z += 8) {
     const x = ((18 + (z - 38) * 0.243) + (16 + (z - 61) * 0.232)) / 2;
 
     const treeGroup = new THREE.Group();
 
-    const trunkGeo = new THREE.CylinderGeometry(trunkDiameter / 2, trunkDiameter / 2, treeHeight, 6);
-    const trunkMesh = new THREE.Mesh(trunkGeo, treeTrunkColor);
+    const trunkGeo = new THREE.CylinderGeometry(trunkDiameterOld / 2, trunkDiameterOld / 2, treeHeightOld, 6);
+    const trunkMesh = new THREE.Mesh(trunkGeo, treeTrunkColorOld);
     trunkMesh.castShadow = true;
-    trunkMesh.position.set(0, treeHeight / 2, 0);
+    trunkMesh.position.set(0, treeHeightOld / 2, 0);
     treeGroup.add(trunkMesh);
 
-    const foliageGeo = new THREE.SphereGeometry(foliageRadius, 12, 12);
+    const foliageGeo = new THREE.SphereGeometry(foliageRadiusOld, 12, 12);
     foliageGeo.scale(1, 1.5, 1);
-    const foliageMesh = new THREE.Mesh(foliageGeo, treeFoliageColor);
+    const foliageMesh = new THREE.Mesh(foliageGeo, treeFoliageColorOld);
     foliageMesh.castShadow = true;
-    foliageMesh.position.set(0, treeHeight + 1, 0);
+    foliageMesh.position.set(0, treeHeightOld + 1, 0);
     treeGroup.add(foliageMesh);
 
     treeGroup.position.set(x, 0, z);
@@ -264,6 +381,7 @@ export function buildGate(THREE, kit, data) {
 
   landmarks.push({ name: 'Main Gate', x: 44.4, z: 141 });
   landmarks.push({ name: 'Sports Area', x: 66, z: 130 });
+  landmarks.push({ name: 'Law Faculty', x: 22, z: 142 });
 
   return {
     group,

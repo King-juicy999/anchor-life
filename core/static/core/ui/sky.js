@@ -29,7 +29,7 @@ export function createSky(THREE, scene) {
   const sun = new THREE.DirectionalLight(0xffffff, 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -220, right: 220, top: 220, bottom: -220, near: 1, far: 700 });
+  Object.assign(sun.shadow.camera, { left: -330, right: 330, top: 330, bottom: -330, near: 1, far: 1050 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.6;
   scene.add(hemisphere, sun);
@@ -52,9 +52,8 @@ export function createSky(THREE, scene) {
     hemisphere.intensity = 1.1 + 1.6 * s.daylight;
     hemisphere.color.copy(moonlight).lerp(noonlight, s.daylight);
 
-    // The sun rises in the east (+x) and sets in the west. At night the same light is the moon.
     const angle = Math.PI * s.progress;
-    sun.position.set(Math.cos(angle) * 250, 40 + s.height * 230, 90);
+    sun.position.set(Math.cos(angle) * 375, 40 + s.height * 230, 90);
     sun.intensity = s.isDay ? 0.5 + 2.3 * Math.min(1, s.height * 2) : 0.45;
     sun.color.copy(s.isDay ? noonlight : moonlight);
     if (s.isDay) sun.color.lerp(lowSun, s.twilight);

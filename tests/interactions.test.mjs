@@ -4,7 +4,7 @@ import { createDoor, createDoorMesh } from '../core/static/core/ui/doors.js';
 import { createInventory, pickUpItem } from '../core/static/core/ui/inventory.js';
 import { buildCampus } from '../core/static/core/world/campus.js';
 import { buildTestHut } from '../core/static/core/world/testHut.js';
-import { GAME_CONFIG } from '../core/static/core/ui/config.js';
+import { GAME_CONFIG, WORLD_SCALE, CAMPUS_WIDTH } from '../core/static/core/ui/config.js';
 import { createGestureController } from '../core/static/core/ui/gestures.js';
 
 let passed = 0;
@@ -617,40 +617,41 @@ for (let i = 0; i < hutData.wallColliders.length; i++) {
   assertTrue(foundMesh, `Wall collider ${i} has visible mesh within tolerance`);
 }
 
-// Check front opening is exactly 2 units wide
+// Check front opening is exactly 2 units wide (scaled)
 const doorZ = hutData.doorSpec.position.z;
 const doorCenterX = hutData.doorSpec.position.x;
 const doorWidth = hutData.doorSpec.width;
-assertTrue(doorWidth === 2, 'Door opening is exactly 2 units wide');
+assertTrue(Math.abs(doorWidth - 2 * WORLD_SCALE) < 0.01, `Door opening is exactly ${2 * WORLD_SCALE} units wide`);
 
 // Check hut footprint does not overlap campus collider, perimeter wall, or spawn point
 const hutX = hutData.hutPosition.x;
 const hutZ = hutData.hutPosition.z;
-const hutWidth = 8;
-const hutDepth = 8;
+const hutWidthScaled = 8 * WORLD_SCALE;
+const hutDepthScaled = 8 * WORLD_SCALE;
 
-// Hut should be at x=53, z=111 with door facing -z
-assertTrue(hutX === 53, `Hut x position is 53, got ${hutX}`);
-assertTrue(hutZ === 111, `Hut z position is 111, got ${hutZ}`);
-// Door should be on front wall (south side) at z = hutZ - hutDepth/2 + wallThickness/2 = 107.15
-assertTrue(Math.abs(doorZ - 107.15) < 0.01, `Door z position is 107.15 (front wall facing -z), got ${doorZ}`);
+// Hut should be at x=53*1.5, z=111*1.5 with door facing -z
+assertTrue(Math.abs(hutX - 53 * WORLD_SCALE) < 0.01, `Hut x position is ${53 * WORLD_SCALE}, got ${hutX}`);
+assertTrue(Math.abs(hutZ - 111 * WORLD_SCALE) < 0.01, `Hut z position is ${111 * WORLD_SCALE}, got ${hutZ}`);
+// Door should be on front wall (south side) at z = hutZ - hutDepth/2 + wallThickness/2
+const expectedDoorZ = hutZ - (hutDepthScaled / 2) + (0.3 * WORLD_SCALE / 2);
+assertTrue(Math.abs(doorZ - expectedDoorZ) < 0.01, `Door z position is ${expectedDoorZ.toFixed(2)}, got ${doorZ}`);
 
 for (const collider of campusResult.colliders) {
-  const overlapX = Math.abs(hutX - collider.x) < (hutWidth / 2 + collider.width / 2);
-  const overlapZ = Math.abs(hutZ - collider.z) < (hutDepth / 2 + collider.depth / 2);
+  const overlapX = Math.abs(hutX - collider.x) < (hutWidthScaled / 2 + collider.width / 2);
+  const overlapZ = Math.abs(hutZ - collider.z) < (hutDepthScaled / 2 + collider.depth / 2);
   assertFalse(overlapX && overlapZ, 'Hut footprint does not overlap campus collider');
 }
 
 const perimeterWalls = [
-  { x: 0, z: - campusResult.colliders[0]?.depth / 2 || 210, width: 350, depth: 10 },
-  { x: 0, z: campusResult.colliders[0]?.depth / 2 || 210, width: 350, depth: 10 },
-  { x: -210, z: 0, width: 10, depth: 350 },
-  { x: 210, z: 0, width: 10, depth: 350 }
+  { x: 0, z: - campusResult.colliders[0]?.depth / 2 || CAMPUS_WIDTH / 2, width: CAMPUS_WIDTH, depth: 10 },
+  { x: 0, z: campusResult.colliders[0]?.depth / 2 || CAMPUS_WIDTH / 2, width: CAMPUS_WIDTH, depth: 10 },
+  { x: -CAMPUS_WIDTH / 2, z: 0, width: 10, depth: CAMPUS_WIDTH },
+  { x: CAMPUS_WIDTH / 2, z: 0, width: 10, depth: CAMPUS_WIDTH }
 ];
 
 for (const wall of perimeterWalls) {
-  const overlapX = Math.abs(hutX - wall.x) < (hutWidth / 2 + wall.width / 2);
-  const overlapZ = Math.abs(hutZ - wall.z) < (hutDepth / 2 + wall.depth / 2);
+  const overlapX = Math.abs(hutX - wall.x) < (hutWidthScaled / 2 + wall.width / 2);
+  const overlapZ = Math.abs(hutZ - wall.z) < (hutDepthScaled / 2 + wall.depth / 2);
   assertFalse(overlapX && overlapZ, 'Hut footprint does not overlap perimeter wall');
 }
 
@@ -658,14 +659,14 @@ const distToSpawn = Math.sqrt(Math.pow(hutX - spawnPoint.x, 2) + Math.pow(hutZ -
 assertFalse(distToSpawn < 3 + 4, 'Hut footprint does not overlap spawn point');
 
 // Check spawn is not inside the hut
-const spawnInsideHut = Math.abs(spawnPoint.x - hutX) < hutWidth / 2 && Math.abs(spawnPoint.z - hutZ) < hutDepth / 2;
+const spawnInsideHut = Math.abs(spawnPoint.x - hutX) < hutWidthScaled / 2 && Math.abs(spawnPoint.z - hutZ) < hutDepthScaled / 2;
 assertFalse(spawnInsideHut, 'Spawn is not inside the hut');
 
 // Check pickups marked as outside are outside hut footprint and within 2.5 units of door
 const doorPos = hutData.doorSpec.position;
 for (const pickup of hutData.pickups) {
   const distToDoor = Math.sqrt(Math.pow(pickup.position.x - doorPos.x, 2) + Math.pow(pickup.position.z - doorPos.z, 2));
-  const inHut = Math.abs(pickup.position.x - hutX) < hutWidth / 2 && Math.abs(pickup.position.z - hutZ) < hutDepth / 2;
+  const inHut = Math.abs(pickup.position.x - hutX) < hutWidthScaled / 2 && Math.abs(pickup.position.z - hutZ) < hutDepthScaled / 2;
 
   if (pickup.id === 'student_id' || pickup.id === 'phone') {
     assertTrue(distToDoor < 2.5, `Outside pickup ${pickup.id} is within 2.5 units of door`);

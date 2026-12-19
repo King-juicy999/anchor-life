@@ -1,6 +1,7 @@
 // Campus configuration - shared between game, pathfinding, and campus building
-export const CAMPUS_WIDTH = 440;
-export const CAMPUS_PERIMETER = 220;
+export const WORLD_SCALE = 1.5;
+export const CAMPUS_WIDTH = 660;
+export const CAMPUS_PERIMETER = 330;
 
 // Game configuration - single source of truth for 3D settings
 export const GAME_CONFIG = {
@@ -11,7 +12,7 @@ export const GAME_CONFIG = {
   },
 
   // Movement
-  moveSpeed: 8,
+  moveSpeed: 10,
   sprintMultiplier: 1.8,
   jumpHeight: 1.1,
   gravity: 25,
@@ -21,9 +22,9 @@ export const GAME_CONFIG = {
   camera: {
     sensitivity: 0.0025,
     invertY: false,
-    minDistance: 2.5,
-    maxDistance: 14,
-    defaultDistance: 6,
+    minDistance: 3,
+    maxDistance: 24,
+    defaultDistance: 8,
     zoomSpeed: 0.5,
     targetOffsetY: 1.3,
     turnSpeed: 100
@@ -32,7 +33,7 @@ export const GAME_CONFIG = {
   // Campus
   campus: {
     perimeter: CAMPUS_PERIMETER,
-    cameraFar: 840,
+    cameraFar: 1260,
     size: CAMPUS_WIDTH
   },
 
