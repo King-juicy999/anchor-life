@@ -516,7 +516,7 @@ const init = async () => {
 
   // Used by browser tests: add ?debug to the address
   if (new URLSearchParams(window.location.search).has('debug')) {
-    window.__debug = { get player() { return player; }, get obstacles() { return obstacles; }, campusDoors, interactionSystem };
+    window.__debug = { get player() { return player; }, get obstacles() { return obstacles; }, campusDoors, interactionSystem, moveWithCollision };
   }
 
   if (hudName && hudMoney && playerData) {
@@ -866,13 +866,45 @@ const playAnimation = (name) => {
   currentAction = name;
 };
 
+// Moves the position in small steps so a fast move can never skip over a thin wall, and slides
+// along a wall when only one direction is blocked. Returns true if the player moved at all.
+function moveWithCollision(position, dx, dz) {
+  const distance = Math.hypot(dx, dz);
+  if (distance === 0) return false;
+  const steps = Math.max(1, Math.ceil(distance / 0.2));
+  const sx = dx / steps;
+  const sz = dz / steps;
+  let moved = false;
+  for (let i = 0; i < steps; i++) {
+    const next = new THREE.Vector3(position.x + sx, position.y, position.z + sz);
+    if (!isBlocked(next, obstacles)) {
+      position.copy(next);
+      moved = true;
+      continue;
+    }
+    const alongX = new THREE.Vector3(position.x + sx, position.y, position.z);
+    const alongZ = new THREE.Vector3(position.x, position.y, position.z + sz);
+    if (sx !== 0 && !isBlocked(alongX, obstacles)) {
+      position.copy(alongX);
+      moved = true;
+    } else if (sz !== 0 && !isBlocked(alongZ, obstacles)) {
+      position.copy(alongZ);
+      moved = true;
+    } else {
+      break;
+    }
+  }
+  return moved;
+}
+
 const animate = () => {
   requestAnimationFrame(animate);
 
   if (!startTime) startTime = performance.now();
 
   const playerBlocked = pickupSequenceInstance ? pickupSequenceInstance.isBlocked() : false;
-  const delta = clock.getDelta();
+  // A long frame (slow computer, switching tabs) must never throw the player through a wall
+  const delta = Math.min(clock.getDelta(), 0.05);
 
   verticalVelocity -= GAME_CONFIG.gravity * delta;
   player.position.y += verticalVelocity * delta;
@@ -938,10 +970,9 @@ const animate = () => {
       if (Math.abs(angleDiff) < 0.01) player.rotation.y = targetAngle;
 
       const moveSpeed = isSprinting ? GAME_CONFIG.moveSpeed * GAME_CONFIG.sprintMultiplier : GAME_CONFIG.moveSpeed;
-      const newPos = player.position.clone().add(dir.multiplyScalar(moveSpeed * delta));
+      const moved = moveWithCollision(player.position, dir.x * moveSpeed * delta, dir.z * moveSpeed * delta);
 
-      if (!isBlocked(newPos, obstacles)) {
-        player.position.copy(newPos);
+      if (moved) {
         playAnimation('Walk');
         if (mixer && actions['Walk']) {
           actions['Walk'].timeScale = isSprinting ? 1.5 : 1;
@@ -980,21 +1011,8 @@ const animate = () => {
 
           const moveSpeed = isSprinting ? GAME_CONFIG.moveSpeed * GAME_CONFIG.sprintMultiplier : GAME_CONFIG.moveSpeed;
           const moveDelta = moveSpeed * delta;
-          const newPos = player.position.clone().add(moveDir.multiplyScalar(moveDelta));
-
-          const moveX = new THREE.Vector3(newPos.x, player.position.y, player.position.z);
-          const moveZ = new THREE.Vector3(player.position.x, player.position.y, newPos.z);
-
-          let canMoveX = !isBlocked(moveX, obstacles);
-          let canMoveZ = !isBlocked(moveZ, obstacles);
-
-          if (canMoveX && canMoveZ) {
-            player.position.copy(newPos);
-          } else if (canMoveX) {
-            player.position.x = newPos.x;
-          } else if (canMoveZ) {
-            player.position.z = newPos.z;
-          } else {
+          const moved = moveWithCollision(player.position, moveDir.x * moveDelta, moveDir.z * moveDelta);
+          if (!moved) {
             targetPath = [];
             isMoving = false;
           }
@@ -1144,14 +1162,18 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
       }
     }
 
-    // Hide ceilings and roofs while the player is inside, so the camera can see down into the rooms
-    if (player && campus && campus.cutaways) {
-      for (const cut of campus.cutaways) {
-        const b = cut.bounds;
-        const inside = player.position.x > b.minX && player.position.x < b.maxX &&
-          player.position.z > b.minZ && player.position.z < b.maxZ;
-        for (const mesh of cut.meshes) mesh.visible = !inside;
+    // Indoors, tell the camera where the ceiling is so it stays below it and you see the rooms
+    if (player && campus && cameraRig) {
+      let ceiling = null;
+      for (const zone of campus.indoorZones || []) {
+        const b = zone.bounds;
+        if (player.position.x > b.minX && player.position.x < b.maxX &&
+            player.position.z > b.minZ && player.position.z < b.maxZ) {
+          ceiling = zone.ceilingY;
+          break;
+        }
       }
+      cameraRig.ceilingHeight = ceiling;
     }
 
     if (hutData && hutData.pickups) {

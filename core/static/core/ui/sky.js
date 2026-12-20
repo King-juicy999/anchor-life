@@ -43,6 +43,7 @@ export function createSky(THREE, scene) {
   const background = new THREE.Color();
   scene.background = background;
   let glass = null;
+  let interiorLights = null;
 
   function update(hour = lagosHour()) {
     const s = skyState(hour);
@@ -64,6 +65,12 @@ export function createSky(THREE, scene) {
         if (!glass && o.material?.color?.getHexString() === '35506b') glass = o.material;
       });
     }
+    if (!interiorLights) {
+      interiorLights = [];
+      scene.traverse(o => { if (o.isLight && o.userData.interior) interiorLights.push(o); });
+    }
+    for (const light of interiorLights) light.intensity = light.userData.interior * (0.35 + 0.65 * (1 - s.daylight));
+
     if (glass) glass.emissive.set(0xffd27a).multiplyScalar((1 - s.daylight) * 0.7);
   }
 

@@ -6,7 +6,7 @@ import { isBlocked, buildGrid, initPathfinding } from '../core/static/core/ui/pa
 
 initPathfinding(THREE);
 const half = CAMPUS_WIDTH / 2;
-const halfScaled = half * WORLD_SCALE;
+const halfScaled = half;
 const scene = { children: [], add(c) { this.children.push(c); } };
 const campus = buildCampus(THREE, scene);
 const door = campus.doors.find(d => d.id === 'law_door');
@@ -21,7 +21,7 @@ const report = (ok, message) => {
 console.log('=== Law Faculty ground floor ===');
 report(!!door, 'The Law Faculty entrance door exists');
 report(door && Math.abs(door.x - 33) < 0.01 && Math.abs(door.z - 213) < 0.01, 'The door sits in the middle of the east wall (z = 213)');
-report(campus.cutaways.length === 1 && campus.cutaways[0].meshes.length > 1, 'Ceiling and roof can be hidden when a player is inside');
+report(campus.indoorZones.length === 2 && campus.indoorZones[1].ceilingY > campus.indoorZones[0].ceilingY, 'The lobby ceiling is higher than the rooms, so the camera can stay below each');
 
 const edges = [
   { x: 0, z: -half, width: CAMPUS_WIDTH, depth: 10 }, { x: 0, z: half, width: CAMPUS_WIDTH, depth: 10 },
@@ -29,9 +29,9 @@ const edges = [
 ];
 const DOOR_THICKNESS = 0.8 * WORLD_SCALE;
 const closedDoor = { x: door.x, z: door.z, width: DOOR_THICKNESS, depth: door.width, height: door.height };
-const scaledColliders = campus.colliders.map(c => ({ x: c.x * WORLD_SCALE, z: c.z * WORLD_SCALE, width: c.width * WORLD_SCALE, depth: c.depth * WORLD_SCALE, height: c.height }));
-const openObstacles = [...scaledColliders, ...edges.map(e => ({ x: e.x * WORLD_SCALE, z: e.z * WORLD_SCALE, width: e.width * WORLD_SCALE, depth: e.depth * WORLD_SCALE }))];
-const closedObstacles = [...scaledColliders, closedDoor, ...edges.map(e => ({ x: e.x * WORLD_SCALE, z: e.z * WORLD_SCALE, width: e.width * WORLD_SCALE, depth: e.depth * WORLD_SCALE }))];
+// campus.colliders are already in game units (scaled by WORLD_SCALE), CAMPUS_WIDTH is scaled too
+const openObstacles = [...campus.colliders, ...edges];
+const closedObstacles = [...campus.colliders, closedDoor, ...edges];
 
 // Flood fill over the same walkable grid the game uses, so thin walls count as walls
 const reaches = (from, to, obstacles) => {

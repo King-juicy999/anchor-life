@@ -118,6 +118,6 @@ export function buildFaculty(THREE, kit, data) {
         colliders,
         landmarks,
         doors: built.doors,
-        cutaway: { bounds: interior.cutaway.bounds, meshes: [...interior.cutaway.meshes, built.roofMesh] }
+        zones: interior.zones
     };
 }

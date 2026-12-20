@@ -41,6 +41,18 @@ export function buildCampus(THREE, scene) {
     else if (l) allLandmarks.push(...Object.entries(l).map(([name, p]) => ({ name, ...p })));
   }
 
+  // Everything is built at the original size and drawn inside a group scaled by WORLD_SCALE,
+  // so the collision boxes and landmarks must be scaled by the same amount.
+  const scaledColliders = colliders.map(c => ({
+    ...c,
+    x: c.x * WORLD_SCALE,
+    z: c.z * WORLD_SCALE,
+    width: c.width * WORLD_SCALE,
+    depth: c.depth * WORLD_SCALE,
+    height: (c.height ?? 0) * WORLD_SCALE
+  }));
+  const scaledLandmarks = allLandmarks.map(l => ({ ...l, x: l.x * WORLD_SCALE, z: l.z * WORLD_SCALE }));
+
   const spawnPoint = new THREE.Vector3(39.7 * WORLD_SCALE, 0.85, 172 * WORLD_SCALE);
 
   const scaleDoor = (d) => ({
@@ -52,16 +64,15 @@ export function buildCampus(THREE, scene) {
   });
 
   return {
-    spawnPoint, colliders, landmarks: allLandmarks,
+    spawnPoint, colliders: scaledColliders, landmarks: scaledLandmarks,
     doors: [...(faculty.doors || []).map(scaleDoor), ...doors.map(scaleDoor)],
-    cutaways: faculty.cutaway ? [{
+    // Where ceilings are, so the camera stays below them while the player is indoors
+    indoorZones: (faculty.zones || []).map(z => ({
       bounds: {
-        minX: faculty.cutaway.bounds.minX * WORLD_SCALE,
-        maxX: faculty.cutaway.bounds.maxX * WORLD_SCALE,
-        minZ: faculty.cutaway.bounds.minZ * WORLD_SCALE,
-        maxZ: faculty.cutaway.bounds.maxZ * WORLD_SCALE
+        minX: z.bounds.minX * WORLD_SCALE, maxX: z.bounds.maxX * WORLD_SCALE,
+        minZ: z.bounds.minZ * WORLD_SCALE, maxZ: z.bounds.maxZ * WORLD_SCALE
       },
-      meshes: faculty.cutaway.meshes
-    }] : []
+      ceilingY: z.ceilingY * WORLD_SCALE
+    }))
   };
 }

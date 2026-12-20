@@ -61,16 +61,35 @@ export function buildLawInterior(THREE, kit) {
   const midZ = (P.minZ + P.maxZ) / 2;
   const depthZ = P.maxZ - P.minZ;
 
-  // Floors. Offices get carpet, the lobby gets a darker stone floor
+  // Floors. A checkered stone floor in the lobby, large pale tiles in the corridor, carpet in offices
+  const tiled = (c1, c2, tile, width, depth, y, height, cx, cz) => {
+    let mat = kit.material(c1);
+    if (typeof document !== 'undefined') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = c1; ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = c2; ctx.fillRect(0, 0, 64, 64); ctx.fillRect(64, 64, 64, 64);
+      const map = new THREE.CanvasTexture(canvas);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(width / (tile * 2), depth / (tile * 2));
+      map.colorSpace = THREE.SRGBColorSpace;
+      mat = new THREE.MeshLambertMaterial({ map });
+    }
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat);
+    mesh.position.set(cx, y, cz);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  };
   box((P.minX + P.maxX) / 2, 0.03, midZ, P.maxX - P.minX - 0.3, 0.06, depthZ - 0.3, '#a9a38f', false);
-  box((P.lobbyWestX + P.maxX) / 2, 0.07, midZ, P.maxX - P.lobbyWestX - 0.3, 0.04, depthZ - 0.3, '#7d7461', false);
+  tiled('#8c846f', '#b5ad97', 2, P.maxX - P.lobbyWestX - 0.3, depthZ - 0.3, 0.08, 0.04, (P.lobbyWestX + P.maxX) / 2, midZ);
+  tiled('#d6d2c4', '#c3bfb0', 1.5, P.lobbyWestX - P.minX - 0.3, P.corridor.maxZ - P.corridor.minZ, 0.08, 0.04, (P.minX + P.lobbyWestX) / 2, midZ);
   for (const r of LAW_ROOMS) {
     box(r.cx, 0.075, r.north ? (P.minZ + P.corridor.minZ) / 2 : (P.corridor.maxZ + P.maxZ) / 2,
       roomWidth - 0.5, 0.03, P.corridor.minZ - P.minZ - 0.5, '#6f7d8c', false);
   }
 
-  // Ceilings, hidden while a player is inside so the camera can look down.
-  // The lobby is twice as tall as everything else.
+  // Ceilings. The lobby is twice as tall as everything else.
   const roomsCeiling = box((P.minX + P.lobbyWestX) / 2, H + 0.1, midZ, P.lobbyWestX - P.minX, 0.2, depthZ, '#fbf9f2', false);
   const lobbyCeiling = box((P.lobbyWestX + P.maxX) / 2, LH + 0.1, midZ, P.maxX - P.lobbyWestX, 0.2, depthZ, '#fbf9f2', false);
 
@@ -156,21 +175,25 @@ export function buildLawInterior(THREE, kit) {
     }
   }
 
-  // Lobby: reception desk, benches and two stairways (not climbable yet)
-  box(15, 0.6, 135.4, 6, 1.2, 1.6, '#1d2a4d');
-  for (const x of [12, 17]) {
-    box(x, 0.25, 150.2, 3.6, 0.5, 1.0, '#6b3a1e');
-    box(x, 0.25, 133.8, 3.6, 0.5, 1.0, '#6b3a1e');
-  }
-  for (const [z0, dir] of [[P.minZ + 0.3, 1], [P.maxZ - 0.3, -1]]) {
-    for (let i = 0; i < 9; i++) {
-      kit.addBox(group, null, {
-        x: 8.4, y: 0.25 + i * 0.5, z: z0 + dir * (0.9 + i * 0.5),
-        width: 3.4, height: 0.5, depth: 1.0, color: '#c9c0a8', solid: false
-      });
+  // Lobby: two straight stairways start just inside the door and climb west along the side walls.
+  // The middle of the lobby stays open, so the corridor is visible straight ahead from the door.
+  const stepCount = 24;
+  const stairStartX = 20;
+  const stairEndX = 8;
+  const runLength = (stairStartX - stairEndX) / stepCount;
+  const rise = H / stepCount;
+  for (const [zCentre, zNear] of [[134.8, 132.3], [149.2, 151.7]]) {
+    for (let i = 0; i < stepCount; i++) {
+      const top = (i + 1) * rise;
+      box(stairStartX - (i + 0.5) * runLength, top / 2, zCentre, runLength, top, 4.8, '#c9c0a8', false);
     }
-    colliders.push({ x: 8.4, z: z0 + dir * 2.6, width: 3.6, depth: 5.2, height: H });
+    colliders.push({ x: (stairStartX + stairEndX) / 2, z: zCentre, width: stairStartX - stairEndX, depth: 4.8, height: H });
+    // Side wall of the flight, facing the open lobby
+    box((stairStartX + stairEndX) / 2, 0.5, zCentre + (zCentre < midZ ? 2.5 : -2.5), stairStartX - stairEndX, 1.0, 0.2, '#f6f5f0', false);
   }
+  // Two benches facing the middle, beside the stairs
+  box(13, 0.25, 138.4, 3.6, 0.5, 0.9, '#6b3a1e');
+  box(13, 0.25, 145.6, 3.6, 0.5, 0.9, '#6b3a1e');
 
   // Ceiling lamps
   const lampMeshes = [];
@@ -187,13 +210,25 @@ export function buildLawInterior(THREE, kit) {
     addLamp(r.cx - 2.5, H - 0.05, z); addLamp(r.cx + 2.5, H - 0.05, z);
   }
 
+  // Real lights, so the corridor and lobby stay bright when the sun is low or gone
+  const addLight = (x, y, z, intensity, distance) => {
+    const light = new THREE.PointLight(0xfff0cc, intensity, distance, 1.5);
+    light.position.set(x, y, z);
+    light.userData.interior = intensity;
+    group.add(light);
+  };
+  addLight(14, LH - 1.5, 137, 90, 34);
+  addLight(14, LH - 1.5, 147, 90, 34);
+  for (const x of [-28, -14, 0]) addLight(x, H - 0.8, midZ, 40, 22);
+
   return {
     group,
     colliders,
-    cutaway: {
-      bounds: { minX: P.minX - 0.5, maxX: P.maxX + 1.5, minZ: P.minZ - 0.5, maxZ: P.maxZ + 0.5 },
-      meshes: [roomsCeiling, lobbyCeiling, ...lampMeshes]
-    },
+    // Where the ceiling is, so the camera can stay below it while the player is inside
+    zones: [
+      { bounds: { minX: P.minX, maxX: P.lobbyWestX, minZ: P.minZ, maxZ: P.maxZ }, ceilingY: H },
+      { bounds: { minX: P.lobbyWestX, maxX: P.maxX, minZ: P.minZ, maxZ: P.maxZ }, ceilingY: LH }
+    ],
     landmarks: [{ name: 'Law Faculty Lobby', x: 14, z: 140 }]
   };
 }

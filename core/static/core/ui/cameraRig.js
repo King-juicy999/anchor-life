@@ -118,6 +118,9 @@ export function createCameraRig(THREE, config) {
     smoothedPivotZ = z;
   };
 
+  let ceilingLimit = 1000;
+  const rig = { ceilingHeight: null };
+
   const update = (dt, playerPosition, playerRotationY, colliders) => {
     const clampedDt = Math.min(dt, 0.05);
 
@@ -217,7 +220,12 @@ export function createCameraRig(THREE, config) {
       collisionDistance = THREE.MathUtils.lerp(collisionDistance, desiredDistance, 1 - Math.exp(-4 * clampedDt));
     }
 
-    const effectiveDistance = Math.min(collisionDistance, desiredDistance);
+    // Indoors the camera must stay below the ceiling: shorten the distance instead of poking through it
+    const ceilingTarget = rig.ceilingHeight == null || Math.sin(elevation) < 0.05
+      ? 1000
+      : Math.max(1.5, (rig.ceilingHeight - 0.4 - smoothedPivotY) / Math.sin(elevation));
+    ceilingLimit += (ceilingTarget - ceilingLimit) * (1 - Math.exp(-6 * clampedDt));
+    const effectiveDistance = Math.min(collisionDistance, desiredDistance, ceilingLimit);
 
     let finalCamX = smoothedPivotX + effectiveDistance * Math.cos(elevation) * Math.cos(yaw);
     let finalCamY = smoothedPivotY + effectiveDistance * Math.sin(elevation);
@@ -265,6 +273,8 @@ export function createCameraRig(THREE, config) {
     get yaw() { return yaw; },
     get pitch() { return pitch; },
     get currentDistance() { return currentDistance; },
+    get ceilingHeight() { return rig.ceilingHeight; },
+    set ceilingHeight(value) { rig.ceilingHeight = value; },
     get desiredDistance() { return desiredDistance; },
     get collisionDistance() { return collisionDistance; },
     set yaw(val) { yaw = val; },

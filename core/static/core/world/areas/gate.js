@@ -26,7 +26,7 @@ export function buildGate(THREE, kit, data) {
   }
 
   const gx = 39.7;
-  const gz = 147;
+  const gz = 182;
   const teal = '#bfe3e6';
   const navy = '#1d2a4d';
   const tall = 2.1;
@@ -52,37 +52,18 @@ export function buildGate(THREE, kit, data) {
   plazaMesh.position.set((plazaXMin + plazaXMax) / 2, 0.05, (plazaZMin + plazaZMax) / 2);
   group.add(plazaMesh);
 
-  const pathWidth = 4;
-  const pathXMax = plazaXMax;
-  const pathXMin = pathXMax - pathWidth;
-  const pathZMax = 150.6;
-  const pathZMin = plazaZMax;
-  const pathDepth = pathZMax - pathZMin;
-
-  const pathGeo = new THREE.BoxGeometry(pathWidth, 0.1, pathDepth);
+  // A paved path runs east from the plaza to the lane road, so people walk from the road to the door
+  const pathGeo = new THREE.BoxGeometry(4.2, 0.1, 4);
   const pathMesh = new THREE.Mesh(pathGeo, stoneColor);
-  pathMesh.castShadow = true;
   pathMesh.receiveShadow = true;
-  pathMesh.position.set((pathXMin + pathXMax) / 2, 0.05, (pathZMin + pathZMax) / 2);
+  pathMesh.position.set(plazaXMax + 2.1 - 0.2, 0.05, 142);
   group.add(pathMesh);
 
-  const hedgeDepth = 0.3;
-  const hedgeHeight = 0.6;
-  const hedgeThick = 0.25;
-
-  for (let x = plazaXMin + 2; x <= plazaXMax; x += 4) {
-    const hedgeGeo = new THREE.BoxGeometry(hedgeThick, hedgeHeight, hedgeDepth);
-    const hedgeMesh = new THREE.Mesh(hedgeGeo, hedgeColor);
-    hedgeMesh.castShadow = true;
-    hedgeMesh.position.set(x, hedgeHeight / 2, plazaZMin - hedgeDepth / 2);
-    group.add(hedgeMesh);
-  }
-  for (let x = pathXMin + 2; x <= pathXMax; x += 4) {
-    const hedgeGeo = new THREE.BoxGeometry(hedgeThick, hedgeHeight, hedgeDepth);
-    const hedgeMesh = new THREE.Mesh(hedgeGeo, hedgeColor);
-    hedgeMesh.castShadow = true;
-    hedgeMesh.position.set(x, hedgeHeight / 2, pathZMax + hedgeDepth / 2);
-    group.add(hedgeMesh);
+  // Low hedges along the north and south edges of the plaza (visual only)
+  for (const z of [plazaZMin - 0.15, plazaZMax + 0.15]) {
+    const hedge = new THREE.Mesh(new THREE.BoxGeometry(plazaWidth, 0.7, 0.4), hedgeColor);
+    hedge.position.set((plazaXMin + plazaXMax) / 2, 0.35, z);
+    group.add(hedge);
   }
 
   const treeHeight = 3;
@@ -111,14 +92,11 @@ export function buildGate(THREE, kit, data) {
   // Trees at the corners of the plaza
   for (const [x, z] of [[plazaXMin + 1, plazaZMin - 1.5], [plazaXMax - 1, plazaZMin - 1.5], [plazaXMin + 1, plazaZMax + 1.5], [plazaXMax - 1, plazaZMax + 1.5]]) addTree(x, z, 1.3);
 
-  // The entrance avenue: trees along both walls and a planted strip between the two lanes
+  // The entrance avenue: trees along both walls
   for (let z = 156; z <= 176; z += 6) {
     addTree(30.4, z, 1.3);
     addTree(49.6, z, 1.3);
   }
-  const median = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.7, 24), hedgeColor);
-  median.position.set(39.7, 0.35, 163);
-  group.add(median);
 
   const benchGeo = new THREE.BoxGeometry(1.2, 0.3, 0.4);
   const benchMesh1 = new THREE.Mesh(benchGeo, benchColor);
@@ -141,26 +119,13 @@ export function buildGate(THREE, kit, data) {
   group.add(flagpoleMesh);
   colliders.push({ x: plazaXMax - 1, z: plazaZMin + 1.5, width: 0.2, depth: 0.2, height: flagpoleHeight });
 
-  // Pillars at both sides of the opening, with the right leaf folded back and the left leaf along the boundary wall below the plaza
-  box(32.4, 2, gz - 1, 0.8, 4, 0.8, navy, true);
-  // Right leaf at x = 47 pillar
-  {
-    const x = 47;
-    const away = 1;
+  // Pillars at both sides of the opening, with the leaves folded back against the walls
+  for (const x of [32.4, 47]) {
+    const away = x < gx ? -1 : 1;
     const leafZ = gz - 1.9;
     box(x, 2, gz - 1, 0.8, 4, 0.8, navy, true);
     box(x + away * 2.2, 1.8, leafZ, 4.0, 3.6, 0.25, navy, true);
     for (let i = 0; i < 5; i++) box(x + away * (0.8 + i * 0.76), 1.8, leafZ, 0.12, 3.6, 0.36, '#2f4170');
-  }
-  // Left pillar at x = 32.4, and left leaf along the boundary wall below plaza (z < 136)
-  {
-    // Boundary wall near Law Faculty: from (34.77, 146.37) through (31.51, 148.45)
-    // Leaf at z=135.4 (0.6 below plazaZMin=136), outside plaza and clear of gate lanes
-    // Positioned at x=30.0: leaf spans x 28.0-32.0, clearly clear of gate lanes at x 32.5-47
-    const leafZ = 135.4;
-    const leafCenterX = 30.0;
-    box(leafCenterX, 1.8, leafZ, 4.0, 3.6, 0.25, navy, true);
-    for (let i = 0; i < 5; i++) box(leafCenterX - 1.4 + i * 0.7, 1.8, leafZ, 0.36, 3.6, 0.12, '#2f4170');
   }
 
   box(gx, 1.6, gz, 4.6, 3.2, 3.6, teal, true);
