@@ -119,7 +119,7 @@ export function createCameraRig(THREE, config) {
   };
 
   let ceilingLimit = 1000;
-  const rig = { ceilingHeight: null };
+  const rig = { ceilingHeight: null, floorHeight: 0 };
 
   const update = (dt, playerPosition, playerRotationY, colliders) => {
     const clampedDt = Math.min(dt, 0.05);
@@ -180,7 +180,7 @@ export function createCameraRig(THREE, config) {
 
     let collisionPushing = false;
     const padding = 0.4;
-    const minGroundHeight = 0.4;
+    const minGroundHeight = 0.4 + (rig.floorHeight || 0);
 
     if (colliders && Array.isArray(colliders) && desiredDistance > padding) {
       const pivotPos = new THREE.Vector3(smoothedPivotX, smoothedPivotY, smoothedPivotZ);
@@ -275,6 +275,8 @@ export function createCameraRig(THREE, config) {
     get currentDistance() { return currentDistance; },
     get ceilingHeight() { return rig.ceilingHeight; },
     set ceilingHeight(value) { rig.ceilingHeight = value; },
+    get floorHeight() { return rig.floorHeight; },
+    set floorHeight(value) { rig.floorHeight = value; },
     get desiredDistance() { return desiredDistance; },
     get collisionDistance() { return collisionDistance; },
     set yaw(val) { yaw = val; },

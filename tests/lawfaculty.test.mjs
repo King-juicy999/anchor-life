@@ -1,6 +1,7 @@
 import * as THREE from '../node_modules/three/build/three.module.js';
 import { CAMPUS_WIDTH, CAMPUS_PERIMETER, WORLD_SCALE } from '../core/static/core/ui/config.js';
 import { buildCampus } from '../core/static/core/world/campus.js';
+import { collidersForLevel } from '../core/static/core/ui/walkSurfaces.js';
 import { LAW_ROOMS, LAW_FLOOR_PLAN } from '../core/static/core/world/areas/lawInterior.js';
 import { isBlocked, buildGrid, initPathfinding } from '../core/static/core/ui/pathfinding.js';
 
@@ -21,7 +22,7 @@ const report = (ok, message) => {
 console.log('=== Law Faculty ground floor ===');
 report(!!door, 'The Law Faculty entrance door exists');
 report(door && Math.abs(door.x - 33) < 0.01 && Math.abs(door.z - 213) < 0.01, 'The door sits in the middle of the east wall (z = 213)');
-report(campus.indoorZones.length === 2 && campus.indoorZones[1].ceilingY > campus.indoorZones[0].ceilingY, 'The lobby ceiling is higher than the rooms, so the camera can stay below each');
+report(campus.indoorZones.some(z => z.level === 0 && z.ceilingY < 8) && campus.indoorZones.some(z => z.level === 0 && z.ceilingY > 12) && campus.indoorZones.some(z => z.level === 1), 'Each floor has ceiling heights, so the camera can stay below them');
 
 const edges = [
   { x: 0, z: -half, width: CAMPUS_WIDTH, depth: 10 }, { x: 0, z: half, width: CAMPUS_WIDTH, depth: 10 },
@@ -30,8 +31,9 @@ const edges = [
 const DOOR_THICKNESS = 0.8 * WORLD_SCALE;
 const closedDoor = { x: door.x, z: door.z, width: DOOR_THICKNESS, depth: door.width, height: door.height };
 // campus.colliders are already in game units (scaled by WORLD_SCALE), CAMPUS_WIDTH is scaled too
-const openObstacles = [...campus.colliders, ...edges];
-const closedObstacles = [...campus.colliders, closedDoor, ...edges];
+const groundColliders = collidersForLevel(campus.colliders, 0);
+const openObstacles = [...groundColliders, ...edges];
+const closedObstacles = [...groundColliders, closedDoor, ...edges];
 
 // Flood fill over the same walkable grid the game uses, so thin walls count as walls
 const reaches = (from, to, obstacles) => {

@@ -118,6 +118,7 @@ export function buildFaculty(THREE, kit, data) {
         colliders,
         landmarks,
         doors: built.doors,
-        zones: interior.zones
+        zones: interior.zones,
+        surfaces: interior.surfaces
     };
 }

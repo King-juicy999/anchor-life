@@ -1,0 +1,36 @@
+// Walkable surfaces: floors, landings and stair ramps. The ground is height 0 everywhere else.
+// A surface is { minX, maxX, minZ, maxZ, y } for a flat floor, or a ramp with
+// { axis: 'x', x0, y0, x1, y1 } where the height changes in a straight line from x0 to x1.
+
+export function surfaceHeightAt(s, x, z) {
+  if (x < s.minX || x > s.maxX || z < s.minZ || z > s.maxZ) return null;
+  if (s.axis === 'x') {
+    const t = (x - s.x0) / (s.x1 - s.x0);
+    return s.y0 + (s.y1 - s.y0) * Math.min(1, Math.max(0, t));
+  }
+  return s.y;
+}
+
+// The floor under a point for a player currently at height y. Surfaces that are higher than the
+// player can step up to (such as a floor above their head) are ignored.
+export function groundHeightAt(surfaces, x, z, y, stepUp) {
+  let best = 0;
+  for (const s of surfaces || []) {
+    const h = surfaceHeightAt(s, x, z);
+    if (h !== null && h <= y + stepUp && h > best) best = h;
+  }
+  return best;
+}
+
+// Which floor the player is on, with a dead zone so stairs do not flicker between floors
+// The switch happens a little above the half way landing, so the landing counts as the ground floor.
+export function levelForHeight(previousLevel, y, upstairsY) {
+  if (y > upstairsY * 0.6) return 1;
+  if (y < upstairsY * 0.56) return 0;
+  return previousLevel;
+}
+
+// Colliders can belong to one floor. No level (or 'all') means they apply on every floor.
+export function collidersForLevel(colliders, level) {
+  return colliders.filter(c => c.level === undefined || c.level === 'all' || c.level === level);
+}

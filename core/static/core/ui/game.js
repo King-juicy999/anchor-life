@@ -1,6 +1,8 @@
 import { createSky } from './sky.js';
 import * as THREE from 'three';
 import { GAME_CONFIG, CAMPUS_WIDTH, WORLD_SCALE } from './config.js';
+import { moveWithCollision as moveStepwise } from './movement.js';
+import { groundHeightAt, levelForHeight, collidersForLevel } from './walkSurfaces.js';
 import { buildCampus } from '../world/campus.js';
 import { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding, invalidateGrid } from './pathfinding.js';
 import { createCameraRig } from './cameraRig.js';
@@ -31,6 +33,9 @@ let currentAction = null;
 let obstacles = [];
 let campusHalfSize = 0;
 let verticalVelocity = 0;
+let currentLevel = 0;
+let groundY = 0;
+const FLOOR_UP_Y = 4.7 * WORLD_SCALE;
 let isOnGround = true;
 let isSprinting = false;
 
@@ -223,7 +228,7 @@ const gltfLoaderReady = new Promise((resolve) => {
 });
 
 const rebuildObstacles = () => {
-  const campusColliders = campus ? campus.colliders || [] : [];
+  const campusColliders = campus ? collidersForLevel(campus.colliders || [], currentLevel) : [];
   const hutWallColliders = hutData ? hutData.wallColliders || [] : [];
   const doorCollider = doorSystem ? doorSystem.getCollider() : null;
   const campusDoorColliders = campusDoors.map(d => d.state.getCollider()).filter(Boolean);
@@ -866,36 +871,7 @@ const playAnimation = (name) => {
   currentAction = name;
 };
 
-// Moves the position in small steps so a fast move can never skip over a thin wall, and slides
-// along a wall when only one direction is blocked. Returns true if the player moved at all.
-function moveWithCollision(position, dx, dz) {
-  const distance = Math.hypot(dx, dz);
-  if (distance === 0) return false;
-  const steps = Math.max(1, Math.ceil(distance / 0.2));
-  const sx = dx / steps;
-  const sz = dz / steps;
-  let moved = false;
-  for (let i = 0; i < steps; i++) {
-    const next = new THREE.Vector3(position.x + sx, position.y, position.z + sz);
-    if (!isBlocked(next, obstacles)) {
-      position.copy(next);
-      moved = true;
-      continue;
-    }
-    const alongX = new THREE.Vector3(position.x + sx, position.y, position.z);
-    const alongZ = new THREE.Vector3(position.x, position.y, position.z + sz);
-    if (sx !== 0 && !isBlocked(alongX, obstacles)) {
-      position.copy(alongX);
-      moved = true;
-    } else if (sz !== 0 && !isBlocked(alongZ, obstacles)) {
-      position.copy(alongZ);
-      moved = true;
-    } else {
-      break;
-    }
-  }
-  return moved;
-}
+const moveWithCollision = (position, dx, dz) => moveStepwise(THREE, position, dx, dz, obstacles, isBlocked);
 
 const animate = () => {
   requestAnimationFrame(animate);
@@ -906,14 +882,22 @@ const animate = () => {
   // A long frame (slow computer, switching tabs) must never throw the player through a wall
   const delta = Math.min(clock.getDelta(), 0.05);
 
+  // Stairs and floors: stand on the highest surface the player can step up to
   verticalVelocity -= GAME_CONFIG.gravity * delta;
   player.position.y += verticalVelocity * delta;
-  if (player.position.y < 0) {
-    player.position.y = 0;
+  groundY = groundHeightAt(campus ? campus.walkSurfaces : [], player.position.x, player.position.z, player.position.y, 0.6 * WORLD_SCALE);
+  if (player.position.y <= groundY || (verticalVelocity <= 0 && player.position.y - groundY < 0.5 * WORLD_SCALE)) {
+    player.position.y = groundY;
     verticalVelocity = 0;
     isOnGround = true;
   } else {
     isOnGround = false;
+  }
+  const level = levelForHeight(currentLevel, player.position.y, FLOOR_UP_Y);
+  if (level !== currentLevel) {
+    currentLevel = level;
+    rebuildObstacles();
+    invalidateGrid();
   }
 
   if (pickupSequenceInstance) {
@@ -1166,6 +1150,7 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
     if (player && campus && cameraRig) {
       let ceiling = null;
       for (const zone of campus.indoorZones || []) {
+        if (zone.level !== currentLevel) continue;
         const b = zone.bounds;
         if (player.position.x > b.minX && player.position.x < b.maxX &&
             player.position.z > b.minZ && player.position.z < b.maxZ) {
@@ -1174,6 +1159,7 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
         }
       }
       cameraRig.ceilingHeight = ceiling;
+      cameraRig.floorHeight = groundY;
     }
 
     if (hutData && hutData.pickups) {
