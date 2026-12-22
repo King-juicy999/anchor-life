@@ -55,6 +55,7 @@ let gestureController = null;
 let hutData = null;
 let doorSystem = null;
 const campusDoors = [];
+const glassDoors = {};
 let doorMesh = null;
 let lastLabelItemName = null;
 
@@ -450,6 +451,52 @@ const init = async () => {
     }
   });
 
+  // A glass double door: each leaf opens on its own (F) or both together (G)
+  const registerGlassDoor = (handle, alongX, thickness) => {
+    const half = handle.width / 2;
+    const leaves = [-1, 1].map(side => {
+      const along = side * handle.width / 4;
+      const x = handle.x + Math.cos(handle.angle) * along;
+      const z = handle.z - Math.sin(handle.angle) * along;
+      const state = createDoor({ id: `${handle.id}_${side}`, position: { x, z }, width: half, height: handle.height, depth: thickness });
+      const base = state.getCollider;
+      state.getCollider = () => (base() ? {
+        x, z, width: alongX ? half : thickness, depth: alongX ? thickness : half, height: handle.height
+      } : null);
+      const entry = { state, handle, leaf: side, swingWay: 1 };
+      campusDoors.push(entry);
+      return { state, x, z, entry };
+    });
+    const isShut = l => l.state.state === 'closed' || l.state.state === 'closing';
+    const distance = l => Math.hypot(player.position.x - l.x, player.position.z - l.z);
+    const nearest = () => (distance(leaves[0]) <= distance(leaves[1]) ? leaves[0] : leaves[1]);
+    // A leaf swings away from whoever opens it: in from outside, out from inside
+    const openAway = l => {
+      if (l.state.state === 'closed') {
+        const outside = (player.position.x - handle.x) * handle.nx + (player.position.z - handle.z) * handle.nz > 0;
+        l.entry.swingWay = outside ? 1 : -1;
+      }
+      l.state.open();
+    };
+    glassDoors[handle.id] = () => {
+      const open = leaves.some(isShut);
+      leaves.forEach(l => (open ? openAway(l) : l.state.close()));
+    };
+    interactionSystem.registerInteractable(handle.id, {
+      type: 'campus_door',
+      position: { x: handle.x, z: handle.z },
+      interactionRadius: half + 2.5,
+      cone: 170,
+      getPrompt: () => `Press F to ${isShut(nearest()) ? 'open' : 'close'} this side, G for both`,
+      canInteract: () => ({ ok: true, reason: null }),
+      onInteract: (actor) => {
+        const leaf = nearest();
+        if (isShut(leaf)) openAway(leaf); else leaf.state.close();
+        return { type: 'door_toggle', actorId: actor.id, targetId: handle.id, data: { state: leaf.state.state }, time: Date.now() };
+      }
+    });
+  };
+
   // Doors on campus buildings (the Law Faculty entrance)
   const DOOR_THICKNESS = 0.8 * WORLD_SCALE;
   for (const handle of campusResult.doors || []) {
@@ -469,6 +516,10 @@ const init = async () => {
       depth: alongX ? DOOR_THICKNESS : handle.width,
       height: handle.height
     } : null);
+    if (handle.glass) {
+      registerGlassDoor(handle, alongX, DOOR_THICKNESS);
+      continue;
+    }
     campusDoors.push({ state, handle });
 
     interactionSystem.registerInteractable(handle.id, {
@@ -787,6 +838,10 @@ const setupInput = (canvas) => {
         keys.KeyF = true;
       }
     }
+    if (e.code === 'KeyG' && !e.repeat && !interactionUI?.isTyping()) {
+      const target = interactionSystem.getCurrentTarget();
+      if (target) glassDoors[target.id]?.();
+    }
     if (e.code === 'KeyI') {
       if (!e.repeat && interactionUI && !interactionUI.isTyping()) {
         const visible = interactionUI.toggleInventory();
@@ -893,7 +948,8 @@ const animate = () => {
   } else {
     isOnGround = false;
   }
-  const level = levelForHeight(currentLevel, player.position.y, FLOOR_UP_Y);
+  // A jump must not count as going to another floor, so the floor only changes while standing
+  const level = isOnGround ? levelForHeight(currentLevel, player.position.y, FLOOR_UP_Y) : currentLevel;
   if (level !== currentLevel) {
     currentLevel = level;
     rebuildObstacles();
@@ -1134,12 +1190,12 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
       }
     }
 
-    for (const { state, handle } of campusDoors) {
+    for (const { state, handle, leaf, swingWay = 1 } of campusDoors) {
       const prevState = state.state;
       state.update(delta);
-      const swing = state.doorAngle * handle.s;
-      handle.leftPivot.rotation.y = swing;
-      handle.rightPivot.rotation.y = -swing;
+      const swing = state.doorAngle * handle.s * swingWay;
+      if (leaf !== 1) handle.leftPivot.rotation.y = swing;
+      if (leaf !== -1) handle.rightPivot.rotation.y = -swing;
       if (prevState !== state.state) {
         rebuildObstacles();
         invalidateGrid();

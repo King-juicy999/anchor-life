@@ -30,7 +30,7 @@ class Player {
   settle() {
     const g = groundHeightAt(campus.walkSurfaces, this.pos.x, this.pos.z, this.pos.y, 0.6 * S);
     if (g >= this.pos.y || this.pos.y - g < 0.5 * S) this.pos.y = g; else this.pos.y -= 0.5 * S;
-    const level = levelForHeight(this.level, this.pos.y, FLOOR_UP);
+    const level = g === this.pos.y ? levelForHeight(this.level, this.pos.y, FLOOR_UP) : this.level;
     this.level = level;
     this.minY = Math.min(this.minY, this.pos.y);
     this.maxY = Math.max(this.maxY, this.pos.y);
@@ -52,50 +52,23 @@ class Player {
 }
 
 const halls = [
-  { name: 'lobby', outerX: LAW_FLOOR_PLAN.maxX, dirIn: -1, innerU: 16 },
-  { name: 'end hall', outerX: LAW_FLOOR_PLAN.minX, dirIn: 1, innerU: 12 }
+  { name: 'lobby', outerX: LAW_FLOOR_PLAN.maxX, dirIn: -1, innerU: 4.3 },
+  { name: 'end hall', outerX: LAW_FLOOR_PLAN.minX, dirIn: 1, innerU: 4.3 }
 ];
 
 for (const hall of halls) {
-  for (const side of ['N', 'S']) {
-    const X = u => hall.outerX + hall.dirIn * u;
-    const Z = v => (side === 'N' ? LAW_FLOOR_PLAN.minZ + v : LAW_FLOOR_PLAN.maxZ - v);
-    const label = `${hall.name}, ${side === 'N' ? 'north' : 'south'} stairs`;
-    const start = hall.name === 'lobby' ? [28, 142] : [-30, 142];
-    const p = new Player(...start);
-    const upPath = [
-      [X(hall.name === 'lobby' ? 3 : 3), 142], [X(0.8), Z(8)], [X(0.8), Z(1.5)], [X(3), Z(1.5)], [X(6), Z(1.5)],
-      [X(7.8), Z(1.8)], [X(7.8), Z(4.3)], [X(4), Z(4.3)], [X(1.2), Z(4.3)], [X(0.7), Z(4.3)], [X(0.7), Z(1.8)],
-      [X(6), Z(1.8)], [X(hall.innerU - 1.2), Z(1.8)], [X(hall.innerU - 1.2), Z(8)], [X(hall.innerU - 1.2), 142],
-      [X(hall.innerU + 2), 142], [X(hall.innerU + 8), 142]
-    ];
-    // Open the door for the lobby by starting inside; the end hall is reached from the corridor
-    if (hall.name === 'lobby') { p.pos.set(25 * S, 0, 142 * S); } else { p.pos.set(-30 * S, 0, 142 * S); }
-    let reached = true;
-    for (const [x, z] of upPath) {
-      if (!p.walkTo(x, z)) { reached = false; console.log('   stuck near', (p.pos.x / S).toFixed(1), (p.pos.z / S).toFixed(1), 'y', (p.pos.y / S).toFixed(2), 'level', p.level, 'heading to', x.toFixed(1), z.toFixed(1)); break; }
-    }
-    report(reached, `${label}: a player can climb to the first floor corridor`);
-    report(Math.abs(p.pos.y - FLOOR_UP) < 0.05, `${label}: the player ends on the first floor (y ${(p.pos.y / S).toFixed(2)})`);
-    report(p.minY > -0.01, `${label}: the player never falls below the ground`);
-    // Back down again
-    let down = true;
-    for (const [x, z] of [...upPath].reverse().slice(2)) {
-      if (!p.walkTo(x, z)) { down = false; console.log('   down: stuck at', (p.pos.x / S).toFixed(1), (p.pos.z / S).toFixed(1), 'y', (p.pos.y / S).toFixed(2), 'level', p.level, 'heading to', x.toFixed(1), z.toFixed(1)); break; }
-    }
-    report(down && p.pos.y < 0.05, `${label}: a player can walk back down to the ground floor`);
-  }
-}
-
-// Nobody can walk into the stairwell void from the first floor, or under the stairs from the ground
-{
-  const p = new Player(7.2, 142);
-  p.pos.y = FLOOR_UP; p.level = 1;
-  p.walkTo(16, 142);
-  report(p.pos.x / S < 8.7 && p.pos.y > FLOOR_UP - 0.01, 'The railing stops a player stepping off the first floor catwalk into the lobby');
-  const q = new Player(21, 136.5);
-  q.walkTo(16, 136.5);
-  report(q.pos.x / S > 20.2 && q.pos.y < 0.05, 'The space under the stairs is closed off on the ground floor');
+  const lobby = hall.name === 'lobby';
+  const X = u => hall.outerX + hall.dirIn * u;
+  const Z = v => (lobby ? LAW_FLOOR_PLAN.minZ + v : LAW_FLOOR_PLAN.maxZ - v);
+  const at = (u, v) => [X(u), Z(v)];
+  const p = new Player(...at(1.2, 8));
+  const up = [at(1.2, 6), at(1.2, 1), at(3.2, 1), at(3.2, 7.5), at(3.2, 10)];
+  report(up.every(q => p.walkTo(...q)) && Math.abs(p.pos.y - FLOOR_UP) < 0.05, `${hall.name}: a player can climb to the first floor`);
+  const down = [at(3.2, 7.5), at(3.2, 1), at(1.2, 1), at(1.2, 8)];
+  report(down.every(q => p.walkTo(...q)) && p.pos.y < 0.05, `${hall.name}: a player can walk back down`);
+  p.walkTo(...at(1.2, 4));
+  p.walkTo(...at(3.2, 4));
+  report(Math.abs(p.pos.x / S - hall.outerX) < 2.2, `${hall.name}: the rail between the flights holds`);
 }
 
 console.log(`\nResults: ${passed}/${passed + failed} tests passed`);

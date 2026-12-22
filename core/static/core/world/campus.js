@@ -70,7 +70,7 @@ export function buildCampus(THREE, scene) {
     walkSurfaces: (faculty.surfaces || []).map(s => ({
       ...s,
       minX: s.minX * WORLD_SCALE, maxX: s.maxX * WORLD_SCALE, minZ: s.minZ * WORLD_SCALE, maxZ: s.maxZ * WORLD_SCALE,
-      ...(s.axis === 'x' ? { x0: s.x0 * WORLD_SCALE, x1: s.x1 * WORLD_SCALE, y0: s.y0 * WORLD_SCALE, y1: s.y1 * WORLD_SCALE } : { y: s.y * WORLD_SCALE })
+      ...(s.axis ? { x0: s.x0 * WORLD_SCALE, x1: s.x1 * WORLD_SCALE, y0: s.y0 * WORLD_SCALE, y1: s.y1 * WORLD_SCALE } : { y: s.y * WORLD_SCALE })
     })),
     indoorZones: (faculty.zones || []).map(z => ({
       level: z.level,

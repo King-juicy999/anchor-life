@@ -196,7 +196,10 @@ export function createKit(THREE) {
 
   // Double doors with a frame, a glass panel above and a canopy. The two leaves swing on hinges.
   function addGrandDoor(group, d) {
-    const frameColor = material('#1d2a4d');
+    const glass = d.id === 'law_door';
+    const white = material('#ffffff');
+    const pane = new THREE.MeshLambertMaterial({ color: 0xcfe8f5, transparent: true, opacity: 0.25, depthWrite: false });
+    const frameColor = glass ? white : material('#1d2a4d');
     const holder = new THREE.Group();
     holder.position.set(d.x, 0, d.z);
     holder.rotation.y = d.angle;
@@ -216,7 +219,7 @@ export function createKit(THREE) {
     place(holder, 0.5, d.height, 0.7, -d.width / 2 - 0.25, d.height / 2, 0.1, frameColor);
     place(holder, 0.5, d.height, 0.7, d.width / 2 + 0.25, d.height / 2, 0.1, frameColor);
     place(holder, d.width + 1, 0.5, 0.7, 0, d.height - 0.25, 0.1, frameColor);
-    place(holder, d.width, 0.9, 0.2, 0, d.height - 0.95, 0, material('#35506b'));
+    place(holder, d.width, 0.9, 0.2, 0, d.height - 0.95, 0, glass ? pane : material('#35506b'));
     place(holder, d.width + 3.5, 0.4, 3.2, 0, d.height + 0.25, 1.6, frameColor);
 
     const leaves = [];
@@ -224,12 +227,20 @@ export function createKit(THREE) {
       const pivot = new THREE.Group();
       pivot.position.set(side * d.width / 2, 0, 0);
       holder.add(pivot);
-      place(pivot, leafW, leafH, 0.35, -side * leafW / 2, leafH / 2, 0, material('#6b3a1e'));
-      place(pivot, 0.14, 0.9, 0.12, -side * (leafW - 0.5), leafH * 0.5, 0.22, material('#d4af37'));
-      place(pivot, 0.14, 0.9, 0.12, -side * (leafW - 0.5), leafH * 0.5, -0.22, material('#d4af37'));
+      const mid = -side * leafW / 2;
+      if (glass) {
+        place(pivot, leafW, leafH, 0.08, mid, leafH / 2, 0, pane).castShadow = false;
+        // White window grid: three uprights and five cross bars
+        for (let i = 0; i <= 2; i++) place(pivot, 0.14, leafH, 0.2, -side * (0.07 + (leafW - 0.14) * i / 2), leafH / 2, 0, white);
+        for (let i = 0; i <= 4; i++) place(pivot, leafW, 0.14, 0.2, mid, 0.07 + (leafH - 0.14) * i / 4, 0, white);
+      } else {
+        place(pivot, leafW, leafH, 0.35, mid, leafH / 2, 0, material('#6b3a1e'));
+      }
+      place(pivot, 0.14, 0.9, 0.12, -side * (leafW - 0.5), leafH * 0.5, 0.22, material(glass ? '#111111' : '#d4af37'));
+      place(pivot, 0.14, 0.9, 0.12, -side * (leafW - 0.5), leafH * 0.5, -0.22, material(glass ? '#111111' : '#d4af37'));
       leaves.push(pivot);
     }
-    return { id: d.id, x: d.x, z: d.z, nx: d.nx, nz: d.nz, width: d.width, height: d.height, s, leftPivot: leaves[0], rightPivot: leaves[1] };
+    return { id: d.id, glass, angle: d.angle, x: d.x, z: d.z, nx: d.nx, nz: d.nz, width: d.width, height: d.height, s, leftPivot: leaves[0], rightPivot: leaves[1] };
   }
 
   // points is ONE ring [[x,z],...], holes is a list of rings

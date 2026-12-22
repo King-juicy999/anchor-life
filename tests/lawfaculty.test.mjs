@@ -60,7 +60,7 @@ const reaches = (from, to, obstacles) => {
 };
 
 const spots = {
-  lobby: [14 * WORLD_SCALE, 140 * WORLD_SCALE],
+  lobby: [20 * WORLD_SCALE, 140 * WORLD_SCALE],
   corridor: [-3 * WORLD_SCALE, 142 * WORLD_SCALE],
   'corridor west end': [-34 * WORLD_SCALE, 142 * WORLD_SCALE]
 };
@@ -78,7 +78,7 @@ for (const [name, spot] of Object.entries(spots)) {
 }
 report(LAW_ROOMS.length === 8, 'The ground floor has eight offices');
 report(isBlocked(new THREE.Vector3(33, 0, 199), openObstacles), 'The east wall beside the door is solid');
-report(isBlocked(new THREE.Vector3(-15.5 * WORLD_SCALE, 0, 135 * WORLD_SCALE), openObstacles), 'The wall between two rooms is solid');
+report(isBlocked(new THREE.Vector3(-13.5 * WORLD_SCALE, 0, 135 * WORLD_SCALE), openObstacles), 'The wall between two rooms is solid');
 report(!isBlocked(new THREE.Vector3(-13 * WORLD_SCALE, 0, 142 * WORLD_SCALE), openObstacles), 'The corridor is open');
 
 console.log(`\nResults: ${passed}/${passed + failed} tests passed`);

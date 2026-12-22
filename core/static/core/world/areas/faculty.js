@@ -24,7 +24,7 @@ export function buildFaculty(THREE, kit, data) {
             wall: facultyData.wall,
             roof: facultyData.roof,
             // Grand entrance of the Faculty of Law (Block A), where its sign is
-            doors: [{ id: 'law_door', x: 22, z: 142, width: 6, height: 5.5 }]
+            doors: [{ id: 'law_door', x: 22, z: 142, width: 3.2, height: 4.2 }]
         }
     );
 

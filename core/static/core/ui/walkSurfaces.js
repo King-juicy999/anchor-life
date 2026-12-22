@@ -4,8 +4,9 @@
 
 export function surfaceHeightAt(s, x, z) {
   if (x < s.minX || x > s.maxX || z < s.minZ || z > s.maxZ) return null;
-  if (s.axis === 'x') {
-    const t = (x - s.x0) / (s.x1 - s.x0);
+  // A ramp rises along x or z; x0 and x1 are its start and end on that axis
+  if (s.axis) {
+    const t = ((s.axis === 'z' ? z : x) - s.x0) / (s.x1 - s.x0);
     return s.y0 + (s.y1 - s.y0) * Math.min(1, Math.max(0, t));
   }
   return s.y;

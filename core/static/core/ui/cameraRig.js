@@ -189,6 +189,7 @@ export function createCameraRig(THREE, config) {
       let nearest = desiredDistance;
 
       for (const col of colliders) {
+        if (col.noCamera) continue;
         const colHeight = col.height || 12;
         const colY = col.y || 0;
         const boxMin = new THREE.Vector3(
