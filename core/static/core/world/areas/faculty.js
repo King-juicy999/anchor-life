@@ -1,4 +1,5 @@
 import { buildLawInterior } from './lawInterior.js';
+import { buildLawBalcony, BACK_BALCONY } from './lawBalcony.js';
 
 export function buildFaculty(THREE, kit, data) {
     const floorHeight = data.floorHeight;
@@ -24,7 +25,8 @@ export function buildFaculty(THREE, kit, data) {
             wall: facultyData.wall,
             roof: facultyData.roof,
             // Grand entrance of the Faculty of Law (Block A), where its sign is
-            doors: [{ id: 'law_door', x: 22, z: 142, width: 3.2, height: 4.2 }]
+            doors: [{ id: 'law_door', x: 22, z: 142, width: 3.2, height: 4.2 }],
+            balconies: [BACK_BALCONY]
         }
     );
 
@@ -36,6 +38,10 @@ export function buildFaculty(THREE, kit, data) {
     const interior = buildLawInterior(THREE, kit);
     facultyGroup.add(interior.group);
     colliders.push(...interior.colliders);
+
+    const balcony = buildLawBalcony(THREE, kit, { floors: facultyData.floors, floorHeight });
+    facultyGroup.add(balcony.group);
+    colliders.push(...balcony.colliders);
 
     if (data.signs) {
         for (const sign of data.signs) {
@@ -118,7 +124,7 @@ export function buildFaculty(THREE, kit, data) {
         colliders,
         landmarks,
         doors: built.doors,
-        zones: interior.zones,
-        surfaces: interior.surfaces
+        zones: [...interior.zones, ...balcony.zones],
+        surfaces: [...interior.surfaces, ...balcony.surfaces]
     };
 }

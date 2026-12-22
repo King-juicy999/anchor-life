@@ -50,7 +50,7 @@ const createInteractionSystem = (config = {}) => {
     let nearestDist = Infinity;
 
     for (const [id, item] of interactables) {
-      if (!item.active) continue;
+      if (!item.active || (item.available && !item.available())) continue;
 
       const radius = item.interactionRadius;
 
@@ -80,6 +80,7 @@ const createInteractionSystem = (config = {}) => {
         interactionRadius: spec.interactionRadius,
         cone: spec.cone,
         itemName: spec.itemName,
+        available: spec.available,
         getPrompt: spec.getPrompt,
         canInteract: spec.canInteract || (() => ({ ok: true, reason: null })),
         onInteract: spec.onInteract,

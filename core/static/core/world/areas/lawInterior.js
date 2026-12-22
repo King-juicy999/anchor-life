@@ -136,7 +136,13 @@ export function buildLawInterior(THREE, kit) {
   const wall = (x, z, width, depth) => colliders.push({ x, z, width, depth, height: LH + FLOOR_UP, level: 'all' });
   wall((P.minX + P.maxX) / 2, P.minZ, P.maxX - P.minX, 0.6);
   wall((P.minX + P.maxX) / 2, P.maxZ, P.maxX - P.minX, 0.6);
+  // The back wall is solid on the ground floor and open upstairs where the balcony door is
   wall(P.minX, midZ, 0.6, depthZ);
+  colliders[colliders.length - 1].level = 0;
+  for (const [za, zb] of [[P.minZ, midZ - 1.6], [midZ + 1.6, P.maxZ]]) {
+    wall(P.minX, (za + zb) / 2, 0.6, zb - za);
+    colliders[colliders.length - 1].level = 1;
+  }
   wall(P.maxX, (P.minZ + 140.4) / 2, 0.6, 140.4 - P.minZ);
   wall(P.maxX, (143.6 + P.maxZ) / 2, 0.6, P.maxZ - 143.6);
   // Solid face above the doorway on the first floor, so nobody steps out of the hall over the door

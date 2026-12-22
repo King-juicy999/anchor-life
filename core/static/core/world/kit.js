@@ -60,7 +60,7 @@ export function createKit(THREE) {
 
   // Details seen on the real faculty and hostel blocks: white bands at every floor, recessed
   // balconies with railings, white window frames with bars, and water tanks on the roof.
-  function addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ }) {
+  function addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ, balconies }) {
     const white = material('#f6f5f0');
     const recessColor = material('#2b303b');
     const tankColor = material('#8a8f8c');
@@ -101,6 +101,7 @@ export function createKit(THREE) {
         let nz = ux;
         if (isInside(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; }
         const door = ringIndex === 0 ? customDoors.find(d => d.edge === j) : null;
+        const balcony = ringIndex === 0 ? balconies.find(b => b.edge === j) : null;
         const at = t => [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t];
 
         // Floor bands, skipping the doorway
@@ -127,10 +128,11 @@ export function createKit(THREE) {
             const [wx, wz] = at(t);
             if (f === 0 && doorMidX !== null && Math.hypot(wx - doorMidX, wz - doorMidZ) < 2) continue;
             if (f === 0 && customDoors.some(d => Math.hypot(wx - d.x, wz - d.z) < d.width / 2 + 1.8)) continue;
+            if (f >= 1 && underBalcony(balconies, wx, wz)) continue;
             const y = f * floorHeight + floorHeight / 2;
             frames.push({ x: wx, y, z: wz, angle });
             // Every third window on an upper floor of a long outer wall becomes a balcony
-            if (ringIndex === 0 && !door && f >= 1 && w >= 14 && wi % 3 === 1) {
+            if (ringIndex === 0 && !door && !balcony && f >= 1 && w >= 14 && wi % 3 === 1) {
               recesses.push({ x: wx + nx * 0.12, y, z: wz + nz * 0.12, angle });
               slabs.push({ x: wx + nx * 0.7, y: f * floorHeight + 0.1, z: wz + nz * 0.7, angle });
               rails.push({ x: wx + nx * 1.25, y: f * floorHeight + 1.1, z: wz + nz * 1.25, angle });
@@ -194,14 +196,19 @@ export function createKit(THREE) {
     }
   }
 
+  // True where a full balcony bay covers this spot, so no window is drawn there
+  function underBalcony(balconies, x, z) {
+    return balconies.some(b => Math.hypot(x - b.x, z - b.z) < b.bayWidth / 2);
+  }
+
   // Double doors with a frame, a glass panel above and a canopy. The two leaves swing on hinges.
   function addGrandDoor(group, d) {
-    const glass = d.id === 'law_door';
+    const glass = d.glass ?? d.id === 'law_door';
     const white = material('#ffffff');
     const pane = new THREE.MeshLambertMaterial({ color: 0xcfe8f5, transparent: true, opacity: 0.25, depthWrite: false });
     const frameColor = glass ? white : material('#1d2a4d');
     const holder = new THREE.Group();
-    holder.position.set(d.x, 0, d.z);
+    holder.position.set(d.x, d.base || 0, d.z);
     holder.rotation.y = d.angle;
     group.add(holder);
     // Which way the holder's own z axis points compared with "outside"
@@ -220,7 +227,7 @@ export function createKit(THREE) {
     place(holder, 0.5, d.height, 0.7, d.width / 2 + 0.25, d.height / 2, 0.1, frameColor);
     place(holder, d.width + 1, 0.5, 0.7, 0, d.height - 0.25, 0.1, frameColor);
     place(holder, d.width, 0.9, 0.2, 0, d.height - 0.95, 0, glass ? pane : material('#35506b'));
-    place(holder, d.width + 3.5, 0.4, 3.2, 0, d.height + 0.25, 1.6, frameColor);
+    if (!d.base) place(holder, d.width + 3.5, 0.4, 3.2, 0, d.height + 0.25, 1.6, frameColor);
 
     const leaves = [];
     for (const side of [-1, 1]) {
@@ -240,11 +247,11 @@ export function createKit(THREE) {
       place(pivot, 0.14, 0.9, 0.12, -side * (leafW - 0.5), leafH * 0.5, -0.22, material(glass ? '#111111' : '#d4af37'));
       leaves.push(pivot);
     }
-    return { id: d.id, glass, angle: d.angle, x: d.x, z: d.z, nx: d.nx, nz: d.nz, width: d.width, height: d.height, s, leftPivot: leaves[0], rightPivot: leaves[1] };
+    return { id: d.id, level: d.level, glass, angle: d.angle, x: d.x, z: d.z, nx: d.nx, nz: d.nz, width: d.width, height: d.height, s, leftPivot: leaves[0], rightPivot: leaves[1] };
   }
 
   // points is ONE ring [[x,z],...], holes is a list of rings
-  function addBuilding(group, colliders, { points, holes, floors, floorHeight, wall, roof, doors }) {
+  function addBuilding(group, colliders, { points, holes, floors, floorHeight, wall, roof, doors, balconies }) {
     if (!points || points.length === 0) return;
     const height = floors * floorHeight;
 
@@ -265,6 +272,11 @@ export function createKit(THREE) {
     }
 
     const customDoors = (doors || []).map(d => makeDoor(points, d));
+    // Balconies with a door out of the wall: { x, z, width, door: { id, width, height, base, level } }
+    const balconyDoors = (balconies || []).map(b => ({
+      ...makeDoor(points, { ...b.door, x: b.x, z: b.z }),
+      base: b.door.base, level: b.door.level, glass: true, bayWidth: b.width
+    }));
     const doorMidX = best && !customDoors.length ? (best.x1 + best.x2) / 2 : null;
     const doorMidZ = best && !customDoors.length ? (best.z1 + best.z2) / 2 : null;
 
@@ -294,6 +306,7 @@ export function createKit(THREE) {
             }
 
             if (f === 0 && customDoors.some(d => Math.hypot(wx - d.x, wz - d.z) < d.width / 2 + 1.8)) continue;
+            if (f >= 1 && underBalcony(balconyDoors, wx, wz)) continue;
 
             const angle = -Math.atan2(z2 - z1, x2 - x1);
             windows.push({ x: wx, y: f * floorHeight + floorHeight / 2, z: wz, rotationY: angle });
@@ -423,8 +436,8 @@ export function createKit(THREE) {
       group.add(doorMesh);
     }
 
-    const doorHandles = customDoors.map(d => addGrandDoor(group, d));
-    if (floors >= 3) addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ });
+    const doorHandles = [...customDoors, ...balconyDoors].map(d => addGrandDoor(group, d));
+    if (floors >= 3) addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ, balconies: balconyDoors });
 
     // Walls, with an opening cut for each custom door
     const wallSegments = [];
@@ -437,6 +450,15 @@ export function createKit(THREE) {
         const door = ring === points ? customDoors.find(d => d.edge === i) : null;
         const at = t => [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t];
         const seg = (ta, tb, y0, y1) => wallSegments.push({ a: at(ta), b: at(tb), y0, y1 });
+        const upper = ring === points ? balconyDoors.find(d => d.edge === i) : null;
+        if (upper) {
+          const gap = (upper.width / 2 + 0.5) / w;
+          seg(0, upper.t - gap, 0, height);
+          seg(upper.t + gap, 1, 0, height);
+          seg(upper.t - gap, upper.t + gap, 0, upper.base);
+          seg(upper.t - gap, upper.t + gap, upper.base + upper.height - 0.1, height);
+          continue;
+        }
         if (!door) { seg(0, 1, 0, height); continue; }
         const half = (door.width / 2 + 0.5) / w;
         if (door.t - half > 0) seg(0, door.t - half, 0, height);

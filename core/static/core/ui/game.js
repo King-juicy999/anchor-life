@@ -487,6 +487,8 @@ const init = async () => {
       position: { x: handle.x, z: handle.z },
       interactionRadius: half + 2.5,
       cone: 170,
+      // An upstairs door cannot be reached from the floor below it
+      available: () => handle.level === undefined || handle.level === currentLevel,
       getPrompt: () => `Press F to ${isShut(nearest()) ? 'open' : 'close'} this side, G for both`,
       canInteract: () => ({ ok: true, reason: null }),
       onInteract: (actor) => {

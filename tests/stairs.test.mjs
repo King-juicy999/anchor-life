@@ -71,5 +71,19 @@ for (const hall of halls) {
   report(Math.abs(p.pos.x / S - hall.outerX) < 2.2, `${hall.name}: the rail between the flights holds`);
 }
 
+// Out of the upstairs back door onto the balcony
+const west = LAW_FLOOR_PLAN.minX;
+const b = new Player(west + 1.2, 144);
+const climb = [[west + 1.2, 146], [west + 1.2, 151], [west + 3.2, 151], [west + 3.2, 144.5], [west + 3.2, 142], [west - 1.8, 142]];
+report(climb.every(q => b.walkTo(...q)) && Math.abs(b.pos.y - FLOOR_UP) < 0.05, 'balcony: a player can walk out onto it from upstairs');
+b.walkTo(west - 8, 142);
+report(b.pos.x / S > west - 3 && Math.abs(b.pos.y - FLOOR_UP) < 0.05, 'balcony: the front railing holds');
+b.walkTo(west - 1.5, 160);
+report(b.pos.z / S < 147 && Math.abs(b.pos.y - FLOOR_UP) < 0.05, 'balcony: the side wall holds');
+report([[west - 1.5, 142], [west + 1.2, 142]].every(q => b.walkTo(...q)), 'balcony: a player can walk back inside');
+const low = new Player(west + 6, 142);
+low.walkTo(west - 1.5, 142);
+report(low.pos.x / S > west, 'balcony: the back wall is still solid on the ground floor');
+
 console.log(`\nResults: ${passed}/${passed + failed} tests passed`);
 if (failed > 0) process.exit(1);
