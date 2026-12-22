@@ -33,7 +33,9 @@ export function buildCampus(THREE, scene) {
 
   world.scale.setScalar(WORLD_SCALE);
 
-  colliders.push(...faculty.colliders, ...hostels.colliders, ...gate.colliders, ...others.colliders);
+  // Everything outside the faculty stands on the ground, so it never blocks anyone on an upper floor
+  const onGround = list => list.map(c => ({ ...c, level: c.level ?? 0 }));
+  colliders.push(...faculty.colliders, ...onGround([...hostels.colliders, ...gate.colliders, ...others.colliders]));
 
   const allLandmarks = [];
   for (const l of [faculty.landmarks, hostels.landmarks, gate.landmarks, others.landmarks]) {

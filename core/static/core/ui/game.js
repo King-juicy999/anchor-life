@@ -232,7 +232,8 @@ const rebuildObstacles = () => {
   const campusColliders = campus ? collidersForLevel(campus.colliders || [], currentLevel) : [];
   const hutWallColliders = hutData ? hutData.wallColliders || [] : [];
   const doorCollider = doorSystem ? doorSystem.getCollider() : null;
-  const campusDoorColliders = campusDoors.map(d => d.state.getCollider()).filter(Boolean);
+  // A door only blocks the floor it is on
+  const campusDoorColliders = collidersForLevel(campusDoors.map(d => d.state.getCollider()).filter(Boolean), currentLevel);
 
   obstacles = [
     ...campusColliders,
@@ -461,7 +462,7 @@ const init = async () => {
       const state = createDoor({ id: `${handle.id}_${side}`, position: { x, z }, width: half, height: handle.height, depth: thickness });
       const base = state.getCollider;
       state.getCollider = () => (base() ? {
-        x, z, width: alongX ? half : thickness, depth: alongX ? thickness : half, height: handle.height
+        x, z, width: alongX ? half : thickness, depth: alongX ? thickness : half, height: handle.height, level: handle.level
       } : null);
       const entry = { state, handle, leaf: side, swingWay: 1 };
       campusDoors.push(entry);

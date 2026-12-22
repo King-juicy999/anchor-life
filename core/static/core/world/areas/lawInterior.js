@@ -145,10 +145,6 @@ export function buildLawInterior(THREE, kit) {
   }
   wall(P.maxX, (P.minZ + 140.4) / 2, 0.6, 140.4 - P.minZ);
   wall(P.maxX, (143.6 + P.maxZ) / 2, 0.6, P.maxZ - 143.6);
-  // Solid face above the doorway on the first floor, so nobody steps out of the hall over the door
-  wall(P.maxX, 142, 0.6, 3.2);
-  colliders[colliders.length - 1].level = 1;
-
   // ---------- Walls on both floors ----------
   const corridorWidth = P.corridor.maxZ - P.corridor.minZ;
   for (const [fb, rooms] of [[ground, LAW_ROOMS], [upper, LAW_UPPER_ROOMS]]) {

@@ -89,8 +89,8 @@ export function buildGate(THREE, kit, data) {
     colliders.push({ x, z, width: trunkDiameter * 2 * scale, depth: trunkDiameter * 2 * scale, height: treeHeight * scale });
   };
 
-  // Trees at the corners of the plaza
-  for (const [x, z] of [[plazaXMin + 1, plazaZMin - 1.5], [plazaXMax - 1, plazaZMin - 1.5], [plazaXMin + 1, plazaZMax + 1.5], [plazaXMax - 1, plazaZMax + 1.5]]) addTree(x, z, 1.3);
+  // Trees at the corners of the plaza, kept clear of the front balcony
+  for (const [x, z] of [[plazaXMin + 1, plazaZMin - 4.5], [plazaXMax - 1, plazaZMin - 1.5], [plazaXMin + 1, plazaZMax + 4.5], [plazaXMax - 1, plazaZMax + 1.5]]) addTree(x, z, 1.3);
 
   // The entrance avenue: trees along both walls
   for (let z = 156; z <= 176; z += 6) {

@@ -227,7 +227,7 @@ export function createKit(THREE) {
     place(holder, 0.5, d.height, 0.7, d.width / 2 + 0.25, d.height / 2, 0.1, frameColor);
     place(holder, d.width + 1, 0.5, 0.7, 0, d.height - 0.25, 0.1, frameColor);
     place(holder, d.width, 0.9, 0.2, 0, d.height - 0.95, 0, glass ? pane : material('#35506b'));
-    if (!d.base) place(holder, d.width + 3.5, 0.4, 3.2, 0, d.height + 0.25, 1.6, frameColor);
+    if (!d.base && !d.noCanopy) place(holder, d.width + 3.5, 0.4, 3.2, 0, d.height + 0.25, 1.6, frameColor);
 
     const leaves = [];
     for (const side of [-1, 1]) {
@@ -271,7 +271,7 @@ export function createKit(THREE) {
       }
     }
 
-    const customDoors = (doors || []).map(d => makeDoor(points, d));
+    const customDoors = (doors || []).map(d => ({ ...makeDoor(points, d), level: d.level, noCanopy: d.noCanopy }));
     // Balconies with a door out of the wall: { x, z, width, door: { id, width, height, base, level } }
     const balconyDoors = (balconies || []).map(b => ({
       ...makeDoor(points, { ...b.door, x: b.x, z: b.z }),
@@ -452,10 +452,12 @@ export function createKit(THREE) {
         const seg = (ta, tb, y0, y1) => wallSegments.push({ a: at(ta), b: at(tb), y0, y1 });
         const upper = ring === points ? balconyDoors.find(d => d.edge === i) : null;
         if (upper) {
+          // A ground floor door in the same wall sits directly under the balcony door
+          const below = door ? door.height - 0.1 : 0;
           const gap = (upper.width / 2 + 0.5) / w;
           seg(0, upper.t - gap, 0, height);
           seg(upper.t + gap, 1, 0, height);
-          seg(upper.t - gap, upper.t + gap, 0, upper.base);
+          seg(upper.t - gap, upper.t + gap, below, upper.base);
           seg(upper.t - gap, upper.t + gap, upper.base + upper.height - 0.1, height);
           continue;
         }

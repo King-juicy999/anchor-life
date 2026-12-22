@@ -1,22 +1,26 @@
-// The back balcony of the Law Faculty (west end wall), copied from the real blocks: a curved bay
-// on every floor above the ground, grey panels around a wide opening, white curved ledges and a
-// silver railing. The first floor one can be walked on. Unscaled campus metres.
+// The Law Faculty balconies, front and back: a curved bay on every floor above the ground, grey
+// panels around a wide opening, white curved ledges and a silver railing. Each one is deep enough
+// for a small office on one side and a store on the other. The first floor can be walked on.
+// Unscaled campus metres. This is the balcony design for the whole university.
 import { FLOOR_UP } from './lawHalls.js';
 
-export const BACK_BALCONY = {
-  x: -49, z: 142, width: 10,
-  door: { id: 'law_back_balcony_door', width: 3.2, height: 3.6, base: FLOOR_UP, level: 1 }
-};
+// out is the direction away from the building along x
+const balcony = (id, x, out) => ({
+  x, z: 142, out, width: 17,
+  door: { id, width: 3.2, height: 3.6, base: FLOOR_UP, level: 1 }
+});
+export const BACK_BALCONY = balcony('law_back_balcony_door', -49, -1);
+export const FRONT_BALCONY = balcony('law_front_balcony_door', 22, 1);
 
-const OPENING = 2.2;          // half width of the opening
-const SIDE_DEPTH = 2.0;       // how far the bay sticks out at its ends
+const OPENING = 3.8;          // half width of the opening
+export const SIDE_DEPTH = 4.6; // how far the bay sticks out at its ends
 const CURVE = 0.8;            // how much further it sticks out in the middle
 const SLAB = 0.35;
 // Points along the bay, measured from its middle
-const STOPS = [-5, -4.2, -3.2, -OPENING, -1.1, 0, 1.1, OPENING, 3.2, 4.2, 5];
+const STOPS = [-8.5, -7.7, -5.8, -OPENING, -1.9, 0, 1.9, OPENING, 5.8, 7.7, 8.5];
 
-export function buildLawBalcony(THREE, kit, data) {
-  const { x: wallX, z: midZ, width } = BACK_BALCONY;
+export function buildLawBalcony(THREE, kit, data, spec) {
+  const { x: wallX, z: midZ, width, out } = spec;
   const half = width / 2;
   const group = new THREE.Group();
   const colliders = [];
@@ -26,7 +30,7 @@ export function buildLawBalcony(THREE, kit, data) {
   const silver = '#c3c8ce';
 
   const depthAt = dz => SIDE_DEPTH + CURVE * (1 - (dz / half) ** 2);
-  const front = (dz, extra = 0) => [wallX - depthAt(dz) - extra, midZ + dz];
+  const front = (dz, extra = 0) => [wallX + out * (depthAt(dz) + extra), midZ + dz];
   const floorY = f => (f === 1 ? FLOOR_UP : f * data.floorHeight + 0.2);
 
   // An upright box running from one [x, z] point to another
@@ -73,7 +77,7 @@ export function buildLawBalcony(THREE, kit, data) {
       const [a, b] = [STOPS[i], STOPS[i + 1]];
       const middle = Math.abs((a + b) / 2);
       if (middle > OPENING) {
-        run(front(a), front(b), y, ceiling, 0.3, middle > 4.2 ? white : grey);
+        run(front(a), front(b), y, ceiling, 0.3, middle > half - 0.8 ? white : grey);
         continue;
       }
       // The opening: a header above, and the silver railing below
@@ -88,10 +92,10 @@ export function buildLawBalcony(THREE, kit, data) {
     }
     // Upper floors have no inside yet, so they get a shut white door in the wall
     if (f > 1) {
-      const { width: w, height: h } = BACK_BALCONY.door;
-      kit.addBox(group, null, { x: wallX - 0.2, y: y + h / 2, z: midZ, width: 0.1, height: h, depth: w, color: '#35506b', solid: false });
+      const { width: w, height: h } = spec.door;
+      kit.addBox(group, null, { x: wallX + out * 0.2, y: y + h / 2, z: midZ, width: 0.1, height: h, depth: w, color: '#35506b', solid: false });
       for (const dz of [-w / 2, 0, w / 2]) {
-        kit.addBox(group, null, { x: wallX - 0.27, y: y + h / 2, z: midZ + dz, width: 0.08, height: h, depth: 0.14, color: white, solid: false });
+        kit.addBox(group, null, { x: wallX + out * 0.27, y: y + h / 2, z: midZ + dz, width: 0.08, height: h, depth: 0.14, color: white, solid: false });
       }
     }
   }
@@ -106,13 +110,17 @@ export function buildLawBalcony(THREE, kit, data) {
     const [bx, bz] = front(STOPS[i + 1]);
     barrier((ax + bx) / 2, (az + bz) / 2, Math.abs(bx - ax) + 0.2, bz - az);
   }
-  for (const side of [-1, 1]) barrier(wallX - SIDE_DEPTH / 2, midZ + side * half, SIDE_DEPTH + 0.3, 0.3);
+  for (const side of [-1, 1]) barrier(wallX + out * SIDE_DEPTH / 2, midZ + side * half, SIDE_DEPTH + 0.3, 0.3);
 
-  const bounds = { minX: wallX - SIDE_DEPTH - CURVE, maxX: wallX, minZ: midZ - half, maxZ: midZ + half };
+  const far = wallX + out * (SIDE_DEPTH + CURVE);
+  const bounds = { minX: Math.min(wallX, far), maxX: Math.max(wallX, far), minZ: midZ - half, maxZ: midZ + half };
   return {
     group,
     colliders,
     surfaces: [{ ...bounds, y: FLOOR_UP }],
-    zones: [{ level: 1, bounds, ceilingY: floorY(2) - SLAB }]
+    zones: [
+      { level: 1, bounds, ceilingY: floorY(2) - SLAB },
+      { level: 0, bounds, ceilingY: FLOOR_UP - SLAB }
+    ]
   };
 }

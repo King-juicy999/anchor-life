@@ -1,5 +1,5 @@
 import { buildLawInterior } from './lawInterior.js';
-import { buildLawBalcony, BACK_BALCONY } from './lawBalcony.js';
+import { buildLawBalcony, BACK_BALCONY, FRONT_BALCONY } from './lawBalcony.js';
 
 export function buildFaculty(THREE, kit, data) {
     const floorHeight = data.floorHeight;
@@ -25,8 +25,8 @@ export function buildFaculty(THREE, kit, data) {
             wall: facultyData.wall,
             roof: facultyData.roof,
             // Grand entrance of the Faculty of Law (Block A), where its sign is
-            doors: [{ id: 'law_door', x: 22, z: 142, width: 3.2, height: 4.2 }],
-            balconies: [BACK_BALCONY]
+            doors: [{ id: 'law_door', x: 22, z: 142, width: 3.2, height: 4.2, level: 0, noCanopy: true }],
+            balconies: [BACK_BALCONY, FRONT_BALCONY]
         }
     );
 
@@ -39,9 +39,12 @@ export function buildFaculty(THREE, kit, data) {
     facultyGroup.add(interior.group);
     colliders.push(...interior.colliders);
 
-    const balcony = buildLawBalcony(THREE, kit, { floors: facultyData.floors, floorHeight });
-    facultyGroup.add(balcony.group);
-    colliders.push(...balcony.colliders);
+    const balconies = [BACK_BALCONY, FRONT_BALCONY]
+        .map(spec => buildLawBalcony(THREE, kit, { floors: facultyData.floors, floorHeight }, spec));
+    for (const balcony of balconies) {
+        facultyGroup.add(balcony.group);
+        colliders.push(...balcony.colliders);
+    }
 
     if (data.signs) {
         for (const sign of data.signs) {
@@ -49,11 +52,12 @@ export function buildFaculty(THREE, kit, data) {
                 const isLaw = sign.text.startsWith('BLOCK A');
                 kit.addSign(facultyGroup, {
                     text: sign.text,
-                    x: isLaw ? 22.7 : sign.x,
-                    y: isLaw ? 11 : 4,
+                    // The Law sign hangs on the front of the first floor balcony
+                    x: isLaw ? 27.75 : sign.x,
+                    y: isLaw ? 8.75 : 4,
                     z: isLaw ? 142 : sign.z,
                     faces: sign.faces,
-                    width: isLaw ? 11 : 6
+                    width: isLaw ? 4.8 : 6
                 });
             }
         }
@@ -66,33 +70,6 @@ export function buildFaculty(THREE, kit, data) {
                 landmarks.push({ name: sign.text, x: sign.x + 3, z: sign.z });
             }
         }
-    }
-
-    const numFloors = facultyData.floors;
-
-    let eastX = -Infinity;
-    for (const point of facultyData.points) {
-        if (point[0] > eastX) eastX = point[0];
-    }
-
-    for (let floor = 1; floor < numFloors; floor++) {
-        const railY = floor * floorHeight + floorHeight / 2;
-
-        const zSample = facultyData.points.filter(p => p[0] > eastX - 1).map(p => p[1]);
-        const minZ = Math.min(...zSample);
-        const maxZ = Math.max(...zSample);
-
-        const railWidth = 0.2;
-        const railDepth = 0.5;
-
-        const railGeo = new THREE.BoxGeometry(railWidth, floorHeight * 0.8, railDepth);
-        const railMat = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
-        const rail = new THREE.Mesh(railGeo, railMat);
-
-        rail.position.set(eastX + railWidth / 2, railY, (minZ + maxZ) / 2);
-        rail.rotation.y = Math.PI / 2;
-
-        facultyGroup.add(rail);
     }
 
     const blockSigns = data.signs.filter(s => s.faces === '+x');
@@ -124,7 +101,7 @@ export function buildFaculty(THREE, kit, data) {
         colliders,
         landmarks,
         doors: built.doors,
-        zones: [...interior.zones, ...balcony.zones],
-        surfaces: [...interior.surfaces, ...balcony.surfaces]
+        zones: [...interior.zones, ...balconies.flatMap(b => b.zones)],
+        surfaces: [...interior.surfaces, ...balconies.flatMap(b => b.surfaces)]
     };
 }
