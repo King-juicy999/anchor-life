@@ -4,6 +4,7 @@ import { buildFaculty } from './areas/faculty.js';
 import { buildHostels } from './areas/hostels.js';
 import { buildGate } from './areas/gate.js';
 import { buildOthers } from './areas/others.js';
+import { buildSports } from './areas/sports.js';
 import { CAMPUS_DATA } from '../data/campusData.js';
 import { CAMPUS_WIDTH, WORLD_SCALE } from '../ui/config.js';
 
@@ -12,7 +13,6 @@ const GRASS = 0x2d5a27;
 export function buildCampus(THREE, scene) {
   const kit = createKit(THREE);
   const colliders = [];
-  const doors = [];
 
   const world = new THREE.Group();
   scene.add(world);
@@ -29,16 +29,18 @@ export function buildCampus(THREE, scene) {
   const gate = buildGate(THREE, kit, CAMPUS_DATA);
   const others = buildOthers(THREE, kit, CAMPUS_DATA);
 
-  world.add(faculty.group, hostels.group, gate.group, others.group);
+  const sports = buildSports(THREE, kit);
+
+  world.add(faculty.group, hostels.group, gate.group, others.group, sports.group);
 
   world.scale.setScalar(WORLD_SCALE);
 
   // Everything outside the faculty stands on the ground, so it never blocks anyone on an upper floor
   const onGround = list => list.map(c => ({ ...c, level: c.level ?? 0 }));
-  colliders.push(...faculty.colliders, ...onGround([...hostels.colliders, ...gate.colliders, ...others.colliders]));
+  colliders.push(...faculty.colliders, ...onGround([...hostels.colliders, ...gate.colliders, ...others.colliders, ...sports.colliders]));
 
   const allLandmarks = [];
-  for (const l of [faculty.landmarks, hostels.landmarks, gate.landmarks, others.landmarks]) {
+  for (const l of [faculty.landmarks, hostels.landmarks, gate.landmarks, others.landmarks, sports.landmarks]) {
     if (Array.isArray(l)) allLandmarks.push(...l);
     else if (l) allLandmarks.push(...Object.entries(l).map(([name, p]) => ({ name, ...p })));
   }
@@ -67,14 +69,16 @@ export function buildCampus(THREE, scene) {
 
   return {
     spawnPoint, colliders: scaledColliders, landmarks: scaledLandmarks,
-    doors: [...(faculty.doors || []).map(scaleDoor), ...doors.map(scaleDoor)],
+    moveLights: z => faculty.moveLights?.(z / WORLD_SCALE),
+    doors: [...(faculty.doors || []).map(scaleDoor), ...sports.doors.map(scaleDoor)],
     // Where ceilings are, so the camera stays below them while the player is indoors
-    walkSurfaces: (faculty.surfaces || []).map(s => ({
+    seats: sports.seats.map(p => ({ ...p, x: p.x * WORLD_SCALE, y: p.y * WORLD_SCALE, z: p.z * WORLD_SCALE })),
+    walkSurfaces: [...(faculty.surfaces || []), ...sports.surfaces].map(s => ({
       ...s,
       minX: s.minX * WORLD_SCALE, maxX: s.maxX * WORLD_SCALE, minZ: s.minZ * WORLD_SCALE, maxZ: s.maxZ * WORLD_SCALE,
       ...(s.axis ? { x0: s.x0 * WORLD_SCALE, x1: s.x1 * WORLD_SCALE, y0: s.y0 * WORLD_SCALE, y1: s.y1 * WORLD_SCALE } : { y: s.y * WORLD_SCALE })
     })),
-    indoorZones: (faculty.zones || []).map(z => ({
+    indoorZones: [...(faculty.zones || []), ...sports.zones].map(z => ({
       level: z.level,
       bounds: {
         minX: z.bounds.minX * WORLD_SCALE, maxX: z.bounds.maxX * WORLD_SCALE,

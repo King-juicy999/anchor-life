@@ -1,5 +1,5 @@
 export function buildGate(THREE, kit, data) {
-  const { boundary, roads, pitch } = data;
+  const { boundary, roads } = data;
   const group = new THREE.Group();
   const colliders = [];
   const landmarks = [];
@@ -92,10 +92,9 @@ export function buildGate(THREE, kit, data) {
   // Trees at the corners of the plaza, kept clear of the front balcony
   for (const [x, z] of [[plazaXMin + 1, plazaZMin - 4.5], [plazaXMax - 1, plazaZMin - 1.5], [plazaXMin + 1, plazaZMax + 4.5], [plazaXMax - 1, plazaZMax + 1.5]]) addTree(x, z, 1.3);
 
-  // The entrance avenue: trees along both walls
+  // The entrance avenue: trees along the west wall only, so the court is in full view
   for (let z = 156; z <= 176; z += 6) {
     addTree(30.4, z, 1.3);
-    addTree(49.6, z, 1.3);
   }
 
   const benchGeo = new THREE.BoxGeometry(1.2, 0.3, 0.4);
@@ -202,121 +201,6 @@ export function buildGate(THREE, kit, data) {
     }
   }
 
-  const basketballCourtColor = kit.material('#3fae8c');
-  const lineColor = kit.material('#000000');
-  const hoopColor = kit.material('#1d2a4d');
-
-  if (pitch && Array.isArray(pitch)) {
-    const courtXMin = 48;
-    const courtXMax = 63;
-    const courtZMin = 121;
-    const courtZMax = 139;
-
-    const courtWidth = courtXMax - courtXMin;
-    const courtDepth = courtZMax - courtZMin;
-    const courtGeo = new THREE.BoxGeometry(courtWidth, 0.1, courtDepth);
-    const courtMesh = new THREE.Mesh(courtGeo, basketballCourtColor);
-    courtMesh.castShadow = true;
-    courtMesh.position.set((courtXMin + courtXMax) / 2, 0.05, (courtZMin + courtZMax) / 2);
-    group.add(courtMesh);
-
-    const centerLineGeo = new THREE.BoxGeometry(courtWidth, 0.2, 0.5);
-    const centerLineMesh = new THREE.Mesh(centerLineGeo, lineColor);
-    centerLineMesh.castShadow = true;
-    centerLineMesh.position.set((courtXMin + courtXMax) / 2, 0.05, courtZMax - 0.25);
-    group.add(centerLineMesh);
-
-    const centerCircleRadius = 4.5;
-    const centerCircleGeo = new THREE.CircleGeometry(centerCircleRadius, 32);
-    const centerCircleMesh = new THREE.Mesh(centerCircleGeo, lineColor);
-    centerCircleMesh.rotation.x = -Math.PI / 2;
-    centerCircleMesh.position.set((courtXMin + courtXMax) / 2, 0.05, (courtZMin + courtZMax) / 2);
-    group.add(centerCircleMesh);
-
-    const hoopPostWidth = 0.3;
-    const hoopPostDepth = 1.5;
-    const hoopPostHeight = 3;
-
-    const leftHoopGeo = new THREE.BoxGeometry(hoopPostWidth, hoopPostHeight, hoopPostDepth);
-    const leftHoopMesh = new THREE.Mesh(leftHoopGeo, hoopColor);
-    leftHoopMesh.castShadow = true;
-    leftHoopMesh.position.set(courtXMin + hoopPostWidth / 2 + 0.1, hoopPostHeight / 2, (courtZMin + courtZMax) / 2);
-    group.add(leftHoopMesh);
-
-    const rightHoopGeo = new THREE.BoxGeometry(hoopPostWidth, hoopPostHeight, hoopPostDepth);
-    const rightHoopMesh = new THREE.Mesh(rightHoopGeo, hoopColor);
-    rightHoopMesh.castShadow = true;
-    rightHoopMesh.position.set(courtXMax - hoopPostWidth / 2 - 0.1, hoopPostHeight / 2, (courtZMin + courtZMax) / 2);
-    group.add(rightHoopMesh);
-
-    const fencePostSize = 0.4;
-    const fenceSpacing = 5;
-    const fenceColor = kit.material('#1d2a4d');
-
-    for (let x = courtXMin; x <= courtXMax; x += fenceSpacing) {
-      const postGeo = new THREE.BoxGeometry(fencePostSize, 2, fencePostSize);
-      const postMesh = new THREE.Mesh(postGeo, fenceColor);
-      postMesh.castShadow = true;
-      postMesh.position.set(x, 1, courtZMax + fencePostSize / 2 + 0.1);
-      group.add(postMesh);
-    }
-
-    for (let x = courtXMin; x <= courtXMax; x += fenceSpacing) {
-      const postGeo = new THREE.BoxGeometry(fencePostSize, 2, fencePostSize);
-      const postMesh = new THREE.Mesh(postGeo, fenceColor);
-      postMesh.castShadow = true;
-      postMesh.position.set(x, 1, courtZMin - fencePostSize / 2 - 0.1);
-      group.add(postMesh);
-    }
-
-    for (let z = courtZMin; z <= courtZMax; z += fenceSpacing) {
-      const postGeo = new THREE.BoxGeometry(fencePostSize, 2, fencePostSize);
-      const postMesh = new THREE.Mesh(postGeo, fenceColor);
-      postMesh.castShadow = true;
-      postMesh.position.set(courtXMin - fencePostSize / 2 - 0.1, 1, z);
-      group.add(postMesh);
-    }
-
-    for (let z = courtZMin; z <= courtZMax; z += fenceSpacing) {
-      const postGeo = new THREE.BoxGeometry(fencePostSize, 2, fencePostSize);
-      const postMesh = new THREE.Mesh(postGeo, fenceColor);
-      postMesh.castShadow = true;
-      postMesh.position.set(courtXMax + fencePostSize / 2 + 0.1, 1, z);
-      group.add(postMesh);
-    }
-  }
-
-  const sandColor = kit.material('#f4e1a5');
-  const footballXMin = 64;
-  const footballXMax = 80;
-  const footballZMin = 110;
-  const footballZMax = 130;
-
-  const footballWidth = footballXMax - footballXMin;
-  const footballDepth = footballZMax - footballZMin;
-
-  const footballGeo = new THREE.BoxGeometry(footballWidth, 0.1, footballDepth);
-  const footballMesh = new THREE.Mesh(footballGeo, sandColor);
-  footballMesh.castShadow = true;
-  footballMesh.position.set((footballXMin + footballXMax) / 2, 0.05, (footballZMin + footballZMax) / 2);
-  group.add(footballMesh);
-
-  const goalWidth = 3;
-  const goalHeight = 4;
-  const goalDepth = 1;
-
-  const leftGoalGeo = new THREE.BoxGeometry(goalDepth, goalHeight, goalWidth);
-  const leftGoalMesh = new THREE.Mesh(leftGoalGeo, hoopColor);
-  leftGoalMesh.castShadow = true;
-  leftGoalMesh.position.set(footballXMin + goalDepth / 2 + 0.1, goalHeight / 2, (footballZMin + footballZMax) / 2);
-  group.add(leftGoalMesh);
-
-  const rightGoalGeo = new THREE.BoxGeometry(goalDepth, goalHeight, goalWidth);
-  const rightGoalMesh = new THREE.Mesh(rightGoalGeo, hoopColor);
-  rightGoalMesh.castShadow = true;
-  rightGoalMesh.position.set(footballXMax - goalDepth / 2 - 0.1, goalHeight / 2, (footballZMin + footballZMax) / 2);
-  group.add(rightGoalMesh);
-
   const treeHeightOld = 3;
   const trunkDiameterOld = 0.5;
   const foliageRadiusOld = 1.8;
@@ -347,7 +231,6 @@ export function buildGate(THREE, kit, data) {
   }
 
   landmarks.push({ name: 'Main Gate', x: 44.4, z: 176 });
-  landmarks.push({ name: 'Sports Area', x: 66, z: 130 });
   landmarks.push({ name: 'Law Faculty', x: 22, z: 142 });
 
   return {

@@ -84,17 +84,35 @@ for (const { name, wallX, dir, stairs } of [
   const up = [...stairs.map(([u, z]) => [inside(u), z]), [out(2), 142]];
   report(up.every(q => b.walkTo(...q)) && Math.abs(b.pos.y - FLOOR_UP) < 0.05, `${name}: a player can walk out onto it from upstairs`);
   report([[out(3), 135], [out(3), 149], [out(3), 142]].every(q => b.walkTo(...q)), `${name}: there is room for an office and a store`);
+  report([[out(1.5), 135], [inside(1.2), 135], [out(1.5), 135], [out(1.5), 148], [inside(1.2), 148], [out(1.5), 148], [out(3), 142]].every(q => b.walkTo(...q)),
+    `${name}: the stair hall and the balcony are one open space`);
   b.walkTo(out(12), 142);
   report(dir * (b.pos.x / S - wallX) < 5.5 && Math.abs(b.pos.y - FLOOR_UP) < 0.05, `${name}: the front railing holds`);
   b.walkTo(out(3), 165);
   report(b.pos.z / S < 150.5 && Math.abs(b.pos.y - FLOOR_UP) < 0.05, `${name}: the side wall holds`);
   report([[out(2), 142], [inside(1.2), 142]].every(q => b.walkTo(...q)), `${name}: a player can walk back inside`);
 }
+// The doors upstairs lead from each hall into the corridor
+const upperDoors = campus.doors.filter(d => d.id.startsWith('law_upper_'));
+report(upperDoors.length === 2 && upperDoors.every(d => d.level === 1), 'both corridor entrances have a door upstairs');
+report(!campus.doors.some(d => d.id.includes('balcony')), 'no door stands between a stair and a balcony');
+
 const low = new Player(LAW_FLOOR_PLAN.minX + 6, 142);
 low.walkTo(LAW_FLOOR_PLAN.minX - 1.5, 142);
 report(low.pos.x / S > LAW_FLOOR_PLAN.minX, 'the back wall is still solid on the ground floor');
 const behind = new Player(-80, 142);
 report(behind.walkTo(-115, 142) && !behind.walkTo(-125, 142), 'the school wall now stands well behind the faculty');
+
+// Block B is the same building, so the same walk works there, moved across
+{
+  const { BLOCK_B } = await import('../core/static/core/world/areas/faculty.js');
+  const { dx, dz } = BLOCK_B;
+  const b = new Player(LAW_FLOOR_PLAN.maxX - 1.2 + dx, 140 + dz);
+  const up = [[1.2, 138], [1.2, 133], [3.2, 133], [3.2, 139.5], [3.2, 142]].map(([u, z]) => [LAW_FLOOR_PLAN.maxX - u + dx, z + dz]);
+  report([...up, [LAW_FLOOR_PLAN.maxX + 3 + dx, 142 + dz]].every(q => b.walkTo(...q)) && Math.abs(b.pos.y - FLOOR_UP) < 0.05, 'Block B: a player climbs its stairs and walks onto its balcony');
+  const mine = campus.doors.filter(d => d.id.startsWith('b_'));
+  report(mine.length === 3 && new Set(campus.doors.map(d => d.id)).size === campus.doors.length, 'Block B has its own entrance and two upstairs doors');
+}
 
 console.log(`\nResults: ${passed}/${passed + failed} tests passed`);
 if (failed > 0) process.exit(1);

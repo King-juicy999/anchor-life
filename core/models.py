@@ -83,6 +83,21 @@ class Trade(models.Model):
         unique_together = ['initiator', 'recipient']
 
 
+class SportRule(models.Model):
+    """A rule of a campus sport, loaded from static/core/data/sportsRules.json."""
+    sport = models.CharField(max_length=20)
+    order = models.PositiveIntegerField()
+    title = models.CharField(max_length=100)
+    text = models.TextField()
+    in_game = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['sport', 'order']
+
+    def __str__(self):
+        return f"{self.sport}: {self.title}"
+
+
 def create_starter_items():
     items = [
         ('Textbook', 'Academic textbook', 100, 'uncommon'),

@@ -4,7 +4,6 @@ import { createDoor, createDoorMesh, buildDoorCollider } from '../core/static/co
 import { createInventory, ITEM_CATALOG, pickUpItem } from '../core/static/core/ui/inventory.js';
 import { createInteractionUI, setMessage } from '../core/static/core/ui/interactionUI.js';
 import { createGestureController, updateGestures } from '../core/static/core/ui/gestures.js';
-import { buildTestHut, animatePickupItems } from '../core/static/core/world/testHut.js';
 
 let passed = 0;
 let failed = 0;
@@ -82,11 +81,6 @@ assertTrue(typeof setMessage === 'function', 'setMessage is exported from intera
 console.log('\n=== TEST 9: gestures.js exports createGestureController, updateGestures ===');
 assertTrue(typeof createGestureController === 'function', 'createGestureController is exported from gestures.js');
 assertTrue(typeof updateGestures === 'function', 'updateGestures is exported from gestures.js');
-
-// ========== TEST 10: testHut.js exports buildTestHut, animatePickupItems ==========
-console.log('\n=== TEST 10: testHut.js exports buildTestHut, animatePickupItems ===');
-assertTrue(typeof buildTestHut === 'function', 'buildTestHut is exported from testHut.js');
-assertTrue(typeof animatePickupItems === 'function', 'animatePickupItems is exported from testHut.js');
 
 // ========== TEST 11: createGestureController() runs without throwing ==========
 console.log('\n=== TEST 11: createGestureController() runs without throwing ===');

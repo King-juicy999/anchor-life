@@ -12,7 +12,9 @@ import { createInventory, ITEM_CATALOG, pickUpItem } from './inventory.js';
 import { createInteractionUI, setMessage } from './interactionUI.js';
 import { createGestureController, updateGestures } from './gestures.js';
 import { createPickupSequence, createDoorSequence } from './pickupSequence.js';
-import { buildTestHut, animatePickupItems } from '../world/testHut.js';
+import { createSportsPlay, createPoser } from './sportsPlay.js';
+import { createSportsHelp } from './sportsHelp.js';
+import { createSeating } from './seating.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
@@ -52,9 +54,13 @@ let interactionSystem = null;
 let inventory = null;
 let interactionUI = null;
 let gestureController = null;
-let hutData = null;
 let doorSystem = null;
 const campusDoors = [];
+let sportsPlay = null;
+let poser = null;
+let sportsBar = null;
+let sportsHelp = null;
+const seating = createSeating();
 const glassDoors = {};
 let doorMesh = null;
 let lastLabelItemName = null;
@@ -71,7 +77,7 @@ const handleInteraction = () => {
   const target = interactionSystem.getCurrentTarget();
   if (!target) return;
 
-  if (target.type === 'campus_door') {
+  if (target.type === 'campus_door' || target.type === 'seat') {
     if (pickupSequenceInstance?.isActive()) return { type: 'already_active' };
     return interactionSystem.interact('player');
   }
@@ -230,7 +236,6 @@ const gltfLoaderReady = new Promise((resolve) => {
 
 const rebuildObstacles = () => {
   const campusColliders = campus ? collidersForLevel(campus.colliders || [], currentLevel) : [];
-  const hutWallColliders = hutData ? hutData.wallColliders || [] : [];
   const doorCollider = doorSystem ? doorSystem.getCollider() : null;
   // A door only blocks the floor it is on
   const campusDoorColliders = collidersForLevel(campusDoors.map(d => d.state.getCollider()).filter(Boolean), currentLevel);
@@ -238,7 +243,6 @@ const rebuildObstacles = () => {
   obstacles = [
     ...campusColliders,
     ...campusDoorColliders,
-    ...hutWallColliders,
     ...(doorCollider ? [doorCollider] : []),
     { x: 0, z: -campusHalfSize, width: CAMPUS_WIDTH, depth: 10 },
     { x: 0, z: campusHalfSize, width: CAMPUS_WIDTH, depth: 10 },
@@ -350,8 +354,6 @@ const init = async () => {
     { x: campusHalfSize, z: 0, width: 10, depth: CAMPUS_WIDTH }
   ];
 
-  hutData = buildTestHut(THREE, scene, GAME_CONFIG);
-
   inventory = createInventory();
   interactionSystem = createInteractionSystem(GAME_CONFIG.interaction);
   interactionUI = createInteractionUI(THREE, GAME_CONFIG);
@@ -387,70 +389,16 @@ const init = async () => {
 
   scene.add(player);
   window.startupLog('Player added to scene');
+
+  // Balls, scoring and playing poses for the court and the pitch
+  sportsPlay = createSportsPlay(THREE, scene, { notify: setMessage });
+  poser = createPoser(THREE, player);
+  sportsHelp = createSportsHelp();
+  sportsBar = document.createElement('div');
+  sportsBar.id = 'sports-bar';
+  sportsBar.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.7);color:#fff;padding:8px 18px;border-radius:20px;font:14px Arial,sans-serif;white-space:pre;z-index:100;display:none';
+  document.body.appendChild(sportsBar);
   window.loadStep(85, 'Character ready');
-
-  doorSystem = createDoor({
-    id: 'hut_door',
-    position: hutData.doorSpec.position,
-    width: hutData.doorSpec.width,
-    height: hutData.doorSpec.height,
-    depth: hutData.doorSpec.depth
-  });
-
-  doorMesh = createDoorMesh(THREE, hutData.doorSpec);
-  doorMesh.mesh.userData.door = doorSystem;
-  scene.add(doorMesh.mesh);
-
-  const pickupItems = hutData.pickups || [];
-  pickupItemsRef = pickupItems.map(item => ({
-    ...item,
-    campusHalfSize: campusHalfSize
-  }));
-
-  interactionSystem.registerInteractable('hut_door', {
-    type: 'door',
-    position: { x: hutData.doorSpec.position.x, z: hutData.doorSpec.position.z },
-    interactionRadius: GAME_CONFIG.interaction.doorRadius || 2.2,
-    cone: GAME_CONFIG.interaction.doorCone,
-    getPrompt: () => doorSystem.state === 'closed' ? 'Press F to open door' : 'Press F to close door',
-    canInteract: () => ({
-      ok: !doorSystem.locked,
-      reason: doorSystem.lockedReason || null
-    }),
-    onInteract: (actor) => {
-      if (doorSystem.state === 'closed' || doorSystem.state === 'closing') {
-        doorSystem.toggle();
-        rebuildObstacles();
-        invalidateGrid();
-      } else {
-        if (doorSystem.state === 'open' || doorSystem.state === 'opening') {
-          const canCloseResult = doorSystem.canClose([actor]);
-          if (!canCloseResult.allowed) {
-            setMessage(canCloseResult.reason);
-            return {
-              type: 'door_toggle',
-              actorId: actor.id,
-              targetId: 'hut_door',
-              action: 'blocked',
-              data: { state: doorSystem.state, reason: canCloseResult.reason, locked: doorSystem.locked },
-              time: Date.now()
-            };
-          }
-        }
-        doorSystem.toggle();
-        rebuildObstacles();
-        invalidateGrid();
-      }
-      return {
-        type: 'door_toggle',
-        actorId: actor.id,
-        targetId: 'hut_door',
-        action: doorSystem.state === 'open' ? 'close' : 'open',
-        data: { state: doorSystem.state, locked: doorSystem.locked },
-        time: Date.now()
-      };
-    }
-  });
 
   // A glass double door: each leaf opens on its own (F) or both together (G)
   const registerGlassDoor = (handle, alongX, thickness) => {
@@ -500,6 +448,22 @@ const init = async () => {
     });
   };
 
+  // Benches: walk up to one and press F to sit
+  (campusResult.seats || []).forEach((seat, i) => {
+    interactionSystem.registerInteractable(`seat_${i}`, {
+      type: 'seat',
+      position: { x: seat.x, z: seat.z },
+      interactionRadius: 1.8,
+      cone: 360,
+      available: () => !seating.sitting && Math.abs(player.position.y - seat.y) < 1,
+      getPrompt: () => 'Press F to sit',
+      onInteract: (actor) => {
+        seating.sit(seat, player);
+        return { type: 'sit', actorId: actor.id, targetId: `seat_${i}`, data: {}, time: Date.now() };
+      }
+    });
+  });
+
   // Doors on campus buildings (the Law Faculty entrance)
   const DOOR_THICKNESS = 0.8 * WORLD_SCALE;
   for (const handle of campusResult.doors || []) {
@@ -546,36 +510,11 @@ const init = async () => {
     });
   }
 
-  for (const item of pickupItems) {
-    if (item.id && item.mesh) {
-      scene.add(item.mesh);
-    }
-    if (item.id) {
-      interactionSystem.registerInteractable(item.id, {
-        type: 'pickup',
-        position: { x: item.mesh ? item.mesh.position.x : item.x, z: item.mesh ? item.mesh.position.z : item.z },
-        interactionRadius: GAME_CONFIG.interaction.pickupRadius || 1.6,
-        cone: 180,
-        itemName: item.name,
-        getPrompt: () => `Press F to pick up ${item.name}`,
-        canInteract: () => ({ ok: true, reason: null }),
-        onInteract: (actor) => {
-          return {
-            type: 'item_pickup_requested',
-            actorId: actor.id,
-            targetId: item.id,
-            data: { id: item.id, name: item.name }
-          };
-        }
-      });
-    }
-  }
-
   rebuildObstacles();
 
   // Used by browser tests: add ?debug to the address
   if (new URLSearchParams(window.location.search).has('debug')) {
-    window.__debug = { get player() { return player; }, get obstacles() { return obstacles; }, campusDoors, interactionSystem, moveWithCollision };
+    window.__debug = { get sportsPlay() { return sportsPlay; }, get player() { return player; }, get obstacles() { return obstacles; }, campusDoors, interactionSystem, moveWithCollision };
   }
 
   if (hudName && hudMoney && playerData) {
@@ -845,6 +784,13 @@ const setupInput = (canvas) => {
       const target = interactionSystem.getCurrentTarget();
       if (target) glassDoors[target.id]?.();
     }
+    if ((e.code === 'KeyR' || e.code === 'KeyT') && !e.repeat && !interactionUI?.isTyping()) {
+      if (sportsPlay && player) sportsPlay.press(e.code === 'KeyR' ? 'shoot' : 'pass', player);
+    }
+    if (/^Digit[1-6]$/.test(e.code) && !e.repeat && !interactionUI?.isTyping()) {
+      if (sportsPlay && player) sportsPlay.skill(Number(e.code.slice(5)), player);
+    }
+    if (e.code === 'KeyH' && !e.repeat && !interactionUI?.isTyping()) sportsHelp?.toggle();
     if (e.code === 'KeyI') {
       if (!e.repeat && interactionUI && !interactionUI.isTyping()) {
         const visible = interactionUI.toggleInventory();
@@ -856,6 +802,9 @@ const setupInput = (canvas) => {
   window.addEventListener('keyup', (e) => {
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       isSprinting = false;
+    }
+    if ((e.code === 'KeyR' || e.code === 'KeyT') && sportsPlay && player) {
+      sportsPlay.release(e.code === 'KeyR' ? 'shoot' : 'pass', player);
     }
     if (e.code === 'KeyQ') {
       keys.KeyQ = false;
@@ -873,6 +822,7 @@ const setupInput = (canvas) => {
 
   window.addEventListener('blur', () => {
     isSprinting = false;
+    sportsPlay?.cancel();
   });
 
   canvas.addEventListener('dblclick', () => {
@@ -936,7 +886,9 @@ const animate = () => {
 
   if (!startTime) startTime = performance.now();
 
-  const playerBlocked = pickupSequenceInstance ? pickupSequenceInstance.isBlocked() : false;
+  // Walking or jumping gets a seated player up first
+  if (seating.sitting && (getMoveDirection().length() > 0 || keys.Space)) seating.stand(player);
+  const playerBlocked = pickupSequenceInstance ? pickupSequenceInstance.isBlocked() : seating.sitting || !!sportsPlay?.busy;
   // A long frame (slow computer, switching tabs) must never throw the player through a wall
   const delta = Math.min(clock.getDelta(), 0.05);
 
@@ -1073,7 +1025,29 @@ const animate = () => {
     }
   }
 
+  // Shooting and passing are done standing still
+  if (sportsPlay?.busy || seating.sitting) {
+    targetPath = [];
+    playAnimation('Idle');
+  }
+
+  poser?.restore();
   if (mixer) mixer.update(delta);
+
+  if (sportsPlay) {
+    const steer = getMoveDirection();
+    const steering = steer.length() > 0 || targetPath.length > 0;
+    sportsPlay.update(delta, player, {
+      moving: steering && !sportsPlay.busy,
+      sprinting: isSprinting,
+      steer: steer.length() > 0 ? steer : null
+    });
+    seating.update(delta);
+    poser.apply(seating.pose() || sportsPlay.pose());
+    const status = sportsPlay.status();
+    sportsBar.style.display = status ? 'block' : 'none';
+    sportsBar.textContent = status;
+  }
 
   const playerPos = player.position;
   const cameraPos = camera.position;
@@ -1177,7 +1151,7 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
     updateMarker();
 
     if (keys.KeyF && interactionUI && !interactionUI.isTyping() && !pickupSequenceInstance?.isActive()) {
-      handleInteraction();
+      if (!seating.stand(player)) handleInteraction();
       keys.KeyF = false;
     }
 
@@ -1218,11 +1192,8 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
         }
       }
       cameraRig.ceilingHeight = ceiling;
+      campus.moveLights?.(player.position.z);
       cameraRig.floorHeight = groundY;
-    }
-
-    if (hutData && hutData.pickups) {
-      animatePickupItems(hutData.pickups, delta);
     }
   }
 

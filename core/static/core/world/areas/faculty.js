@@ -1,5 +1,7 @@
-import { buildLawInterior } from './lawInterior.js';
-import { buildLawBalcony, BACK_BALCONY, FRONT_BALCONY } from './lawBalcony.js';
+import { buildLawBlock } from './lawBlock.js';
+
+// Where Block B stands compared with Block A: the same building, moved
+export const BLOCK_B = { dx: -5, dz: -27 };
 
 export function buildFaculty(THREE, kit, data) {
     const floorHeight = data.floorHeight;
@@ -14,94 +16,68 @@ export function buildFaculty(THREE, kit, data) {
     const facultyGroup = new THREE.Group();
     const colliders = [];
 
-    const built = kit.addBuilding(
-        facultyGroup,
-        colliders,
-        {
-            points: facultyData.points,
-            holes: facultyData.holes,
-            floors: facultyData.floors,
-            floorHeight: floorHeight,
-            wall: facultyData.wall,
-            roof: facultyData.roof,
-            // Grand entrance of the Faculty of Law (Block A), where its sign is
-            doors: [{ id: 'law_door', x: 22, z: 142, width: 3.2, height: 4.2, level: 0, noCanopy: true }],
-            balconies: [BACK_BALCONY, FRONT_BALCONY]
-        }
-    );
-
-    // The ground floor of Block A (the Faculty of Law) is hollow, so remove its solid footprint
-    // and add the real walls, rooms and furniture instead
-    for (let i = colliders.length - 1; i >= 0; i--) {
-        if (colliders[i].z > 132 && colliders[i].z < 152) colliders.splice(i, 1);
-    }
-    const interior = buildLawInterior(THREE, kit);
-    facultyGroup.add(interior.group);
-    colliders.push(...interior.colliders);
-
-    const balconies = [BACK_BALCONY, FRONT_BALCONY]
-        .map(spec => buildLawBalcony(THREE, kit, { floors: facultyData.floors, floorHeight }, spec));
-    for (const balcony of balconies) {
-        facultyGroup.add(balcony.group);
-        colliders.push(...balcony.colliders);
+    // Blocks C to E are still solid, as is the short link between Blocks A and B
+    for (const part of [facultyData, buildings.find(b => b.id === 52)]) {
+        kit.addBuilding(facultyGroup, colliders, {
+            points: part.points,
+            holes: part.holes,
+            floors: part.floors,
+            floorHeight,
+            wall: part.wall,
+            roof: part.roof
+        });
     }
 
-    if (data.signs) {
-        for (const sign of data.signs) {
-            if (sign.faces === '+x') {
-                const isLaw = sign.text.startsWith('BLOCK A');
-                kit.addSign(facultyGroup, {
-                    text: sign.text,
-                    // The Law sign hangs on the front of the first floor balcony
-                    x: isLaw ? 27.75 : sign.x,
-                    y: isLaw ? 8.75 : 4,
-                    z: isLaw ? 142 : sign.z,
-                    faces: sign.faces,
-                    width: isLaw ? 4.8 : 6
-                });
-            }
-        }
+    const a = buildLawBlock(THREE, kit, data, { sign: 'BLOCK A  Faculty of Law', lobby: 'Law Faculty Lobby' });
+    const b = buildLawBlock(THREE, kit, data, {
+        ...BLOCK_B,
+        sign: 'BLOCK B',
+        lobby: 'Block B Lobby',
+        idPrefix: 'b_',
+        roomNames: { 'HOD PUBLIC LAW': 'HOD OFFICE 1', 'HOD PRIVATE LAW': 'HOD OFFICE 2' }
+    });
+    for (const block of [a, b]) {
+        facultyGroup.add(block.group);
+        colliders.push(...block.colliders);
     }
 
-    const landmarks = [...interior.landmarks];
-    if (data.signs) {
-        for (const sign of data.signs) {
-            if (sign.faces === '+x') {
-                landmarks.push({ name: sign.text, x: sign.x + 3, z: sign.z });
-            }
-        }
-    }
+    // One set of indoor lamps serves both blocks: a second set would slow the game down.
+    // The game moves it to whichever block the player is nearer.
+    const lights = new THREE.Group();
+    for (const light of a.lights) lights.add(light);
+    for (const light of b.lights) light.removeFromParent();
+    facultyGroup.add(lights);
 
-    const blockSigns = data.signs.filter(s => s.faces === '+x');
+    // A paved path from the Block B entrance to the road
+    kit.addBox(facultyGroup, null, { x: 20.2, y: 0.04, z: 142 + BLOCK_B.dz, width: 6.4, height: 0.06, depth: 3, color: '#d4c0a1', solid: false });
 
-    for (const sign of blockSigns.filter(s => !s.text.startsWith('BLOCK A'))) {
+    const blockSigns = data.signs.filter(s => s.faces === '+x' && !/^BLOCK [AB]\b/.test(s.text));
+    for (const sign of blockSigns) {
+        kit.addSign(facultyGroup, { text: sign.text, x: sign.x, y: 4, z: sign.z, faces: sign.faces, width: 6 });
+
         const stepCount = 3;
         const stepDepth = 0.3;
-
         for (let i = 0; i <= stepCount; i++) {
-            const stepY = i * stepDepth;
-            const stepDist = (stepCount - i) * stepDepth;
-
-            const stepX = sign.x - (stepDist + 0.5);
-            const stepZ = sign.z;
-
             const stepGeo = new THREE.BoxGeometry(4, stepDepth, stepDepth);
             const stepMat = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
             const step = new THREE.Mesh(stepGeo, stepMat);
-
-            step.position.set(stepX, stepY / 2, stepZ + stepDepth / 2);
-            step.rotation.y = 0;
-
+            step.position.set(sign.x - ((stepCount - i) * stepDepth + 0.5), (i * stepDepth) / 2, sign.z + stepDepth / 2);
             facultyGroup.add(step);
         }
     }
+
+    const landmarks = [...a.landmarks, ...b.landmarks, ...data.signs.filter(s => s.faces === '+x').map(s => ({ name: s.text, x: s.x + 3, z: s.z }))];
 
     return {
         group: facultyGroup,
         colliders,
         landmarks,
-        doors: built.doors,
-        zones: [...interior.zones, ...balconies.flatMap(b => b.zones)],
-        surfaces: [...interior.surfaces, ...balconies.flatMap(b => b.surfaces)]
+        doors: [...a.doors, ...b.doors],
+        zones: [...a.zones, ...b.zones],
+        surfaces: [...a.surfaces, ...b.surfaces],
+        moveLights(z) {
+            const nearB = z < 128.5;
+            lights.position.set(nearB ? BLOCK_B.dx : 0, 0, nearB ? BLOCK_B.dz : 0);
+        }
     };
 }

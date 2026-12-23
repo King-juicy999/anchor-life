@@ -1,0 +1,15 @@
+[
+ {"sport":"basketball","title":"Scoring","text":"A basket from inside the three point line is worth 2. From beyond it, 6.75 m from the ring, it is worth 3.","in_game":true},
+ {"sport":"basketball","title":"Dribbling","text":"Dribble with one hand. Once you gather the ball you may not dribble again; that is a double dribble. You may only shoot or pass.","in_game":true},
+ {"sport":"basketball","title":"Travelling","text":"After gathering, keep your pivot foot down. Jumping and landing with the ball still in your hands is travelling.","in_game":true},
+ {"sport":"basketball","title":"Shot clock","text":"You have 24 seconds with the ball to get a shot away.","in_game":true},
+ {"sport":"basketball","title":"Out of bounds","text":"The lines are out. If you or the ball touch a line or go past it, play stops.","in_game":true},
+ {"sport":"basketball","title":"Backboard","text":"A ball that goes over the backboard from behind does not count.","in_game":true},
+ {"sport":"basketball","title":"Fouls, three seconds and eight seconds","text":"Contact fouls, free throws, three seconds in the key and eight seconds to cross half court need teammates and opponents.","in_game":false},
+ {"sport":"football","title":"Goal","text":"The whole ball must cross the goal line between the posts and under the bar.","in_game":true},
+ {"sport":"football","title":"Ball out of play","text":"The ball is out only when all of it has crossed a touchline or goal line. A ball on the line is still in play.","in_game":true},
+ {"sport":"football","title":"Throw in","text":"Over a touchline restarts with a throw in: both hands, from behind and over the head, on the line. You cannot score straight from it.","in_game":true},
+ {"sport":"football","title":"Goal kick","text":"When the attacker puts the ball over the goal line without scoring, play restarts with a goal kick from the goal area.","in_game":true},
+ {"sport":"football","title":"No hands","text":"Outfield players may not handle the ball except to take a throw in.","in_game":true},
+ {"sport":"football","title":"Corner, offside and fouls","text":"Corner kicks need a defender to touch the ball last. Offside, fouls, free kicks and penalties also need other players.","in_game":false}
+]

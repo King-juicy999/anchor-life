@@ -5,12 +5,13 @@
 import { FLOOR_UP } from './lawHalls.js';
 
 // out is the direction away from the building along x
-const balcony = (id, x, out) => ({
+// Upstairs there is no door or wall between the stair hall and the balcony: they are one space
+const balcony = (x, out) => ({
   x, z: 142, out, width: 17,
-  door: { id, width: 3.2, height: 3.6, base: FLOOR_UP, level: 1 }
+  open: { width: 16.7, base: FLOOR_UP, height: 4.15 }
 });
-export const BACK_BALCONY = balcony('law_back_balcony_door', -49, -1);
-export const FRONT_BALCONY = balcony('law_front_balcony_door', 22, 1);
+export const BACK_BALCONY = balcony(-49, -1);
+export const FRONT_BALCONY = balcony(22, 1);
 
 const OPENING = 3.8;          // half width of the opening
 export const SIDE_DEPTH = 4.6; // how far the bay sticks out at its ends
@@ -88,14 +89,6 @@ export function buildLawBalcony(THREE, kit, data, spec) {
       for (let p = 0; p <= posts; p++) {
         const [px, pz] = front(a + (b - a) * p / posts);
         kit.addBox(group, null, { x: px, y: y + 0.52, z: pz, width: 0.06, height: 1.04, depth: 0.06, color: silver, solid: false });
-      }
-    }
-    // Upper floors have no inside yet, so they get a shut white door in the wall
-    if (f > 1) {
-      const { width: w, height: h } = spec.door;
-      kit.addBox(group, null, { x: wallX + out * 0.2, y: y + h / 2, z: midZ, width: 0.1, height: h, depth: w, color: '#35506b', solid: false });
-      for (const dz of [-w / 2, 0, w / 2]) {
-        kit.addBox(group, null, { x: wallX + out * 0.27, y: y + h / 2, z: midZ + dz, width: 0.08, height: h, depth: 0.14, color: white, solid: false });
       }
     }
   }

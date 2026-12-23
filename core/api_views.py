@@ -2,7 +2,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
-from .models import Player
+from .models import Player, SportRule
 from .serializers import PlayerSerializer, PlayerCreateSerializer, PlayerStateSerializer, PlayerSaveSerializer
 
 
@@ -39,3 +39,8 @@ def list_players(request):
     players = Player.objects.all()
     serializer = PlayerSerializer(players, many=True)
     return Response(serializer.data)
+
+@api_view(['GET'])
+def sport_rules(request):
+    """The rules of the campus sports, in order."""
+    return Response(list(SportRule.objects.values('sport', 'title', 'text', 'in_game')))

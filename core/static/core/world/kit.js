@@ -9,6 +9,8 @@ export function createKit(THREE) {
   return {
     material,
     addBuilding,
+    // A single double door placed anywhere, such as inside a building
+    addDoor: (group, d) => addGrandDoor(group, d),
     addBox,
     addWall,
     addSign,
@@ -272,10 +274,10 @@ export function createKit(THREE) {
     }
 
     const customDoors = (doors || []).map(d => ({ ...makeDoor(points, d), level: d.level, noCanopy: d.noCanopy }));
-    // Balconies with a door out of the wall: { x, z, width, door: { id, width, height, base, level } }
-    const balconyDoors = (balconies || []).map(b => ({
-      ...makeDoor(points, { ...b.door, x: b.x, z: b.z }),
-      base: b.door.base, level: b.door.level, glass: true, bayWidth: b.width
+    // Balconies with the wall opened behind them: { x, z, width, open: { width, base, height } }
+    const openings = (balconies || []).map(b => ({
+      ...makeDoor(points, { x: b.x, z: b.z, width: b.open.width, height: b.open.height }),
+      base: b.open.base, bayWidth: b.width
     }));
     const doorMidX = best && !customDoors.length ? (best.x1 + best.x2) / 2 : null;
     const doorMidZ = best && !customDoors.length ? (best.z1 + best.z2) / 2 : null;
@@ -306,7 +308,7 @@ export function createKit(THREE) {
             }
 
             if (f === 0 && customDoors.some(d => Math.hypot(wx - d.x, wz - d.z) < d.width / 2 + 1.8)) continue;
-            if (f >= 1 && underBalcony(balconyDoors, wx, wz)) continue;
+            if (f >= 1 && underBalcony(openings, wx, wz)) continue;
 
             const angle = -Math.atan2(z2 - z1, x2 - x1);
             windows.push({ x: wx, y: f * floorHeight + floorHeight / 2, z: wz, rotationY: angle });
@@ -330,7 +332,12 @@ export function createKit(THREE) {
         const midX = (x1 + x2) / 2;
         const midZ = (z1 + z2) / 2;
 
-        floorBands.push({ x: midX, y: f * floorHeight + 0.125, z: midZ, width: w, depth: 0.45, rotationY: angle });
+        // No band across an opened wall: the floor runs straight through to the balcony
+        const open = f === 1 ? openings.find(d => d.edge === i) : null;
+        const spans = open ? [[0, open.t - open.width / 2 / w], [open.t + open.width / 2 / w, 1]] : [[0, 1]];
+        for (const [a, b] of spans) {
+          floorBands.push({ x: x1 + (x2 - x1) * (a + b) / 2, y: f * floorHeight + 0.125, z: z1 + (z2 - z1) * (a + b) / 2, width: w * (b - a), depth: 0.45, rotationY: angle });
+        }
         parapets.push({ x: midX, y: height - 0.45, z: midZ, width: w, depth: 0.45, rotationY: angle });
       }
 
@@ -436,8 +443,8 @@ export function createKit(THREE) {
       group.add(doorMesh);
     }
 
-    const doorHandles = [...customDoors, ...balconyDoors].map(d => addGrandDoor(group, d));
-    if (floors >= 3) addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ, balconies: balconyDoors });
+    const doorHandles = customDoors.map(d => addGrandDoor(group, d));
+    if (floors >= 3) addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ, balconies: openings });
 
     // Walls, with an opening cut for each custom door
     const wallSegments = [];
@@ -450,15 +457,21 @@ export function createKit(THREE) {
         const door = ring === points ? customDoors.find(d => d.edge === i) : null;
         const at = t => [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t];
         const seg = (ta, tb, y0, y1) => wallSegments.push({ a: at(ta), b: at(tb), y0, y1 });
-        const upper = ring === points ? balconyDoors.find(d => d.edge === i) : null;
+        const upper = ring === points ? openings.find(d => d.edge === i) : null;
         if (upper) {
-          // A ground floor door in the same wall sits directly under the balcony door
-          const below = door ? door.height - 0.1 : 0;
-          const gap = (upper.width / 2 + 0.5) / w;
+          const gap = upper.width / 2 / w;
           seg(0, upper.t - gap, 0, height);
           seg(upper.t + gap, 1, 0, height);
-          seg(upper.t - gap, upper.t + gap, below, upper.base);
-          seg(upper.t - gap, upper.t + gap, upper.base + upper.height - 0.1, height);
+          seg(upper.t - gap, upper.t + gap, upper.base + upper.height, height);
+          // Below the opening the wall is whole, apart from any ground floor door
+          if (door) {
+            const half = (door.width / 2 + 0.5) / w;
+            seg(upper.t - gap, upper.t - half, 0, upper.base);
+            seg(upper.t + half, upper.t + gap, 0, upper.base);
+            seg(upper.t - half, upper.t + half, door.height - 0.1, upper.base);
+          } else {
+            seg(upper.t - gap, upper.t + gap, 0, upper.base);
+          }
           continue;
         }
         if (!door) { seg(0, 1, 0, height); continue; }

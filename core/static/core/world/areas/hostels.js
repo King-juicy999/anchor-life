@@ -113,5 +113,35 @@ export function buildHostels(THREE, kit, data) {
     }
   }
 
+  // ---- The wall around the H shaped Boys' Hostel, with a gate facing the walkway ----
+  const boys = hostelBuildings.find(b => b.id === 45);
+  if (boys) {
+    // The hostel stands at a slant, so the wall is measured along its own sides
+    const [x1, z1] = boys.points[0];
+    const [x2, z2] = boys.points[1];
+    const length = Math.hypot(x2 - x1, z2 - z1);
+    const along = [(x2 - x1) / length, (z2 - z1) / length];
+    const down = [-along[1], along[0]];
+    const spread = axis => boys.points.map(([x, z]) => x * axis[0] + z * axis[1]);
+    const gap = 2.5;
+    const [u0, u1] = [Math.min(...spread(along)) - gap, Math.max(...spread(along)) + gap];
+    const [v0, v1] = [Math.min(...spread(down)) - gap, Math.max(...spread(down)) + gap];
+    const at = (u, v) => [u * along[0] + v * down[0], u * along[1] + v * down[1]];
+    const gate = (u0 + u1) / 2;
+    const wall = { height: 3, thickness: 0.5, color: '#a8cfd1' };
+    kit.addWall(group, colliders, {
+      ...wall,
+      points: [at(gate + 3, v1), at(u1, v1), at(u1, v0), at(u0, v0), at(u0, v1), at(gate - 3, v1)]
+    });
+    for (const side of [-3.3, 3.3]) {
+      const [x, z] = at(gate + side, v1);
+      kit.addBox(group, colliders, { x, y: 1.9, z, width: 0.9, height: 3.8, depth: 0.9, color: '#1d2a4d' });
+    }
+    // Path from the gate to the walkway
+    const [px, pz] = at(gate, v1);
+    kit.addBox(group, null, { x: px, y: 0.04, z: (pz + 75) / 2, width: 5, height: 0.06, depth: 75 - pz + 0.5, color: '#d4c0a1', solid: false });
+    landmarks.push({ name: "Boys' Hostel Gate", x: px, z: pz + 2 });
+  }
+
   return { group, colliders, landmarks };
 }
