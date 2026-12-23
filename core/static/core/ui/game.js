@@ -15,6 +15,7 @@ import { createPickupSequence, createDoorSequence } from './pickupSequence.js';
 import { createSportsPlay, createPoser } from './sportsPlay.js';
 import { createSportsHelp } from './sportsHelp.js';
 import { createSeating } from './seating.js';
+import { startDemo } from './demo.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
@@ -540,6 +541,7 @@ const init = async () => {
   document.body.appendChild(debugPanel);
 
   setupInput(renderer.domElement);
+  startDemo();
 
   window._firstRenderTime = null;
 
@@ -682,7 +684,7 @@ const setupInput = (canvas) => {
   canvas.addEventListener('mousedown', (e) => {
     if (e.button === 2) {
       isRmbDown = true;
-      canvas.requestPointerLock();
+      canvas.requestPointerLock?.();
     }
   });
 
@@ -712,32 +714,32 @@ const setupInput = (canvas) => {
   }, { passive: false });
 
   canvas.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 1) {
+    if (e.targetTouches.length === 1) {
       isTouchDragging = true;
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-    } else if (e.touches.length === 2) {
+      touchStartX = e.targetTouches[0].clientX;
+      touchStartY = e.targetTouches[0].clientY;
+    } else if (e.targetTouches.length === 2) {
       isTouchDragging = false;
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dx = e.targetTouches[0].clientX - e.targetTouches[1].clientX;
+      const dy = e.targetTouches[0].clientY - e.targetTouches[1].clientY;
       initialPinchDistance = Math.hypot(dx, dy);
       initialCameraDistance = cameraRig ? cameraRig.currentDistance : GAME_CONFIG.camera.defaultDistance;
     }
   }, { passive: true });
 
   canvas.addEventListener('touchmove', (e) => {
-    if (e.touches.length === 1 && isTouchDragging && cameraRig) {
-      const touchX = e.touches[0].clientX;
-      const touchY = e.touches[0].clientY;
+    if (e.targetTouches.length === 1 && isTouchDragging && cameraRig) {
+      const touchX = e.targetTouches[0].clientX;
+      const touchY = e.targetTouches[0].clientY;
       const dx = touchX - touchStartX;
       const dy = touchY - touchStartY;
       touchStartX = touchX;
       touchStartY = touchY;
 
       cameraRig.rotate(dx, dy);
-    } else if (e.touches.length === 2 && initialPinchDistance > 0 && cameraRig) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
+    } else if (e.targetTouches.length === 2 && initialPinchDistance > 0 && cameraRig) {
+      const dx = e.targetTouches[0].clientX - e.targetTouches[1].clientX;
+      const dy = e.targetTouches[0].clientY - e.targetTouches[1].clientY;
       const currentPinchDistance = Math.hypot(dx, dy);
       const pinchDelta = initialPinchDistance - currentPinchDistance;
       cameraRig.zoom(pinchDelta * 0.01);
@@ -746,10 +748,10 @@ const setupInput = (canvas) => {
   }, { passive: true });
 
   canvas.addEventListener('touchend', (e) => {
-    if (e.touches.length < 2) {
+    if (e.targetTouches.length < 2) {
       initialPinchDistance = 0;
     }
-    if (e.touches.length === 0) {
+    if (e.targetTouches.length === 0) {
       isTouchDragging = false;
     }
   }, { passive: true });
@@ -827,13 +829,13 @@ const setupInput = (canvas) => {
 
   canvas.addEventListener('dblclick', () => {
     if (document.pointerLockElement !== canvas) {
-      canvas.requestPointerLock();
+      canvas.requestPointerLock?.();
     }
   });
 
   canvas.addEventListener('mousedown', (e) => {
     if (e.button === 0) {
-      canvas.requestPointerLock();
+      canvas.requestPointerLock?.();
     }
   });
 };

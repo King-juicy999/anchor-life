@@ -1,3 +1,5 @@
+import { pavingMaterial } from '../paving.js';
+
 export function buildGate(THREE, kit, data) {
   const { boundary, roads } = data;
   const group = new THREE.Group();
@@ -46,7 +48,7 @@ export function buildGate(THREE, kit, data) {
   const plazaDepth = plazaZMax - plazaZMin;
 
   const plazaGeo = new THREE.BoxGeometry(plazaWidth, 0.1, plazaDepth);
-  const plazaMesh = new THREE.Mesh(plazaGeo, stoneColor);
+  const plazaMesh = new THREE.Mesh(plazaGeo, pavingMaterial(THREE, plazaWidth, plazaDepth, '#e8d9c0'));
   plazaMesh.castShadow = true;
   plazaMesh.receiveShadow = true;
   plazaMesh.position.set((plazaXMin + plazaXMax) / 2, 0.05, (plazaZMin + plazaZMax) / 2);
@@ -54,7 +56,7 @@ export function buildGate(THREE, kit, data) {
 
   // A paved path runs east from the plaza to the lane road, so people walk from the road to the door
   const pathGeo = new THREE.BoxGeometry(4.2, 0.1, 4);
-  const pathMesh = new THREE.Mesh(pathGeo, stoneColor);
+  const pathMesh = new THREE.Mesh(pathGeo, pavingMaterial(THREE, 4.2, 4, '#e8d9c0'));
   pathMesh.receiveShadow = true;
   pathMesh.position.set(plazaXMax + 2.1 - 0.2, 0.05, 142);
   group.add(pathMesh);
@@ -166,7 +168,6 @@ export function buildGate(THREE, kit, data) {
   disc(0.95, 0.46, '#ffffff');
   disc(0.6, 0.52, navy);
 
-  const roadColor = kit.material('#555555');
   const roadWidth = 4;
 
   if (roads && Array.isArray(roads)) {
@@ -187,7 +188,7 @@ export function buildGate(THREE, kit, data) {
             const midZ = (z1 + z2) / 2;
 
             const roadGeo = new THREE.BoxGeometry(dist, 0.1, roadWidth);
-            const roadMesh = new THREE.Mesh(roadGeo, roadColor);
+            const roadMesh = new THREE.Mesh(roadGeo, pavingMaterial(THREE, dist, roadWidth, '#cfcac0'));
             roadMesh.castShadow = false;
             roadMesh.receiveShadow = true;
 
@@ -201,6 +202,14 @@ export function buildGate(THREE, kit, data) {
     }
   }
 
+  // The only grass on the walkways: the strip the big trees stand in
+  const medianX = z => ((18 + (z - 38) * 0.243) + (16 + (z - 61) * 0.232)) / 2;
+  const median = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 68), kit.material('#3f7a32'));
+  median.position.set(medianX(95), 0.07, 95);
+  median.rotation.y = Math.atan(0.2375);
+  median.receiveShadow = true;
+  group.add(median);
+
   const treeHeightOld = 3;
   const trunkDiameterOld = 0.5;
   const foliageRadiusOld = 1.8;
@@ -208,7 +217,7 @@ export function buildGate(THREE, kit, data) {
   const treeFoliageColorOld = kit.material('#228b22');
 
   for (let z = 65; z <= 125; z += 8) {
-    const x = ((18 + (z - 38) * 0.243) + (16 + (z - 61) * 0.232)) / 2;
+    const x = medianX(z);
 
     const treeGroup = new THREE.Group();
 

@@ -1,3 +1,4 @@
+import { pavingMaterial } from './paving.js';
 // Shared building kit for campus builders
 // Functions must not import THREE; it is passed in
 // Functions must not import document; it is guarded with typeof document !== 'undefined'
@@ -273,7 +274,7 @@ export function createKit(THREE) {
       }
     }
 
-    const customDoors = (doors || []).map(d => ({ ...makeDoor(points, d), level: d.level, noCanopy: d.noCanopy }));
+    const customDoors = (doors || []).map(d => ({ ...makeDoor(points, d), level: d.level, noCanopy: d.noCanopy, glass: d.glass }));
     // Balconies with the wall opened behind them: { x, z, width, open: { width, base, height } }
     const openings = (balconies || []).map(b => ({
       ...makeDoor(points, { x: b.x, z: b.z, width: b.open.width, height: b.open.height }),
@@ -526,12 +527,15 @@ export function createKit(THREE) {
     if (colliders) {
       colliders.push(...footprintColliders(points, holes, height));
     }
-    return { doors: doorHandles, roofMesh };
+    return {
+    addDoor: addGrandDoor, doors: doorHandles, roofMesh };
   }
 
   function addBox(group, colliders, { x, y, z, width, height, depth, color, rotationY = 0, solid = true }) {
     const geo = new THREE.BoxGeometry(width, height, depth);
-    const mesh = new THREE.Mesh(geo, material(color));
+    // Anything in the walkway colour is laid with paving stones
+    const skin = color === '#d4c0a1' ? pavingMaterial(THREE, width, depth, '#e8d9c0') : material(color);
+    const mesh = new THREE.Mesh(geo, skin);
     mesh.castShadow = true;
     mesh.position.set(x, y, z);
     mesh.rotation.y = rotationY;

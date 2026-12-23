@@ -1,3 +1,5 @@
+import { pavingMaterial } from '../paving.js';
+
 export function buildHostels(THREE, kit, data) {
   const floorHeight = data.floorHeight;
   const buildings = data.buildings;
@@ -9,8 +11,12 @@ export function buildHostels(THREE, kit, data) {
   const hostelIds = [45, 38, 39];
   const hostelBuildings = buildings.filter(b => hostelIds.includes(b.id));
 
+  // The Boys' Hostel entrance sits at the back of the notch in the H, facing the faculty side
+  const entrance = { id: 'hostel_door', x: 49.99, z: 48.26, width: 3.2, height: 4.2, glass: true };
+  const doors = [];
+
   for (const b of hostelBuildings) {
-    kit.addBuilding(
+    const built = kit.addBuilding(
       group,
       colliders,
       {
@@ -19,9 +25,11 @@ export function buildHostels(THREE, kit, data) {
         floors: b.floors,
         floorHeight: floorHeight,
         wall: b.wall,
-        roof: b.roof
+        roof: b.roof,
+        doors: b.id === 45 ? [entrance] : undefined
       }
     );
+    doors.push(...built.doors.filter(d => d.id === entrance.id).map(d => ({ ...d, s: -d.s })));
     const entranceX = b.points[0][0];
     const entranceZ = b.points[0][1];
     landmarks.push({ name: b.name.replace(/\s/g, '_'), x: entranceX, z: entranceZ });
@@ -127,21 +135,45 @@ export function buildHostels(THREE, kit, data) {
     const [u0, u1] = [Math.min(...spread(along)) - gap, Math.max(...spread(along)) + gap];
     const [v0, v1] = [Math.min(...spread(down)) - gap, Math.max(...spread(down)) + gap];
     const at = (u, v) => [u * along[0] + v * down[0], u * along[1] + v * down[1]];
-    const gate = (u0 + u1) / 2;
+    const door = doors[0];
+    const doorU = door.x * along[0] + door.z * along[1];
+    const gate = door.x * down[0] + door.z * down[1];
     const wall = { height: 3, thickness: 0.5, color: '#a8cfd1' };
     kit.addWall(group, colliders, {
       ...wall,
-      points: [at(gate + 3, v1), at(u1, v1), at(u1, v0), at(u0, v0), at(u0, v1), at(gate - 3, v1)]
+      points: [at(u0, gate + 1), at(u0, v1), at(u1, v1), at(u1, v0), at(u0, v0), at(u0, gate - 1)]
     });
-    for (const side of [-3.3, 3.3]) {
-      const [x, z] = at(gate + side, v1);
-      kit.addBox(group, colliders, { x, y: 1.9, z, width: 0.9, height: 3.8, depth: 0.9, color: '#1d2a4d' });
+    for (const side of [-1.35, 1.35]) {
+      const [x, z] = at(u0, gate + side);
+      kit.addBox(group, colliders, { x, y: 1.8, z, width: 0.6, height: 3.6, depth: 0.6, color: '#1d2a4d' });
     }
-    // Path from the gate to the walkway
-    const [px, pz] = at(gate, v1);
-    kit.addBox(group, null, { x: px, y: 0.04, z: (pz + 75) / 2, width: 5, height: 0.06, depth: 75 - pz + 0.5, color: '#d4c0a1', solid: false });
-    landmarks.push({ name: "Boys' Hostel Gate", x: px, z: pz + 2 });
+
+    // First gate: the small door in the wall
+    const [gx, gz] = at(u0, gate);
+    doors.push(kit.addDoor(group, {
+      id: 'hostel_gate', x: gx, z: gz, nx: -along[0], nz: -along[1],
+      angle: -Math.atan2(down[1], down[0]), width: 2, height: 3.4, noCanopy: true
+    }));
+
+    // Dark hall behind the glass until the inside of the hostel is built
+    kit.addBox(group, null, { x: door.x, y: 1.9, z: door.z, width: 0.04, height: 3.8, depth: 3.2, color: '#232a33', rotationY: -Math.atan2(along[1], along[0]), solid: false });
+
+    // Paved walkway between the two doors, with football turf laid flat on both sides
+    const strip = (offset, width, y, material) => {
+      const length = doorU - u0;
+      const [x, z] = at(u0 + length / 2, gate + offset);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, 0.06, width), material);
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = -Math.atan2(along[1], along[0]);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    };
+    strip(0, 3, 0.04, pavingMaterial(THREE, doorU - u0, 3, '#e8d9c0'));
+    for (const side of [-2.6, 2.6]) strip(side, 2, 0.05, kit.material('#2f8f3a'));
+
+    const [lx, lz] = at(u0 - 2, gate);
+    landmarks.push({ name: "Boys' Hostel Gate", x: lx, z: lz });
   }
 
-  return { group, colliders, landmarks };
+  return { group, colliders, landmarks, doors };
 }

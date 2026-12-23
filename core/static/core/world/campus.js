@@ -1,5 +1,6 @@
 // Campus builder - data-driven from campusData.js
 import { createKit } from './kit.js';
+import { pavingMaterial } from './paving.js';
 import { buildFaculty } from './areas/faculty.js';
 import { buildHostels } from './areas/hostels.js';
 import { buildGate } from './areas/gate.js';
@@ -8,8 +9,6 @@ import { buildSports } from './areas/sports.js';
 import { CAMPUS_DATA } from '../data/campusData.js';
 import { CAMPUS_WIDTH, WORLD_SCALE } from '../ui/config.js';
 
-const GRASS = 0x2d5a27;
-
 export function buildCampus(THREE, scene) {
   const kit = createKit(THREE);
   const colliders = [];
@@ -17,12 +16,12 @@ export function buildCampus(THREE, scene) {
   const world = new THREE.Group();
   scene.add(world);
 
-  const grassGeo = new THREE.PlaneGeometry(CAMPUS_WIDTH, CAMPUS_WIDTH);
-  const grassMat = kit.material(GRASS);
-  const grass = new THREE.Mesh(grassGeo, grassMat);
-  grass.rotation.x = -Math.PI / 2;
-  grass.receiveShadow = true;
-  world.add(grass);
+  const groundGeo = new THREE.PlaneGeometry(CAMPUS_WIDTH, CAMPUS_WIDTH);
+  const groundMat = pavingMaterial(THREE, CAMPUS_WIDTH, CAMPUS_WIDTH);
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  world.add(ground);
 
   const faculty = buildFaculty(THREE, kit, CAMPUS_DATA);
   const hostels = buildHostels(THREE, kit, CAMPUS_DATA);
@@ -70,7 +69,7 @@ export function buildCampus(THREE, scene) {
   return {
     spawnPoint, colliders: scaledColliders, landmarks: scaledLandmarks,
     moveLights: z => faculty.moveLights?.(z / WORLD_SCALE),
-    doors: [...(faculty.doors || []).map(scaleDoor), ...sports.doors.map(scaleDoor)],
+    doors: [...(faculty.doors || []).map(scaleDoor), ...sports.doors.map(scaleDoor), ...hostels.doors.map(scaleDoor)],
     // Where ceilings are, so the camera stays below them while the player is indoors
     seats: sports.seats.map(p => ({ ...p, x: p.x * WORLD_SCALE, y: p.y * WORLD_SCALE, z: p.z * WORLD_SCALE })),
     walkSurfaces: [...(faculty.surfaces || []), ...sports.surfaces].map(s => ({
