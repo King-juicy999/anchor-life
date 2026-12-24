@@ -1,6 +1,7 @@
 // Campus builder - data-driven from campusData.js
 import { createKit } from './kit.js';
 import { pavingMaterial } from './paving.js';
+import { batch } from './batch.js';
 import { buildFaculty } from './areas/faculty.js';
 import { buildHostels } from './areas/hostels.js';
 import { buildGate } from './areas/gate.js';
@@ -65,6 +66,8 @@ export function buildCampus(THREE, scene) {
     width: d.width * WORLD_SCALE,
     height: d.height * WORLD_SCALE
   });
+
+  batch(THREE, world);
 
   return {
     spawnPoint, colliders: scaledColliders, landmarks: scaledLandmarks,

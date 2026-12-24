@@ -297,7 +297,8 @@ const init = async () => {
   window.startupLog('Renderer created');
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-  renderer.shadowMap.enabled = true;
+  // Shadows cost too much on phones
+  renderer.shadowMap.enabled = !window.matchMedia('(pointer: coarse)').matches;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
