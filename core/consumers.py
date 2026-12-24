@@ -1,23 +1,30 @@
+import hmac
 import json
 import math
+import re
 from uuid import uuid4
 
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from django.conf import settings
 
 ROOM = 'campus'
 MAX_PLAYERS = 50
 players = {}  # who is online right now, kept in memory on one server
+seats = {}  # private: each player's connection and device, never sent to anyone
+banned = set()  # banned devices, cleared when the server restarts
 
 
 class CampusConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self):
         # The server picks the id, so nobody can pretend to be another player
         self.pid = uuid4().hex[:8]
+        self.admin, self.tries = False, 0
         await self.accept()
         if len(players) >= MAX_PLAYERS:
             await self.close(code=4000)
 
     async def disconnect(self, code):
+        seats.pop(self.pid, None)
         if players.pop(self.pid, None):
             await self.channel_layer.group_discard(ROOM, self.channel_name)
             await self.share({'type': 'leave'})
@@ -33,18 +40,53 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
     async def receive_json(self, data):
         kind = data.get('type')
         if kind == 'join' and self.pid not in players:
+            device = str(data.get('device', ''))[:40]
+            if device in banned:
+                return await self.removed({'banned': True})
+            seats[self.pid] = (self.channel_name, device)
             players[self.pid] = {'name': str(data.get('name') or 'Student')[:20], 'x': 0, 'y': 0, 'z': 0, 'r': 0}
-            players[self.pid].update(position(data))
+            players[self.pid].update(position(data), look=colours(data.get('look')))
             await self.send_json({'type': 'welcome', 'players': {k: v for k, v in players.items() if k != self.pid}})
             await self.channel_layer.group_add(ROOM, self.channel_name)
             await self.share({'type': 'join', **players[self.pid]})
         elif self.pid not in players:
             return
+        elif kind == 'admin':
+            await self.login(str(data.get('key', '')))
+        elif kind in ('kick', 'ban', 'unban') and self.admin:
+            await self.moderate(kind, str(data.get('name', '')).strip().lower())
+        elif kind == 'look':
+            players[self.pid]['look'] = colours(data.get('look'))
+            await self.share({'type': 'look', 'look': players[self.pid]['look']})
         elif kind == 'move':
             players[self.pid].update(position(data))
             await self.share({'type': 'move', **position(data)})
         elif kind == 'chat' and (text := str(data.get('text', '')).strip()[:200]):
             await self.share({'type': 'chat', 'name': players[self.pid]['name'], 'text': text}, echo=True)
+
+    async def login(self, key):
+        secret = settings.ADMIN_KEY
+        self.admin = bool(secret) and hmac.compare_digest(key.encode(), secret.encode())
+        await self.send_json({'type': 'admin', 'ok': self.admin})
+        self.tries += not self.admin
+        if self.tries >= 5:
+            await self.close(code=4001)
+
+    async def moderate(self, kind, name):
+        if kind == 'unban':
+            banned.clear()
+            return await self.send_json({'type': 'notice', 'text': 'Everyone is unbanned'})
+        found = [pid for pid, p in players.items() if p['name'].lower() == name and pid != self.pid]
+        for pid in found:
+            channel, device = seats[pid]
+            if kind == 'ban':
+                banned.add(device)
+            await self.channel_layer.send(channel, {'type': 'removed', 'banned': kind == 'ban'})
+        await self.send_json({'type': 'notice', 'text': f'Removed {len(found)}' if found else 'Nobody has that name'})
+
+    async def removed(self, event):
+        await self.send_json({'type': 'removed', 'banned': event['banned']})
+        await self.close()
 
     async def share(self, message, echo=False):
         await self.channel_layer.group_send(ROOM, {'type': 'relay', 'echo': echo, 'message': {**message, 'id': self.pid}})
@@ -56,3 +98,9 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
 
 def position(data):
     return {k: data[k] for k in ('x', 'y', 'z', 'r') if isinstance(data.get(k), (int, float)) and math.isfinite(data[k])}
+
+
+def colours(look):
+    if not isinstance(look, dict):
+        return {}
+    return {str(k)[:30]: v for k, v in list(look.items())[:5] if isinstance(v, str) and re.fullmatch('#[0-9a-fA-F]{6}', v)}

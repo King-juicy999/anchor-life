@@ -1,5 +1,7 @@
 // Other students on campus: connects to the server, draws them and runs the chat box.
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { powers, runCommand } from './admin.js';
+import { createSkinPicker, paint } from './skin.js';
 
 const CSS = `
 #chat { position: fixed; top: 36px; right: 12px; width: min(260px, 55vw); z-index: 600; font-size: 13px; color: #fff; }
@@ -14,6 +16,17 @@ function askName() {
   name ||= prompt('Your name on campus')?.trim().slice(0, 20) || `Student ${Math.floor(Math.random() * 900) + 100}`;
   try { localStorage.setItem('name', name); } catch { /* storage is blocked */ }
   return name;
+}
+
+function stored(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+// One id per browser, so a ban follows the person even if they change their name
+function deviceId() {
+  const id = stored('device') || Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try { localStorage.setItem('device', id); } catch { /* storage is blocked */ }
+  return id;
 }
 
 function nameTag(THREE, name) {
@@ -36,6 +49,8 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
   let socket;
   let wait = 0;
   let sent = '';
+  let banned = false;
+  const device = deviceId();
 
   document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
   document.body.insertAdjacentHTML('beforeend', '<div id="chat"><div></div><section></section><input maxlength="200" placeholder="Press Enter to chat"></div>');
@@ -48,9 +63,15 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
     return { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), r: +player.rotation.y.toFixed(2) };
   };
 
+  const look = createSkinPicker(chosen => {
+    paint(player, chosen);
+    if (socket) send({ type: 'look', look: chosen });
+  });
+
   function add(id, info) {
     const body = clone(template);
     body.traverse(part => { if (part.isMesh) part.material = part.material.clone(); });
+    paint(body, info.look);
     body.position.set(info.x, info.y, info.z);
     body.add(nameTag(THREE, info.name));
     scene.add(body);
@@ -76,7 +97,7 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
   function connect() {
     status.textContent = 'Connecting, this can take a minute';
     socket = new WebSocket(url);
-    socket.onopen = () => { send({ type: 'join', name, ...state() }); sent = ''; };
+    socket.onopen = () => { send({ type: 'join', name, device, look, ...state() }); sent = ''; powers.admin = false; };
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data);
       if (message.type === 'welcome') Object.entries(message.players).forEach(([id, info]) => add(id, info));
@@ -84,13 +105,24 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
       if (message.type === 'leave') remove(message.id);
       if (message.type === 'move' && others.has(message.id)) Object.assign(others.get(message.id).target, message);
       if (message.type === 'chat') say(message.name, message.text);
+      if (message.type === 'look' && others.has(message.id)) paint(others.get(message.id).body, message.look);
+      if (message.type === 'welcome' && stored('adminKey')) send({ type: 'admin', key: stored('adminKey') });
+      if (message.type === 'admin') {
+        powers.admin = message.ok;
+        say('Game', message.ok ? 'You are an admin. Type /help' : 'Wrong admin key');
+      }
+      if (message.type === 'notice') say('Game', message.text);
+      if (message.type === 'removed') {
+        banned = message.banned;
+        say('Game', banned ? 'You have been banned' : 'You were removed');
+      }
       showCount();
     };
     // Lost internet or a sleeping server: clear the campus and try again
     socket.onclose = () => {
       [...others.keys()].forEach(remove);
-      status.textContent = 'Offline, trying again';
-      setTimeout(connect, 3000);
+      status.textContent = banned ? 'Banned' : 'Offline, trying again';
+      if (!banned) setTimeout(connect, 3000);
     };
   }
 
@@ -98,7 +130,10 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
   input.addEventListener('keydown', e => {
     e.stopPropagation();
     if (e.key !== 'Enter') return;
-    if (input.value.trim()) send({ type: 'chat', text: input.value });
+    const text = input.value.trim();
+    // Commands start with a slash and are never shown to anyone else
+    if (text.startsWith('/')) runCommand(text, { scene, send, say });
+    else if (text) send({ type: 'chat', text });
     input.value = '';
     input.blur();
   });

@@ -17,6 +17,7 @@ import { createSportsHelp } from './sportsHelp.js';
 import { createSeating } from './seating.js';
 import { startDemo } from './demo.js';
 import { createMultiplayer } from './multiplayer.js';
+import { powers, lift } from './admin.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
@@ -340,7 +341,8 @@ const init = async () => {
   // Add ?hour=21 to the address to preview any time of day
   const previewHour = new URLSearchParams(window.location.search).get('hour');
   const sky = createSky(THREE, scene);
-  const updateSky = () => sky.update(previewHour === null ? undefined : Number(previewHour));
+  const updateSky = () => sky.update(powers.hour ?? (previewHour === null ? undefined : Number(previewHour)));
+  window.addEventListener('skychange', updateSky);
   updateSky();
   setInterval(updateSky, 30000);
 
@@ -899,15 +901,22 @@ const animate = () => {
   const delta = Math.min(clock.getDelta(), 0.05);
 
   // Stairs and floors: stand on the highest surface the player can step up to
-  verticalVelocity -= GAME_CONFIG.gravity * delta;
-  player.position.y += verticalVelocity * delta;
-  groundY = groundHeightAt(campus ? campus.walkSurfaces : [], player.position.x, player.position.z, player.position.y, 0.6 * WORLD_SCALE);
-  if (player.position.y <= groundY || (verticalVelocity <= 0 && player.position.y - groundY < 0.5 * WORLD_SCALE)) {
-    player.position.y = groundY;
+  if (powers.flying) {
+    player.position.y = Math.max(0, player.position.y + lift() * 14 * delta);
+    groundY = player.position.y;
     verticalVelocity = 0;
-    isOnGround = true;
-  } else {
     isOnGround = false;
+  } else {
+    verticalVelocity -= GAME_CONFIG.gravity * delta;
+    player.position.y += verticalVelocity * delta;
+    groundY = groundHeightAt(campus ? campus.walkSurfaces : [], player.position.x, player.position.z, player.position.y, 0.6 * WORLD_SCALE);
+    if (player.position.y <= groundY || (verticalVelocity <= 0 && player.position.y - groundY < 0.5 * WORLD_SCALE)) {
+      player.position.y = groundY;
+      verticalVelocity = 0;
+      isOnGround = true;
+    } else {
+      isOnGround = false;
+    }
   }
   // A jump must not count as going to another floor, so the floor only changes while standing
   const level = isOnGround ? levelForHeight(currentLevel, player.position.y, FLOOR_UP_Y) : currentLevel;
@@ -971,7 +980,10 @@ const animate = () => {
       if (Math.abs(angleDiff) < 0.01) player.rotation.y = targetAngle;
 
       const moveSpeed = isSprinting ? GAME_CONFIG.moveSpeed * GAME_CONFIG.sprintMultiplier : GAME_CONFIG.moveSpeed;
-      const moved = moveWithCollision(player.position, dir.x * moveSpeed * delta, dir.z * moveSpeed * delta);
+      // A flying admin passes over and through everything, at double speed
+      const moved = powers.flying
+        ? !!player.position.addScaledVector(dir, moveSpeed * 2 * delta)
+        : moveWithCollision(player.position, dir.x * moveSpeed * delta, dir.z * moveSpeed * delta);
 
       if (moved) {
         playAnimation('Walk');
