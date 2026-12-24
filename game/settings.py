@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 
 from pathlib import Path
 import mimetypes
+import os
 
 mimetypes.add_type("application/javascript", ".js", True)
 
@@ -23,12 +24,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-hoyo0l7-5#m#wg$4cu(gcl=oo_j8y!zxm6kncm5o7!th1vfm+!'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'local-development-only')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# DEBUG stays on for your computer. Set DEBUG=0 on the server.
+DEBUG = os.environ.get('DEBUG', '1') == '1'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.onrender.com']
+
+# Websites allowed to open a multiplayer connection
+ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS', '*').split(',')
 
 
 # Application definition

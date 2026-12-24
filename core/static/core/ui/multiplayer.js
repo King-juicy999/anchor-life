@@ -1,0 +1,133 @@
+// Other students on campus: connects to the server, draws them and runs the chat box.
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+
+const CSS = `
+#chat { position: fixed; top: 36px; right: 12px; width: min(260px, 55vw); z-index: 600; font-size: 13px; color: #fff; }
+#chat div, #chat p { background: rgba(13,27,42,0.75); padding: 3px 8px; overflow-wrap: anywhere; }
+#chat input { width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; }
+#offline-indicator { display: none !important; }
+`;
+
+function askName() {
+  let name = '';
+  try { name = localStorage.getItem('name') || ''; } catch { /* storage is blocked */ }
+  name ||= prompt('Your name on campus')?.trim().slice(0, 20) || `Student ${Math.floor(Math.random() * 900) + 100}`;
+  try { localStorage.setItem('name', name); } catch { /* storage is blocked */ }
+  return name;
+}
+
+function nameTag(THREE, name) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 48 });
+  const ctx = canvas.getContext('2d');
+  Object.assign(ctx, { font: 'bold 28px sans-serif', textAlign: 'center', fillStyle: '#fff', strokeStyle: '#000', lineWidth: 5 });
+  ctx.strokeText(name, 128, 34);
+  ctx.fillText(name, 128, 34);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas) }));
+  sprite.scale.set(2.6, 0.5, 1);
+  sprite.position.y = 2.5;
+  return sprite;
+}
+
+export function createMultiplayer(THREE, scene, player, actions, url) {
+  const name = askName();
+  const others = new Map();
+  // Copied once, before anything changes how your own character looks
+  const template = clone(player);
+  let socket;
+  let wait = 0;
+  let sent = '';
+
+  document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
+  document.body.insertAdjacentHTML('beforeend', '<div id="chat"><div></div><section></section><input maxlength="200" placeholder="Press Enter to chat"></div>');
+  const [status, log, input] = document.querySelector('#chat').children;
+
+  const showCount = () => { status.textContent = `${others.size + 1} online`; };
+  const send = data => socket.readyState === WebSocket.OPEN && socket.send(JSON.stringify(data));
+  const state = () => {
+    const { x, y, z } = player.position;
+    return { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), r: +player.rotation.y.toFixed(2) };
+  };
+
+  function add(id, info) {
+    const body = clone(template);
+    body.traverse(part => { if (part.isMesh) part.material = part.material.clone(); });
+    body.position.set(info.x, info.y, info.z);
+    body.add(nameTag(THREE, info.name));
+    scene.add(body);
+    const mixer = new THREE.AnimationMixer(body);
+    const moves = {};
+    for (const key of ['Idle', 'Walk']) if (actions[key]) moves[key] = mixer.clipAction(actions[key].getClip()).play();
+    others.set(id, { body, mixer, moves, target: info });
+  }
+
+  function remove(id) {
+    scene.remove(others.get(id)?.body);
+    others.delete(id);
+  }
+
+  function say(who, text) {
+    const line = document.createElement('p');
+    line.textContent = `${who}: ${text}`;
+    log.append(line);
+    if (log.children.length > 6) log.firstChild.remove();
+    setTimeout(() => line.remove(), 20000);
+  }
+
+  function connect() {
+    status.textContent = 'Connecting, this can take a minute';
+    socket = new WebSocket(url);
+    socket.onopen = () => { send({ type: 'join', name, ...state() }); sent = ''; };
+    socket.onmessage = ({ data }) => {
+      const message = JSON.parse(data);
+      if (message.type === 'welcome') Object.entries(message.players).forEach(([id, info]) => add(id, info));
+      if (message.type === 'join') add(message.id, message);
+      if (message.type === 'leave') remove(message.id);
+      if (message.type === 'move' && others.has(message.id)) Object.assign(others.get(message.id).target, message);
+      if (message.type === 'chat') say(message.name, message.text);
+      showCount();
+    };
+    // Lost internet or a sleeping server: clear the campus and try again
+    socket.onclose = () => {
+      [...others.keys()].forEach(remove);
+      status.textContent = 'Offline, trying again';
+      setTimeout(connect, 3000);
+    };
+  }
+
+  // Typing must not move the player
+  input.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key !== 'Enter') return;
+    if (input.value.trim()) send({ type: 'chat', text: input.value });
+    input.value = '';
+    input.blur();
+  });
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || document.activeElement === input) return;
+    document.exitPointerLock?.();
+    input.focus();
+  });
+
+  connect();
+
+  return {
+    update(dt) {
+      // Your position goes out ten times a second, and only when it changes
+      wait += dt;
+      const now = JSON.stringify(state());
+      if (wait >= 0.1 && now !== sent && send({ type: 'move', ...state() })) {
+        sent = now;
+        wait = 0;
+      }
+      for (const { body, mixer, moves, target } of others.values()) {
+        const goal = new THREE.Vector3(target.x, target.y, target.z);
+        const walking = body.position.distanceTo(goal) > 0.1;
+        body.position.lerp(goal, Math.min(1, dt * 10));
+        body.rotation.y = target.r;
+        moves.Walk?.setEffectiveWeight(walking ? 1 : 0);
+        moves.Idle?.setEffectiveWeight(walking ? 0 : 1);
+        mixer.update(dt);
+      }
+    }
+  };
+}

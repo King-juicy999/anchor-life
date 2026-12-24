@@ -16,10 +16,12 @@ import { createSportsPlay, createPoser } from './sportsPlay.js';
 import { createSportsHelp } from './sportsHelp.js';
 import { createSeating } from './seating.js';
 import { startDemo } from './demo.js';
+import { createMultiplayer } from './multiplayer.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
 let player = null;
+let multiplayer = null;
 let mixer = null;
 let actions = {};
 let scene = null;
@@ -547,6 +549,8 @@ const init = async () => {
 
   renderer.compile(scene, camera);
   animate();
+  // Asked after the first frame, so the campus is already on screen behind the name box
+  setTimeout(() => { multiplayer = createMultiplayer(THREE, scene, player, actions, GAME_CONFIG.multiplayerUrl); }, 600);
 };
 
 const loadPlayerData = async () => {
@@ -1033,6 +1037,7 @@ const animate = () => {
     playAnimation('Idle');
   }
 
+  multiplayer?.update(delta, player);
   poser?.restore();
   if (mixer) mixer.update(delta);
 

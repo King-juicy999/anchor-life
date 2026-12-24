@@ -5,6 +5,11 @@ export const CAMPUS_PERIMETER = 330;
 
 // Game configuration - single source of truth for 3D settings
 export const GAME_CONFIG = {
+  // Multiplayer server: your own computer while developing, Render when live
+  multiplayerUrl: ['localhost', '127.0.0.1'].includes(globalThis.location?.hostname)
+    ? `ws://${globalThis.location.hostname}:8000/ws/world/`
+    : 'wss://anchor-life-server.onrender.com/ws/world/',
+
   // Player model
   player: {
     modelPath: '/static/core/models/player.glb',

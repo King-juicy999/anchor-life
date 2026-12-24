@@ -1,7 +1,7 @@
-from django.urls import re_path
+from django.urls import path
+
 from . import consumers
 
 websocket_urlpatterns = [
-    re_path(r'ws/world/(?P<player_id>\w+)/$', consumers.WorldConsumer.as_asgi()),
-    re_path(r'ws/trade/(?P<player_id>\w+)/$', consumers.TradeConsumer.as_asgi()),
+    path('ws/world/', consumers.CampusConsumer.as_asgi()),
 ]
