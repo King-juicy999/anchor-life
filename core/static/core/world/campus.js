@@ -7,6 +7,7 @@ import { buildHostels } from './areas/hostels.js';
 import { buildGate } from './areas/gate.js';
 import { buildOthers } from './areas/others.js';
 import { buildSports } from './areas/sports.js';
+import { buildBackYard } from './areas/backYard.js';
 import { CAMPUS_DATA } from '../data/campusData.js';
 import { CAMPUS_WIDTH, WORLD_SCALE } from '../ui/config.js';
 
@@ -30,17 +31,18 @@ export function buildCampus(THREE, scene) {
   const others = buildOthers(THREE, kit, CAMPUS_DATA);
 
   const sports = buildSports(THREE, kit);
+  const backYard = buildBackYard(THREE, kit);
 
-  world.add(faculty.group, hostels.group, gate.group, others.group, sports.group);
+  world.add(faculty.group, hostels.group, gate.group, others.group, sports.group, backYard.group);
 
   world.scale.setScalar(WORLD_SCALE);
 
   // Everything outside the faculty stands on the ground, so it never blocks anyone on an upper floor
   const onGround = list => list.map(c => ({ ...c, level: c.level ?? 0 }));
-  colliders.push(...faculty.colliders, ...onGround([...hostels.colliders, ...gate.colliders, ...others.colliders, ...sports.colliders]));
+  colliders.push(...faculty.colliders, ...onGround([...hostels.colliders, ...gate.colliders, ...others.colliders, ...sports.colliders, ...backYard.colliders]));
 
   const allLandmarks = [];
-  for (const l of [faculty.landmarks, hostels.landmarks, gate.landmarks, others.landmarks, sports.landmarks]) {
+  for (const l of [faculty.landmarks, hostels.landmarks, gate.landmarks, others.landmarks, sports.landmarks, backYard.landmarks]) {
     if (Array.isArray(l)) allLandmarks.push(...l);
     else if (l) allLandmarks.push(...Object.entries(l).map(([name, p]) => ({ name, ...p })));
   }
@@ -74,7 +76,8 @@ export function buildCampus(THREE, scene) {
     moveLights: z => faculty.moveLights?.(z / WORLD_SCALE),
     doors: [...(faculty.doors || []).map(scaleDoor), ...sports.doors.map(scaleDoor), ...hostels.doors.map(scaleDoor)],
     // Where ceilings are, so the camera stays below them while the player is indoors
-    seats: sports.seats.map(p => ({ ...p, x: p.x * WORLD_SCALE, y: p.y * WORLD_SCALE, z: p.z * WORLD_SCALE })),
+    atms: backYard.atms.map(a => ({ ...a, x: a.x * WORLD_SCALE, z: a.z * WORLD_SCALE })),
+    seats: [...sports.seats, ...backYard.seats].map(p => ({ ...p, x: p.x * WORLD_SCALE, y: p.y * WORLD_SCALE, z: p.z * WORLD_SCALE })),
     walkSurfaces: [...(faculty.surfaces || []), ...sports.surfaces].map(s => ({
       ...s,
       minX: s.minX * WORLD_SCALE, maxX: s.maxX * WORLD_SCALE, minZ: s.minZ * WORLD_SCALE, maxZ: s.maxZ * WORLD_SCALE,

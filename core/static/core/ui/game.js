@@ -15,6 +15,7 @@ import { createPickupSequence, createDoorSequence } from './pickupSequence.js';
 import { createSportsPlay, createPoser } from './sportsPlay.js';
 import { createSportsHelp } from './sportsHelp.js';
 import { createSeating } from './seating.js';
+import { createAtm } from './atm.js';
 import { startDemo } from './demo.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createMenu } from './menu.js';
@@ -84,7 +85,7 @@ const handleInteraction = () => {
   const target = interactionSystem.getCurrentTarget();
   if (!target) return;
 
-  if (target.type === 'campus_door' || target.type === 'seat') {
+  if (target.type === 'campus_door' || target.type === 'seat' || target.type === 'atm') {
     if (pickupSequenceInstance?.isActive()) return { type: 'already_active' };
     return interactionSystem.interact('player');
   }
@@ -470,6 +471,22 @@ const init = async () => {
       onInteract: (actor) => {
         seating.sit(seat, player);
         return { type: 'sit', actorId: actor.id, targetId: `seat_${i}`, data: {}, time: Date.now() };
+      }
+    });
+  });
+
+  // Cash machines: walk up to one and press F
+  const atm = createAtm();
+  (campusResult.atms || []).forEach(({ id, x, z }) => {
+    interactionSystem.registerInteractable(id, {
+      type: 'atm',
+      position: { x, z },
+      interactionRadius: 1.8,
+      cone: 180,
+      getPrompt: () => 'Press F to use the ATM',
+      onInteract: (actor) => {
+        atm.open();
+        return { type: 'atm', actorId: actor.id, targetId: id, data: {}, time: Date.now() };
       }
     });
   });

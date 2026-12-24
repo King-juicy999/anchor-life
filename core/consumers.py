@@ -8,7 +8,7 @@ from uuid import uuid4
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.conf import settings
 
-from . import match
+from . import bank, match
 
 ROOM = 'campus'
 MAX_PLAYERS = 50
@@ -74,6 +74,9 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             p = data.get('p')
             if isinstance(p, list) and len(p) == 3 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in p):
                 await self.share({'type': 'ball', 'p': p, 'held': bool(data.get('held'))})
+        elif kind == 'bank':
+            device = seats[self.pid][1] or self.pid
+            await self.send_json({'type': 'bank', **bank.atm(device, players[self.pid]['name'], data)})
         elif kind == 'admin':
             await self.login(str(data.get('key', '')))
         elif kind in ('kick', 'ban', 'unban') and self.admin:

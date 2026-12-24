@@ -104,6 +104,7 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
         say('Game', message.ok ? 'You are an admin. Type /help' : 'Wrong admin key');
       }
       if (message.type === 'notice') say('Game', message.text);
+      if (message.type === 'bank') window.dispatchEvent(new CustomEvent('bank', { detail: message }));
       if (message.type === 'removed') {
         banned = message.banned;
         say('Game', banned ? 'You have been banned' : 'You were removed');

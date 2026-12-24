@@ -1,6 +1,6 @@
 # Anchor Life handoff (24 December 2026)
 
-Latest commit when written: 5122db3, Group identical meshes to reduce lag
+Latest commit when written: 85cb9e2, then the Back of Fac yard and ATM (waiting for the owner to push)
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
@@ -14,20 +14,16 @@ Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-
 ## Built
 Grey interlocking paving, game menus with saved name, colours and last spot, multiplayer with chat and name tags, admin (name plus key) with /fly /time /xray /kick /ban /unban, basketball solo, practice and matches, football, hostel entrance (no inside yet), Law Faculty and Block B (ground plus two), mesh batching against lag (world/batch.js).
 
-## Next: Back of Fac
-Plan: docs/back-of-fac-grid.png. Columns A to G start at x = -120, rows 1 to 10 at z = -20, each square is 20 m (gate at +z).
-Keep the main wall: gate at the front centre, walls spread from it, curves only at the back. Everything is small.
+## Back of Fac (built 24 December, owner is testing)
+world/areas/backYard.js holds every position. Keep things close together: the school is small. This overrides the exact grid squares.
 
-| Square | What goes there |
-| --- | --- |
-| A9, B9 | Zenith Bank and vault with ATMs, small, on the wall, facing the seating |
-| A8 | Generator that powers the bank |
-| A7 | Metal bench with one cover overhead, against the wall |
-| Middle of B6, B7, C7 | 3 tables in a close triangle: one left, one right, one in front |
+Built: Zenith Bank and vault on the gate side wall with two ATMs facing the seating, generator set into the wall right beside the bank, three black tiled tables with shade trees and four benches each, covered metal bench on the west wall. Every bench uses the existing seating system.
 
-Each table: square, black tiles, shade tree in the middle, 4 long black tiled benches around it.
+ATM: screen in ui/atm.js, all rules in core/bank.py, over the multiplayer socket. Own game PIN, three wrong tries block the card for 5 minutes, N20,000 per withdrawal, N100,000 a day, transfers by 10 digit account number, no fees (everyone banks with Zenith). bank.pay() is the function for payments.
 
-Also at the back: a single storey shop building that sells at the front and the back, with a narrow walkway between it and the wall where the sellers stay. Its square is not yet given. Another side of campus has the same benches and tables; location not yet given.
+Before real payments: accounts are in memory, so a server restart or sleep resets them, and clearing browser storage gives a fresh N50,000. Needs a database and real player accounts.
+
+Not built: the shop (grid square not yet given). Another side of campus has the same benches and tables; location not yet given.
 
 ## Later
 Heat and thirst for students, Park of Life (not yet described), third faculty floor, Block B insides, bigger hostel with a low wall between its wings (waiting for photos), accounts with a database, permanent bans, fouls and free throws.
