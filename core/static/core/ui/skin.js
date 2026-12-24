@@ -1,28 +1,23 @@
-// Character colours: pick them, keep them, and paint any character with them.
-const PARTS = { SkinTone: 'Skin', CapAndHair: 'Cap', LagosTealShirt: 'Shirt', DenimTrousers: 'Trousers', StreetSneakers: 'Shoes' };
-const START = { SkinTone: '#b9936f', CapAndHair: '#f3ca45', LagosTealShirt: '#45c4b3', DenimTrousers: '#68809e', StreetSneakers: '#f5f3ec' };
+// Character colours: what can be changed, the choices, and saving them on this device.
+export const PARTS = {
+  SkinTone: ['Skin', ['#f1c9a5', '#d2a077', '#b9936f', '#8d5a3b', '#5c3a26']],
+  CapAndHair: ['Cap', ['#f3ca45', '#16254a', '#c0392b', '#1c1c1c', '#f5f3ec']],
+  LagosTealShirt: ['Shirt', ['#45c4b3', '#16254a', '#c0392b', '#f5f3ec', '#7b4fb3']],
+  DenimTrousers: ['Trousers', ['#68809e', '#1c1c1c', '#8a7a55', '#16254a', '#f5f3ec']],
+  StreetSneakers: ['Shoes', ['#f5f3ec', '#1c1c1c', '#c0392b', '#f3ca45', '#45c4b3']]
+};
+
+export function loadLook() {
+  try { return JSON.parse(localStorage.getItem('look')) || {}; } catch { return {}; }
+}
+
+export function saveLook(look) {
+  try { localStorage.setItem('look', JSON.stringify(look)); } catch { /* storage is blocked */ }
+  window.dispatchEvent(new CustomEvent('lookchange', { detail: look }));
+}
 
 export function paint(body, look = {}) {
   body.traverse(part => {
     if (part.isMesh && look[part.material.name]) part.material.color.set(look[part.material.name]);
   });
-}
-
-export function createSkinPicker(onChange) {
-  let look = {};
-  try { look = JSON.parse(localStorage.getItem('look')) || {}; } catch { /* nothing saved */ }
-
-  const panel = document.createElement('details');
-  panel.style.cssText = 'position:fixed;left:12px;top:110px;z-index:600;padding:6px 10px;border-radius:6px;background:rgba(13,27,42,0.8);color:#fff;font-size:13px';
-  panel.innerHTML = '<summary style="cursor:pointer;font-weight:600;color:#f8d24e">Customize character</summary>' + Object.entries(PARTS)
-    .map(([part, label]) => `<label style="display:flex;justify-content:space-between;gap:12px">${label}<input type="color" name="${part}" value="${look[part] || START[part]}"></label>`)
-    .join('');
-  panel.addEventListener('input', e => {
-    look[e.target.name] = e.target.value;
-    try { localStorage.setItem('look', JSON.stringify(look)); } catch { /* storage is blocked */ }
-    onChange(look);
-  });
-  document.body.append(panel);
-  onChange(look);
-  return look;
 }

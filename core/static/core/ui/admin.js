@@ -25,7 +25,7 @@ export function runCommand(text, { scene, send, say }) {
 
   if (command === 'admin') {
     try { localStorage.setItem('adminKey', value); } catch { /* storage is blocked */ }
-    return send({ type: 'admin', key: value });
+    return location.reload();
   }
   if (!powers.admin) return tell('Admins only');
 

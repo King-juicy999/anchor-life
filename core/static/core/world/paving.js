@@ -1,21 +1,25 @@
-// Interlocking paving stones, painted once on a canvas and tiled over any flat surface.
-const TILE = 2; // campus metres covered by one copy of the pattern
+// Grey interlocking stones. They are placed by world position, so joints line up from one slab to the next.
+const TILE = 3; // world units covered by one copy of the pattern
 
 function paintStones() {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = canvas.height = 256;
   const ctx = canvas.getContext('2d');
-  const shades = ['#b9b4aa', '#aea99f', '#c2bdb2', '#b3aea4'];
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = '#77736b';
+  const greys = ['#8c939b', '#858c94', '#929aa2', '#89909a'];
+  // The bump repeats twice per stone, so a row shifted by half a stone still fits exactly
+  const half = [[0, 0], [8, 0], [12, 6], [20, 6], [24, 0]];
+  const bump = [...half, ...half.map(([x, y]) => [x + 32, y]), [64, 0]];
+  ctx.strokeStyle = '#565c63';
+  ctx.lineWidth = 3;
   for (let row = -1; row <= 8; row++) {
-    const y = row * 16;
-    for (let x = -32; x < 128; x += 32) {
-      ctx.fillStyle = (row + 8) % 8 === 3 ? '#a86f5a' : shades[(((x / 32 + row * 3) % 4) + 4) % 4];
+    for (let col = -1; col <= 4; col++) {
+      const x = col * 64 + (row % 2 ? 32 : 0);
+      const y = row * 32;
+      // Every stone has the same raised middle, which is what locks one row into the next
+      const edge = top => bump.map(([dx, dy]) => [x + dx, top + dy]);
+      ctx.fillStyle = greys[(col + row * 3 + 8) % 4];
       ctx.beginPath();
-      ctx.moveTo(x, y + 3);
-      for (let i = 1; i <= 4; i++) ctx.lineTo(x + i * 8, y + (i % 2 ? -3 : 3));
-      for (let i = 4; i >= 0; i--) ctx.lineTo(x + i * 8, y + 16 + (i % 2 ? -3 : 3));
+      [...edge(y), ...edge(y + 32).reverse()].forEach(([px, py]) => ctx.lineTo(px, py));
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -24,15 +28,19 @@ function paintStones() {
   return canvas;
 }
 
-let stones = null;
+let paving = null;
 
-export function pavingMaterial(THREE, width, depth, tint = '#ffffff') {
-  if (typeof document === 'undefined') return new THREE.MeshLambertMaterial({ color: '#b5b0a6' });
-  stones ??= paintStones();
-  const map = new THREE.CanvasTexture(stones);
+export function pavingMaterial(THREE) {
+  if (paving) return paving;
+  if (typeof document === 'undefined') return (paving = new THREE.MeshLambertMaterial({ color: '#8c939b' }));
+  const map = new THREE.CanvasTexture(paintStones());
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(width / TILE, depth / TILE);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
-  return new THREE.MeshLambertMaterial({ map, color: tint });
+  map.anisotropy = 16;
+  paving = new THREE.MeshLambertMaterial({ map });
+  paving.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>',
+      `#include <uv_vertex>\n  vMapUv = (modelMatrix * vec4(position, 1.0)).xz / ${TILE.toFixed(1)};`);
+  };
+  return paving;
 }

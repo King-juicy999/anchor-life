@@ -49,11 +49,18 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             if device in banned:
                 return await self.removed({'banned': True})
             seats[self.pid] = (self.channel_name, device)
-            players[self.pid] = {'name': str(data.get('name') or 'Student')[:20], 'x': 0, 'y': 0, 'z': 0, 'r': 0}
+            name = str(data.get('name') or 'Student').strip()[:20]
+            self.admin = is_owner(name, str(data.get('key', '')))
+            # The owner's name is reserved for whoever holds the owner key
+            if not self.admin and name.lower() == settings.ADMIN_NAME.lower():
+                name = 'Student'
+            players[self.pid] = {'name': name, 'x': 0, 'y': 0, 'z': 0, 'r': 0}
             players[self.pid].update(position(data), look=colours(data.get('look')))
             await self.send_json({'type': 'welcome', 'you': self.pid, 'match': match.view(), 'players': {k: v for k, v in players.items() if k != self.pid}})
             await self.channel_layer.group_add(ROOM, self.channel_name)
             await self.share({'type': 'join', **players[self.pid]})
+            if self.admin:
+                await self.send_json({'type': 'admin', 'ok': True})
         elif self.pid not in players:
             return
         elif kind == 'court' and match.join(self.pid, data.get('team'), str(data.get('mode'))):
@@ -90,8 +97,7 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             await self.share_match()
 
     async def login(self, key):
-        secret = settings.ADMIN_KEY
-        self.admin = bool(secret) and hmac.compare_digest(key.encode(), secret.encode())
+        self.admin = is_owner(players[self.pid]['name'], key)
         await self.send_json({'type': 'admin', 'ok': self.admin})
         self.tries += not self.admin
         if self.tries >= 5:
@@ -129,3 +135,8 @@ def colours(look):
     if not isinstance(look, dict):
         return {}
     return {str(k)[:30]: v for k, v in list(look.items())[:5] if isinstance(v, str) and re.fullmatch('#[0-9a-fA-F]{6}', v)}
+
+
+def is_owner(name, key):
+    secret, owner = settings.ADMIN_KEY, settings.ADMIN_NAME
+    return bool(secret and owner) and name.lower() == owner.lower() and hmac.compare_digest(key.encode(), secret.encode())

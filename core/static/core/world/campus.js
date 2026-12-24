@@ -17,7 +17,7 @@ export function buildCampus(THREE, scene) {
   scene.add(world);
 
   const groundGeo = new THREE.PlaneGeometry(CAMPUS_WIDTH, CAMPUS_WIDTH);
-  const groundMat = pavingMaterial(THREE, CAMPUS_WIDTH, CAMPUS_WIDTH);
+  const groundMat = pavingMaterial(THREE);
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;

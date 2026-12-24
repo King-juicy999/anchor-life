@@ -17,6 +17,7 @@ import { createSportsHelp } from './sportsHelp.js';
 import { createSeating } from './seating.js';
 import { startDemo } from './demo.js';
 import { createMultiplayer } from './multiplayer.js';
+import { createMenu } from './menu.js';
 import { createBasketball } from './basketball.js';
 import { powers, lift } from './admin.js';
 
@@ -554,8 +555,7 @@ const init = async () => {
 
   renderer.compile(scene, camera);
   animate();
-  // Asked after the first frame, so the campus is already on screen behind the name box
-  setTimeout(() => { multiplayer = createMultiplayer(THREE, scene, player, actions, GAME_CONFIG.multiplayerUrl); }, 600);
+  createMenu({ player, onStart: () => { multiplayer = createMultiplayer(THREE, scene, player, actions, GAME_CONFIG.multiplayerUrl); } });
 };
 
 const loadPlayerData = async () => {

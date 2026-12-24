@@ -37,6 +37,7 @@ ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS', '*').split(',')
 
 # Set this on the server only. With no key, nobody can be an admin.
 ADMIN_KEY = os.environ.get('ADMIN_KEY', '')
+ADMIN_NAME = os.environ.get('ADMIN_NAME', '')
 
 # Application definition
 

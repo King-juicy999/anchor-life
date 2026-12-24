@@ -1,22 +1,14 @@
 // Other students on campus: connects to the server, draws them and runs the chat box.
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { powers, runCommand } from './admin.js';
-import { createSkinPicker, paint } from './skin.js';
+import { loadLook, paint } from './skin.js';
 
 const CSS = `
 #chat { position: fixed; top: 36px; right: 12px; width: min(260px, 55vw); z-index: 600; font-size: 13px; color: #fff; }
 #chat div, #chat p { background: rgba(13,27,42,0.75); padding: 3px 8px; overflow-wrap: anywhere; }
 #chat input { width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; }
-#offline-indicator { display: none !important; }
+#offline-indicator, #save-indicator { display: none !important; }
 `;
-
-function askName() {
-  let name = '';
-  try { name = localStorage.getItem('name') || ''; } catch { /* storage is blocked */ }
-  name ||= prompt('Your name on campus')?.trim().slice(0, 20) || `Student ${Math.floor(Math.random() * 900) + 100}`;
-  try { localStorage.setItem('name', name); } catch { /* storage is blocked */ }
-  return name;
-}
 
 function stored(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -42,7 +34,7 @@ function nameTag(THREE, name) {
 }
 
 export function createMultiplayer(THREE, scene, player, actions, url) {
-  const name = askName();
+  const name = stored('name');
   const others = new Map();
   // Copied once, before anything changes how your own character looks
   const template = clone(player);
@@ -63,9 +55,10 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
     return { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), r: +player.rotation.y.toFixed(2) };
   };
 
-  const look = createSkinPicker(chosen => {
-    paint(player, chosen);
-    if (socket) send({ type: 'look', look: chosen });
+  let look = loadLook();
+  window.addEventListener('lookchange', e => {
+    look = e.detail;
+    if (socket) send({ type: 'look', look });
   });
 
   function add(id, info) {
@@ -97,7 +90,7 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
   function connect() {
     status.textContent = 'Connecting, this can take a minute';
     socket = new WebSocket(url);
-    socket.onopen = () => { send({ type: 'join', name, device, look, ...state() }); sent = ''; powers.admin = false; };
+    socket.onopen = () => { send({ type: 'join', name, device, look, key: stored('adminKey'), ...state() }); sent = ''; powers.admin = false; };
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data);
       if (message.type === 'welcome') Object.entries(message.players).forEach(([id, info]) => add(id, info));
@@ -106,7 +99,6 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
       if (message.type === 'move' && others.has(message.id)) Object.assign(others.get(message.id).target, message);
       if (message.type === 'chat') say(message.name, message.text);
       if (message.type === 'look' && others.has(message.id)) paint(others.get(message.id).body, message.look);
-      if (message.type === 'welcome' && stored('adminKey')) send({ type: 'admin', key: stored('adminKey') });
       if (message.type === 'admin') {
         powers.admin = message.ok;
         say('Game', message.ok ? 'You are an admin. Type /help' : 'Wrong admin key');

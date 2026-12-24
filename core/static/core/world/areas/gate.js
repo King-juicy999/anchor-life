@@ -48,7 +48,7 @@ export function buildGate(THREE, kit, data) {
   const plazaDepth = plazaZMax - plazaZMin;
 
   const plazaGeo = new THREE.BoxGeometry(plazaWidth, 0.1, plazaDepth);
-  const plazaMesh = new THREE.Mesh(plazaGeo, pavingMaterial(THREE, plazaWidth, plazaDepth, '#e8d9c0'));
+  const plazaMesh = new THREE.Mesh(plazaGeo, pavingMaterial(THREE));
   plazaMesh.castShadow = true;
   plazaMesh.receiveShadow = true;
   plazaMesh.position.set((plazaXMin + plazaXMax) / 2, 0.05, (plazaZMin + plazaZMax) / 2);
@@ -56,7 +56,7 @@ export function buildGate(THREE, kit, data) {
 
   // A paved path runs east from the plaza to the lane road, so people walk from the road to the door
   const pathGeo = new THREE.BoxGeometry(4.2, 0.1, 4);
-  const pathMesh = new THREE.Mesh(pathGeo, pavingMaterial(THREE, 4.2, 4, '#e8d9c0'));
+  const pathMesh = new THREE.Mesh(pathGeo, pavingMaterial(THREE));
   pathMesh.receiveShadow = true;
   pathMesh.position.set(plazaXMax + 2.1 - 0.2, 0.05, 142);
   group.add(pathMesh);
@@ -188,7 +188,7 @@ export function buildGate(THREE, kit, data) {
             const midZ = (z1 + z2) / 2;
 
             const roadGeo = new THREE.BoxGeometry(dist, 0.1, roadWidth);
-            const roadMesh = new THREE.Mesh(roadGeo, pavingMaterial(THREE, dist, roadWidth, '#cfcac0'));
+            const roadMesh = new THREE.Mesh(roadGeo, pavingMaterial(THREE));
             roadMesh.castShadow = false;
             roadMesh.receiveShadow = true;
 

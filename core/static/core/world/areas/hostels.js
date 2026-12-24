@@ -168,7 +168,7 @@ export function buildHostels(THREE, kit, data) {
       mesh.receiveShadow = true;
       group.add(mesh);
     };
-    strip(0, 3, 0.04, pavingMaterial(THREE, doorU - u0, 3, '#e8d9c0'));
+    strip(0, 3, 0.04, pavingMaterial(THREE));
     for (const side of [-2.6, 2.6]) strip(side, 2, 0.05, kit.material('#2f8f3a'));
 
     const [lx, lz] = at(u0 - 2, gate);

@@ -29,18 +29,19 @@ class CampusTests(SimpleTestCase):
         self.assertEqual((await ada.receive_json_from())['type'], 'leave')
         await ada.disconnect()
 
-    @override_settings(ADMIN_KEY='open-sesame')
+    @override_settings(ADMIN_KEY='open-sesame', ADMIN_NAME='Boss')
     def test_only_an_admin_can_ban(self):
         async_to_sync(self.moderate)()
 
-    async def join(self, name, device):
+    async def join(self, name, device, key=''):
         socket = WebsocketCommunicator(application, '/ws/world/')
         await socket.connect()
-        await socket.send_json_to({'type': 'join', 'name': name, 'device': device, 'look': {'SkinTone': 'red'}})
+        await socket.send_json_to({'type': 'join', 'name': name, 'device': device, 'key': key, 'look': {'SkinTone': 'red'}})
         return socket, await socket.receive_json_from()
 
     async def moderate(self):
-        boss, _ = await self.join('Boss', 'a')
+        boss, _ = await self.join('Boss', 'a', 'open-sesame')
+        self.assertTrue((await boss.receive_json_from())['ok'])
         troll, welcome = await self.join('Troll', 'b')
         self.assertNotIn('device', str(welcome))
         await boss.receive_json_from()
@@ -49,8 +50,6 @@ class CampusTests(SimpleTestCase):
         await troll.send_json_to({'type': 'admin', 'key': 'guess'})
         self.assertFalse((await troll.receive_json_from())['ok'])
 
-        await boss.send_json_to({'type': 'admin', 'key': 'open-sesame'})
-        self.assertTrue((await boss.receive_json_from())['ok'])
         await boss.send_json_to({'type': 'ban', 'name': 'troll'})
         self.assertTrue((await troll.receive_json_from())['banned'])
         await troll.disconnect()
@@ -82,3 +81,16 @@ class CampusTests(SimpleTestCase):
         await home.disconnect()
         self.assertIsNone(await self.latest(away))
         await away.disconnect()
+
+    @override_settings(ADMIN_KEY='open-sesame', ADMIN_NAME='Boss')
+    def test_the_owner_name_is_reserved(self):
+        async_to_sync(self.impersonate)()
+
+    async def impersonate(self):
+        first, _ = await self.join('First', 'x')
+        fake, _ = await self.join('boss', 'y')
+        self.assertEqual((await first.receive_json_from())['name'], 'Student')
+        await fake.send_json_to({'type': 'admin', 'key': 'open-sesame'})
+        self.assertFalse((await fake.receive_json_from())['ok'])
+        await first.disconnect()
+        await fake.disconnect()

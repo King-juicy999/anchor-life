@@ -534,7 +534,7 @@ export function createKit(THREE) {
   function addBox(group, colliders, { x, y, z, width, height, depth, color, rotationY = 0, solid = true }) {
     const geo = new THREE.BoxGeometry(width, height, depth);
     // Anything in the walkway colour is laid with paving stones
-    const skin = color === '#d4c0a1' ? pavingMaterial(THREE, width, depth, '#e8d9c0') : material(color);
+    const skin = color === '#d4c0a1' ? pavingMaterial(THREE) : material(color);
     const mesh = new THREE.Mesh(geo, skin);
     mesh.castShadow = true;
     mesh.position.set(x, y, z);
