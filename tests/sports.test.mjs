@@ -15,7 +15,7 @@ const report = (ok, message) => {
   if (ok) passed++; else failed++;
 };
 
-report(COURT.maxX - COURT.minX === 28 && COURT.maxZ - COURT.minZ === 15, 'basketball court is 28 by 15 and lies flat like the pitch');
+report(Math.abs(COURT.maxX - COURT.minX - 28 * 1.2) < 0.01 && COURT.maxZ - COURT.minZ === 15 * 1.2, 'basketball court is 33.6 by 18 and lies flat like the pitch');
 report(PITCH.maxX - PITCH.minX === 105 && PITCH.maxZ - PITCH.minZ === 68, 'football pitch is 105 by 68');
 
 const onSports = b => {
@@ -31,11 +31,12 @@ const walk = (x1, z1, x2, z2, solids) => {
   return true;
 };
 const gateZ = campus.doors.find(d => d.id === 'court_front_gate').z / S;
+report(!walk(130, 160, 130, 140, campus.colliders), 'the net divides the court side from the pitch');
 const half = CAMPUS_WIDTH / 2;
 const insideWorld = [PITCH.maxX, PITCH.maxZ, 210, 182].every(v => v * S < half - 5);
 
 report(insideWorld, 'the sports area and the moved wall are inside the game world');
-report(walk(42, gateZ, 104, gateZ, campus.colliders) && walk(104, gateZ, 104, 120, campus.colliders), 'with the gates open a player walks from the avenue through the court to the pitch');
+report(walk(42, gateZ, 109.6, gateZ, campus.colliders) && walk(109.6, gateZ, 109.6, 120, campus.colliders), 'with the gates open a player walks from the avenue through the court to the pitch');
 report(!walk(60, 170, 80, 170, campus.colliders), 'the net stops a player anywhere else');
 report(walk(57, 117, 156, 117, campus.colliders), 'the pitch is open from goal to goal');
 report(campus.doors.filter(d => d.id.startsWith('court_')).length === 2, 'the court has a front gate and a back gate');

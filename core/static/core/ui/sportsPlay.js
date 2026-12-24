@@ -2,7 +2,7 @@
 // Nothing is aimed or timed for the player: the ball goes where they face, as hard as they play it.
 // Positions are in game units (campus metres times WORLD_SCALE).
 import { WORLD_SCALE as S } from './config.js';
-import { COURT, CAGE, PITCH } from '../world/areas/sports.js';
+import { COURT, CAGE, PITCH, COURT_SCALE as K } from '../world/areas/sports.js';
 
 const GRAVITY = 9.8 * S;
 const RIM_Y = 3.05 * S;
@@ -30,7 +30,7 @@ const court = scaled(COURT);
 const cage = scaled(CAGE);
 const pitch = scaled(PITCH);
 const HOOPS = [[court.minX, 1], [court.maxX, -1]].map(([line, into]) =>
-  ({ x: line + into * 1.575 * S, z: middle(court).z, board: line + into * 1.2 * S, into }));
+  ({ x: line + into * 1.575 * K * S, z: middle(court).z, board: line + into * 1.2 * K * S, into }));
 const GOALS = [[pitch.minX, 1], [pitch.maxX, -1]].map(([x, into]) => ({ x, z: middle(pitch).z, into }));
 
 export const SPORTS = {
@@ -199,9 +199,9 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     throwBall(ball, (tx - ball.pos.x) / flight,
       (RIM_Y - ball.pos.y + 0.5 * GRAVITY * flight * flight) / flight,
       (tz - ball.pos.z) / flight);
-    const corner = Math.abs(p.z - hoop.z) > 6.6 * S;
+    const corner = Math.abs(p.z - hoop.z) > 6.6 * K * S;
     // A badly timed shot comes off the glass too hard to drop
-    ball.shot = { points: corner || Math.hypot(hoop.x - p.x, hoop.z - p.z) > 6.75 * S ? 3 : 2, hard: Math.abs(timing) > 0.5 * S };
+    ball.shot = { points: corner || Math.hypot(hoop.x - p.x, hoop.z - p.z) > 6.75 * K * S ? 3 : 2, hard: Math.abs(timing) > 0.5 * S };
     ball.dead = (p.x - hoop.board) * hoop.into < 0;       // shot from behind the backboard
   };
 

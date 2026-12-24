@@ -3,7 +3,7 @@
 // the east wall at z = 142. Inside there are two double height halls (the lobby at the front and
 // a hall at the far end), each with two dog leg stairways, and between them a long corridor with
 // eight rooms on each floor: offices on the ground floor, classrooms and lecture halls above.
-import { buildHall, FLOOR_UP } from './lawHalls.js';
+import { buildHall, FLOOR_UP, FLOOR_2 } from './lawHalls.js';
 
 export const LAW_FLOOR_PLAN = {
   minX: -49, maxX: 22, minZ: 132, maxZ: 152,
@@ -12,7 +12,8 @@ export const LAW_FLOOR_PLAN = {
   lobbyWestX: 17.7,
   partitionsX: [-29.1, -13.5, 2.1],
   ceilingY: 4.5,
-  lobbyCeilingY: 9
+  lobbyCeilingY: 9,
+  topCeilingY: 13.5
 };
 
 const roomWidth = 15.6;
@@ -63,7 +64,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
   // level says which floor the collision boxes belong to, so ground floor furniture does not
   // block anyone walking on the first floor.
   function floorBuilder(yBase, level, rooms) {
-    const wallH = (yBase === 0 ? H : LH - yBase);
+    const wallH = (yBase === 0 ? H : yBase === FLOOR_UP ? LH - yBase : P.topCeilingY - yBase);
     const tag = c => { c.level = level; return c; };
     const box = (x, y, z, width, height, depth, color, solid = true) => {
       kit.addBox(group, null, { x, y: yBase + y, z, width, height, depth, color, solid: false });
@@ -112,6 +113,8 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
   };
   const ground = floorBuilder(0, 0, groundRooms);
   const upper = floorBuilder(FLOOR_UP, 1, upperRooms);
+  // The second floor has its walls and doorways. Its rooms stay empty until they are described.
+  const top = floorBuilder(FLOOR_2, 2, upperRooms);
 
   ground.box((P.minX + P.maxX) / 2, 0.03, midZ, P.maxX - P.minX - 0.3, 0.06, depthZ - 0.3, '#a9a38f', false);
   tiled('#8c846f', '#b5ad97', 2, P.maxX - roomsEast - 0.3, depthZ - 0.3, 0.08, 0.04, (roomsEast + P.maxX) / 2, midZ);
@@ -132,26 +135,28 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
   // The slab between the floors (ceiling of the ground rooms, floor of the first floor rooms)
   const slabX = (P.roomsMinX + roomsEast) / 2;
   ground.box(slabX, H + 0.1, midZ, roomsEast - P.roomsMinX, 0.2, depthZ, '#b4ae9c', false);
-  // The first floor ceiling runs over the rooms and both halls
-  ground.box((P.minX + P.maxX) / 2, LH + 0.1, midZ, P.maxX - P.minX, 0.2, depthZ, '#fbf9f2', false);
+  // The second floor slab over the rooms (the halls draw their own, around the stairs) and the top ceiling
+  ground.box(slabX, LH + 0.1, midZ, roomsEast - P.roomsMinX, 0.2, depthZ, '#b4ae9c', false);
+  tiled('#d6d2c4', '#c3bfb0', 1.5, roomsEast - P.roomsMinX - 0.3, P.corridor.maxZ - P.corridor.minZ, FLOOR_2 + 0.02, 0.04, (P.roomsMinX + roomsEast) / 2, midZ);
+  ground.box((P.minX + P.maxX) / 2, P.topCeilingY + 0.1, midZ, P.maxX - P.minX, 0.2, depthZ, '#fbf9f2', false);
 
   // ---------- Outer wall colliders (every floor) ----------
-  const wall = (x, z, width, depth) => colliders.push({ x, z, width, depth, height: LH + FLOOR_UP, level: 'all' });
+  const wall = (x, z, width, depth) => colliders.push({ x, z, width, depth, height: P.topCeilingY, level: 'all' });
   wall((P.minX + P.maxX) / 2, P.minZ, P.maxX - P.minX, 0.6);
   wall((P.minX + P.maxX) / 2, P.maxZ, P.maxX - P.minX, 0.6);
   // The end walls are solid on the ground floor (apart from the entrance) and open onto the
   // balconies upstairs, leaving only a short stub at each corner
-  const groundWall = (x, z, depth) => colliders.push({ x, z, width: 0.6, depth, height: LH + FLOOR_UP, level: 0 });
+  const groundWall = (x, z, depth) => colliders.push({ x, z, width: 0.6, depth, height: P.topCeilingY, level: 0 });
   groundWall(P.minX, midZ, depthZ);
   groundWall(P.maxX, (P.minZ + 140.4) / 2, 140.4 - P.minZ);
   groundWall(P.maxX, (143.6 + P.maxZ) / 2, P.maxZ - 143.6);
   for (const x of [P.minX, P.maxX]) {
-    for (const z of [P.minZ + 0.75, P.maxZ - 0.75]) colliders.push({ x, z, width: 0.6, depth: 1.5, height: LH + FLOOR_UP, level: 1 });
+    for (const z of [P.minZ + 0.75, P.maxZ - 0.75]) for (const level of [1, 2]) colliders.push({ x, z, width: 0.6, depth: 1.5, height: P.topCeilingY, level });
   }
 
   // ---------- Walls on both floors ----------
   const corridorWidth = P.corridor.maxZ - P.corridor.minZ;
-  for (const [fb, rooms] of [[ground, groundRooms], [upper, upperRooms]]) {
+  for (const [fb, rooms] of [[ground, groundRooms], [upper, upperRooms], [top, upperRooms]]) {
     const doorwaysFor = north => rooms.filter(r => r.north === north).map(r => [r.cx, 3.2]);
     fb.wallAlongX(P.corridor.minZ, P.roomsMinX, roomsEast, doorwaysFor(true));
     fb.wallAlongX(P.corridor.maxZ, P.roomsMinX, roomsEast, doorwaysFor(false));
@@ -164,7 +169,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
     fb.wallAlongZ(P.roomsMinX, P.minZ, P.maxZ, [[midZ, corridorWidth]], fb.wallH, 4.2);
     // Signs above the doorways
     const signY = (fb === upper ? FLOOR_UP : 0) + 4.1;
-    for (const r of rooms) {
+    for (const r of fb === top ? [] : rooms) {
       kit.addSign(group, {
         text: r.name, x: r.cx, y: signY, z: r.north ? P.corridor.minZ + 0.2 : P.corridor.maxZ - 0.2,
         faces: r.north ? '+z' : '-z', width: 3, background: '#1d2a4d', color: '#ffffff'
@@ -173,11 +178,14 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
   }
 
   // ---------- Upstairs doors from the two halls into the faculty corridor ----------
-  const doors = [[roomsEast, 1, 'law_upper_front_door'], [P.roomsMinX, -1, 'law_upper_back_door']].map(([x, nx, id]) => {
-    // The posts of the frame, so nobody squeezes past beside the leaves
-    for (const side of [-2, 2]) colliders.push({ x, z: midZ + side, width: T, depth: 0.5, height: FLOOR_UP + 4.2, level: 1 });
-    return kit.addDoor(group, { id, x, z: midZ, nx, nz: 0, angle: Math.PI / 2, width: 3.5, height: 4.2, base: FLOOR_UP, level: 1, glass: true });
-  });
+  const doors = [];
+  for (const [level, base, name] of [[1, FLOOR_UP, 'upper'], [2, FLOOR_2, 'top']]) {
+    for (const [x, nx, end] of [[roomsEast, 1, 'front'], [P.roomsMinX, -1, 'back']]) {
+      // The posts of the frame, so nobody squeezes past beside the leaves
+      for (const side of [-2, 2]) colliders.push({ x, z: midZ + side, width: T, depth: 0.5, height: base + 4.2, level });
+      doors.push(kit.addDoor(group, { id: `law_${name}_${end}_door`, x, z: midZ, nx, nz: 0, angle: Math.PI / 2, width: 3.5, height: 4.2, base, level, glass: true }));
+    }
+  }
 
   // ---------- Furniture ----------
   const wood = '#8b5a2b';
@@ -262,6 +270,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
   }
   // The first floor of the rooms and corridor
   surfaces.push({ minX: P.roomsMinX, maxX: roomsEast, minZ: P.minZ, maxZ: P.maxZ, y: FLOOR_UP });
+  surfaces.push({ minX: P.roomsMinX, maxX: roomsEast, minZ: P.minZ, maxZ: P.maxZ, y: FLOOR_2 });
 
   // ---------- Lamps and lights ----------
   const addLamp = (x, y, z, w = 1.6, d = 0.5) => {
@@ -270,12 +279,11 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
     group.add(mesh);
   };
   for (const [x, z] of [[19.9, 142], [-46.9, 142]]) addLamp(x, LH - 0.05, z, 2, 1);
-  for (const yBase of [0, FLOOR_UP]) {
-    const top = yBase === 0 ? H : LH;
-    for (let x = -41; x <= 15; x += 7) addLamp(x, top - 0.05, midZ);
+  for (const [yBase, ceiling] of [[0, H], [FLOOR_UP, LH], [FLOOR_2, P.topCeilingY]]) {
+    for (let x = -41; x <= 15; x += 7) addLamp(x, ceiling - 0.05, midZ);
     for (const r of groundRooms) {
       const z = r.north ? 136 : 148;
-      addLamp(r.cx - 2.5, top - 0.05, z); addLamp(r.cx + 2.5, top - 0.05, z);
+      addLamp(r.cx - 2.5, ceiling - 0.05, z); addLamp(r.cx + 2.5, ceiling - 0.05, z);
     }
   }
   const addLight = (x, y, z, intensity, distance) => {
@@ -299,7 +307,8 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
     zones: [
       ...hallZones,
       { level: 0, bounds: { minX: P.roomsMinX, maxX: roomsEast, minZ: P.minZ, maxZ: P.maxZ }, ceilingY: H },
-      { level: 1, bounds: { minX: P.minX, maxX: P.maxX, minZ: P.minZ, maxZ: P.maxZ }, ceilingY: LH }
+      { level: 1, bounds: { minX: P.minX, maxX: P.maxX, minZ: P.minZ, maxZ: P.maxZ }, ceilingY: LH },
+      { level: 2, bounds: { minX: P.minX, maxX: P.maxX, minZ: P.minZ, maxZ: P.maxZ }, ceilingY: P.topCeilingY }
     ],
     landmarks: [{ name: 'Law Faculty Lobby', x: 20, z: 142 }]
   };

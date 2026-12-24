@@ -39,7 +39,7 @@ const hold = (g, kind, seconds) => {
 };
 
 // Basketball: a free throw range shot at the east ring
-const hoopX = (COURT.maxX - 1.575) * S;
+const hoopX = (COURT.maxX - 1.575 * 1.2) * S;
 const range = hoopX - 4 * S;
 const shoot = (seconds, way = east) => {
   const g = newGame();

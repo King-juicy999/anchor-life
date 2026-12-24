@@ -5,6 +5,9 @@
 // u is how far in from the outer wall (front door wall or end wall), v is how far from the side wall.
 export const FLOOR_UP = 4.7;
 export const FLOOR_MID = 2.35;
+export const FLOOR_2 = 9.2;
+// Each staircase climbs one storey: the floor it starts on and the floor it reaches
+const STOREYS = [[0, FLOOR_UP], [FLOOR_UP, FLOOR_2]];
 
 const FLIGHT1 = [0.3, 2.1];
 const FLIGHT2 = [2.2, 4.1];
@@ -53,41 +56,46 @@ export function buildHall(THREE, kit, group, hall, plan) {
     }
   };
 
-  // ---- The two flights, solid down to the floor ----
-  const ramp = (lane, vStart, yStart, vEnd, yEnd) => surfaces.push({
-    ...rect(lane[0], lane[1], LANDING, BOTTOM), axis: 'z', x0: Z(vStart), y0: yStart, x1: Z(vEnd), y1: yEnd
-  });
-  ramp(FLIGHT1, BOTTOM, 0, LANDING, FLOOR_MID);
-  ramp(FLIGHT2, LANDING, FLOOR_MID, BOTTOM, FLOOR_UP);
-  const run = (BOTTOM - LANDING) / STEPS;
-  for (let i = 0; i < STEPS; i++) {
-    const rise = FLOOR_MID * (i + 0.5) / STEPS;
-    draw(rect(...FLIGHT1, BOTTOM - (i + 1) * run, BOTTOM - i * run), 0, rise, stone);
-    // Upper flight and landing are thick slabs, so no pillar stands under them
-    draw(rect(...FLIGHT2, LANDING + i * run, LANDING + (i + 1) * run), FLOOR_MID + rise - 0.5, FLOOR_MID + rise, stone);
-  }
-  const landing = rect(FLIGHT1[0], FLIGHT2[1], 0, LANDING);
-  surfaces.push({ ...landing, y: FLOOR_MID });
-  draw(landing, FLOOR_MID - 0.5, FLOOR_MID, stone);
-
-  // Stair sides. The first flight is against the outer wall and the second against the inner wall.
   const mid = (FLIGHT1[1] + FLIGHT2[0]) / 2;
   block(rect(mid - 0.05, mid + 0.05, LANDING, BOTTOM), 'all');
-  rail([mid, BOTTOM, 0], [mid, LANDING, FLOOR_MID]);
-  rail([mid, LANDING, FLOOR_MID], [mid, BOTTOM, FLOOR_UP]);
+  for (const [level, [base, top]] of STOREYS.entries()) {
+    const half = (base + top) / 2;
+    // ---- The two flights, solid down to the floor ----
+    const ramp = (lane, vStart, yStart, vEnd, yEnd) => surfaces.push({
+      ...rect(lane[0], lane[1], LANDING, BOTTOM), axis: 'z', x0: Z(vStart), y0: yStart, x1: Z(vEnd), y1: yEnd
+    });
+    ramp(FLIGHT1, BOTTOM, base, LANDING, half);
+    ramp(FLIGHT2, LANDING, half, BOTTOM, top);
+    const run = (BOTTOM - LANDING) / STEPS;
+    for (let i = 0; i < STEPS; i++) {
+      const rise = (half - base) * (i + 0.5) / STEPS;
+      // Only the lowest flight is solid to the ground, so nothing hangs into the storey below
+      draw(rect(...FLIGHT1, BOTTOM - (i + 1) * run, BOTTOM - i * run), base ? base + rise - 0.5 : 0, base + rise, stone);
+      // Upper flight and landing are thick slabs, so no pillar stands under them
+      draw(rect(...FLIGHT2, LANDING + i * run, LANDING + (i + 1) * run), half + rise - 0.5, half + rise, stone);
+    }
+    const landing = rect(FLIGHT1[0], FLIGHT2[1], 0, LANDING);
+    surfaces.push({ ...landing, y: half });
+    draw(landing, half - 0.5, half, stone);
 
-  // ---- First floor: covered everywhere except where the upper flight comes up ----
-  for (const r of [rect(0, FLIGHT2[0], 0, depth), rect(FLIGHT2[0], innerU, BOTTOM, depth)]) {
-    surfaces.push({ ...r, y: FLOOR_UP });
-    draw(r, FLOOR_UP - 0.3, FLOOR_UP, slab);
+    // Stair sides. The first flight is against the outer wall and the second against the inner wall.
+    rail([mid, BOTTOM, base], [mid, LANDING, half]);
+    rail([mid, LANDING, half], [mid, BOTTOM, top]);
+
+    // ---- First floor: covered everywhere except where the upper flight comes up ----
+    for (const r of [rect(0, FLIGHT2[0], 0, depth), rect(FLIGHT2[0], innerU, BOTTOM, depth)]) {
+      surfaces.push({ ...r, y: top });
+      draw(r, top - 0.3, top, slab);
+    }
+    // Unseen edge of the stair opening, so nobody drops through it
+    block(rect(FLIGHT2[0] - 0.05, FLIGHT2[0] + 0.05, level + 1 === STOREYS.length ? 0 : LANDING, BOTTOM), level + 1);
   }
-  // Unseen edge of the stair opening, so nobody drops through it
-  block(rect(FLIGHT2[0] - 0.05, FLIGHT2[0] + 0.05, 0, BOTTOM), 1);
 
   // Ground floor ceilings: high only under the opening. The first match is used.
   const zones = [
     { level: 0, bounds: rect(FLIGHT2[0], innerU, 0, BOTTOM), ceilingY: plan.lobbyCeilingY },
-    { level: 0, bounds: rect(0, innerU, 0, depth), ceilingY: plan.ceilingY }
+    { level: 0, bounds: rect(0, innerU, 0, depth), ceilingY: plan.ceilingY },
+    { level: 1, bounds: rect(FLIGHT2[0], innerU, 0, BOTTOM), ceilingY: plan.topCeilingY }
   ];
 
   return { colliders, surfaces, zones };

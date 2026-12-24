@@ -2,12 +2,14 @@
 // the gate, then the football pitch, then the Boys' Hostel.
 // Real sizes in unscaled campus metres (FIBA court 28 x 15, FIFA pitch 105 x 68).
 
-export const COURT = { minX: 72, maxX: 100, minZ: 161, maxZ: 176 }; // the painted lines, lying west to east
-export const CAGE = { minX: 70, maxX: 102, minZ: 159, maxZ: 178, height: 7, gateWidth: 2.4, gateHeight: 2.8 };
+// The court is drawn larger than FIBA size so it feels right next to the players
+export const COURT_SCALE = 1.2;
+export const COURT = { minX: 72, maxX: 105.6, minZ: 157, maxZ: 175 }; // the painted lines, lying west to east
+export const CAGE = { minX: 70, maxX: 107.6, minZ: 154, maxZ: 178, height: 7, gateWidth: 2.4, gateHeight: 2.8 };
 export const PITCH = { minX: 54, maxX: 159, minZ: 83, maxZ: 151 };
 // The seating behind the court (covered) and along the pitch (open tiers)
-export const COVERED = { minX: 105.5, maxX: 111.5, minZ: 155, maxZ: 178, roof: 3 };
-export const STANDS = { minX: 111.5, maxX: 156, minZ: 155, maxZ: 163 };
+export const COVERED = { minX: 111, maxX: 117, minZ: 155, maxZ: 178, roof: 3 };
+export const STANDS = { minX: 117, maxX: 156, minZ: 155, maxZ: 163 };
 
 export function buildSports(THREE, kit) {
   const group = new THREE.Group();
@@ -69,37 +71,38 @@ export function buildSports(THREE, kit) {
 
   // ---- Basketball court ----
   const C = COURT;
+  const K = COURT_SCALE;
   const cx = (C.minX + C.maxX) / 2;
   const cz = (C.minZ + C.maxZ) / 2;
   slab(CAGE.minX, CAGE.maxX, CAGE.minZ, CAGE.maxZ, 0.05, '#3f8f7a');
   slab(C.minX, C.maxX, C.minZ, C.maxZ, 0.07, '#c4773f');
   rect(C.minX, C.maxX, C.minZ, C.maxZ, 0.12);
   line(cx, C.minZ, cx, C.maxZ, 0.12);
-  arc(cx, cz, 1.8, 0, Math.PI * 2, 0.1);
+  arc(cx, cz, 1.8 * K, 0, Math.PI * 2, 0.1);
 
   for (const [baseline, into] of [[C.minX, 1], [C.maxX, -1]]) {
     const x = d => baseline + into * d;
     const facing = into > 0 ? 0 : Math.PI;
-    rect(Math.min(baseline, x(5.8)), Math.max(baseline, x(5.8)), cz - 2.45, cz + 2.45, 0.1);
-    arc(x(5.8), cz, 1.8, facing - Math.PI / 2, facing + Math.PI / 2, 0.1);
+    rect(Math.min(baseline, x(5.8 * K)), Math.max(baseline, x(5.8 * K)), cz - 2.45 * K, cz + 2.45 * K, 0.1);
+    arc(x(5.8 * K), cz, 1.8 * K, facing - Math.PI / 2, facing + Math.PI / 2, 0.1);
     const sweep = Math.asin(6.6 / 6.75);
-    arc(x(1.575), cz, 6.75, facing - sweep, facing + sweep, 0.1);
-    for (const side of [-6.6, 6.6]) line(baseline, cz + side, x(1.575 + 6.75 * Math.cos(sweep)), cz + side, 0.1);
-    arc(x(1.575), cz, 1.25, facing - Math.PI / 2, facing + Math.PI / 2, 0.08);
+    arc(x(1.575 * K), cz, 6.75 * K, facing - sweep, facing + sweep, 0.1);
+    for (const side of [-6.6 * K, 6.6 * K]) line(baseline, cz + side, x((1.575 + 6.75 * Math.cos(sweep)) * K), cz + side, 0.1);
+    arc(x(1.575 * K), cz, 1.25 * K, facing - Math.PI / 2, facing + Math.PI / 2, 0.08);
 
     // Hoop: post behind the baseline, arm, backboard, rim and net
     box(x(-0.9), 1.75, cz, 0.3, 3.5, 0.3, post);
-    box(x(0.15), 3.35, cz, 2.1, 0.16, 0.16, post);
-    box(x(1.2), 3.42, cz, 0.08, 1.05, 1.8, white);
-    box(x(1.25), 3.27, cz, 0.02, 0.45, 0.6, '#c0392b');
-    box(x(1.265), 3.27, cz, 0.02, 0.34, 0.48, white);
+    box(x(1.2 * K - 1.05), 3.35, cz, 2.1, 0.16, 0.16, post);
+    box(x(1.2 * K), 3.42, cz, 0.08, 1.05, 1.8, white);
+    box(x(1.2 * K + 0.05), 3.27, cz, 0.02, 0.45, 0.6, '#c0392b');
+    box(x(1.2 * K + 0.065), 3.27, cz, 0.02, 0.34, 0.48, white);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.03, 6, 20), kit.material('#e8641e'));
     rim.rotation.x = Math.PI / 2;
-    rim.position.set(x(1.575), 3.05, cz);
+    rim.position.set(x(1.575 * K), 3.05, cz);
     group.add(rim);
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.14, 0.4, 10, 2, true),
       new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true }));
-    cord.position.set(x(1.575), 2.83, cz);
+    cord.position.set(x(1.575 * K), 2.83, cz);
     group.add(cord);
     block(x(-0.9), cz, 0.3, 0.3, 3.5);
   }
@@ -124,6 +127,10 @@ export function buildSports(THREE, kit) {
   };
 
   fence(minX, minZ, maxX, minZ);
+  // The same net runs on past the court, with one opening where the path goes to the pitch
+  fence(PITCH.minX, minZ, minX, minZ);
+  fence(maxX, minZ, maxX + 0.5, minZ);
+  fence(maxX + 4.5, minZ, PITCH.maxX, minZ);
   fence(minX, maxZ, maxX, maxZ);
   for (const [x, out, id] of [[minX, -1, 'court_front_gate'], [maxX, 1, 'court_back_gate']]) {
     fence(x, minZ, x, gateMin);

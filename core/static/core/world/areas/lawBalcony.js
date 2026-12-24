@@ -2,13 +2,13 @@
 // panels around a wide opening, white curved ledges and a silver railing. Each one is deep enough
 // for a small office on one side and a store on the other. The first floor can be walked on.
 // Unscaled campus metres. This is the balcony design for the whole university.
-import { FLOOR_UP } from './lawHalls.js';
+import { FLOOR_UP, FLOOR_2 } from './lawHalls.js';
 
 // out is the direction away from the building along x
 // Upstairs there is no door or wall between the stair hall and the balcony: they are one space
 const balcony = (x, out) => ({
   x, z: 142, out, width: 17,
-  open: { width: 16.7, base: FLOOR_UP, height: 4.15 }
+  open: { width: 16.7, base: FLOOR_UP, height: FLOOR_2 - FLOOR_UP + 4.15 }
 });
 export const BACK_BALCONY = balcony(-49, -1);
 export const FRONT_BALCONY = balcony(22, 1);
@@ -32,7 +32,7 @@ export function buildLawBalcony(THREE, kit, data, spec) {
 
   const depthAt = dz => SIDE_DEPTH + CURVE * (1 - (dz / half) ** 2);
   const front = (dz, extra = 0) => [wallX + out * (depthAt(dz) + extra), midZ + dz];
-  const floorY = f => (f === 1 ? FLOOR_UP : f * data.floorHeight + 0.2);
+  const floorY = f => (f === 1 ? FLOOR_UP : f === 2 ? FLOOR_2 : f * data.floorHeight + 0.2);
 
   // An upright box running from one [x, z] point to another
   const run = (a, b, y0, y1, thickness, color) => {
@@ -96,22 +96,24 @@ export function buildLawBalcony(THREE, kit, data, spec) {
   // Curved roof lip over the whole bay
   curvedSlab(data.floors * data.floorHeight + 0.7, 0.75, 0.4, grey);
 
-  // ---- Walking on the first floor balcony ----
-  const barrier = (x, z, w, d) => colliders.push({ x, z, width: w, depth: d, height: FLOOR_UP + 4, level: 1, noCamera: true });
-  for (let i = 0; i + 1 < STOPS.length; i++) {
-    const [ax, az] = front(STOPS[i]);
-    const [bx, bz] = front(STOPS[i + 1]);
-    barrier((ax + bx) / 2, (az + bz) / 2, Math.abs(bx - ax) + 0.2, bz - az);
-  }
-  for (const side of [-1, 1]) barrier(wallX + out * SIDE_DEPTH / 2, midZ + side * half, SIDE_DEPTH + 0.3, 0.3);
-
+  // ---- Walking on the first and second floor balconies ----
   const far = wallX + out * (SIDE_DEPTH + CURVE);
   const bounds = { minX: Math.min(wallX, far), maxX: Math.max(wallX, far), minZ: midZ - half, maxZ: midZ + half };
+  for (const level of [1, 2]) {
+    const barrier = (x, z, w, d) => colliders.push({ x, z, width: w, depth: d, height: floorY(level) + 4, level, noCamera: true });
+    for (let i = 0; i + 1 < STOPS.length; i++) {
+      const [ax, az] = front(STOPS[i]);
+      const [bx, bz] = front(STOPS[i + 1]);
+      barrier((ax + bx) / 2, (az + bz) / 2, Math.abs(bx - ax) + 0.2, bz - az);
+    }
+    for (const side of [-1, 1]) barrier(wallX + out * SIDE_DEPTH / 2, midZ + side * half, SIDE_DEPTH + 0.3, 0.3);
+  }
   return {
     group,
     colliders,
-    surfaces: [{ ...bounds, y: FLOOR_UP }],
+    surfaces: [1, 2].map(level => ({ ...bounds, y: floorY(level) })),
     zones: [
+      { level: 2, bounds, ceilingY: floorY(3) - SLAB },
       { level: 1, bounds, ceilingY: floorY(2) - SLAB },
       { level: 0, bounds, ceilingY: FLOOR_UP - SLAB }
     ]

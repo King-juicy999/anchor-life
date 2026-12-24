@@ -26,9 +26,12 @@ export function groundHeightAt(surfaces, x, z, y, stepUp) {
 // Which floor the player is on, with a dead zone so stairs do not flicker between floors
 // The switch happens a little above the half way landing, so the landing counts as the ground floor.
 export function levelForHeight(previousLevel, y, upstairsY) {
-  if (y > upstairsY * 0.6) return 1;
-  if (y < upstairsY * 0.56) return 0;
-  return previousLevel;
+  // Storeys are about upstairsY apart, so the same dead zone repeats on each one
+  for (const level of [2, 1]) {
+    if (y > upstairsY * (level - 0.4)) return level;
+    if (y > upstairsY * (level - 0.44)) return Math.max(previousLevel, level - 1);
+  }
+  return 0;
 }
 
 // Colliders can belong to one floor. No level (or 'all') means they apply on every floor.
