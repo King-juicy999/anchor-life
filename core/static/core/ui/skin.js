@@ -14,7 +14,7 @@ export function createSkinPicker(onChange) {
 
   const panel = document.createElement('details');
   panel.style.cssText = 'position:fixed;left:12px;top:110px;z-index:600;padding:6px 10px;border-radius:6px;background:rgba(13,27,42,0.8);color:#fff;font-size:13px';
-  panel.innerHTML = '<summary>My look</summary>' + Object.entries(PARTS)
+  panel.innerHTML = '<summary style="cursor:pointer;font-weight:600;color:#f8d24e">Customize character</summary>' + Object.entries(PARTS)
     .map(([part, label]) => `<label style="display:flex;justify-content:space-between;gap:12px">${label}<input type="color" name="${part}" value="${look[part] || START[part]}"></label>`)
     .join('');
   panel.addEventListener('input', e => {

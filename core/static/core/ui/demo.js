@@ -45,6 +45,6 @@ export function startDemo() {
 
   if (window.matchMedia('(pointer: coarse)').matches) {
     addPad('pad-move', [['▲', 'KeyW', '1 / 2'], ['◀', 'KeyA', '2 / 1'], ['▼', 'KeyS', '2 / 2'], ['▶', 'KeyD', '2 / 3']]);
-    addPad('pad-act', [['F', 'KeyF'], ['Jump', 'Space']]);
+    addPad('pad-act', [['Shoot', 'KeyR'], ['Pass', 'KeyT'], ['Steal', 'KeyV'], ['F', 'KeyF'], ['Jump', 'Space']]);
   }
 }

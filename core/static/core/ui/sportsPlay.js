@@ -94,6 +94,8 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
   let held = 0;          // seconds of possession, for the shot clock
   let moving = false;
   let sprinting = false;
+  let link = null;     // set during a team match, when the ball is shared
+  let practice = false;
 
   const clearBall = ball => Object.assign(ball, { held: false, shot: null, resetIn: 0, wait: 0, net: null, restart: null, outIn: 0, fromThrow: false, dead: false });
   Object.values(balls).forEach(clearBall);
@@ -334,7 +336,8 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
           const off = Math.hypot(ball.pos.x - hoop.x, ball.pos.z - hoop.z);
           if (off < RIM_R) {
             ball.vel.set(0, -2, 0);
-            if (ball.shot && !ball.dead) {
+            if (ball.shot && !ball.dead && (!link || link.attack === HOOPS.indexOf(hoop))) {
+              link?.scored(ball.shot.points);
               score.basketball += ball.shot.points;
               cheer(name, ball.shot.dunk ? 'Slam dunk! 2 points' : `Basket! ${ball.shot.points} points`);
               ball.shot = null;
@@ -483,6 +486,18 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
 
     for (const [name, ball] of Object.entries(balls)) {
       ball.wait = Math.max(0, ball.wait - dt);
+      // Someone else has the match ball: follow it, and claim it when it is loose beside you
+      if (name === 'basketball' && link && !link.owns) {
+        if (ball.held) { ball.held = false; drop(); }
+        if (!link.ball) continue;
+        ball.pos.set(...link.ball.p);
+        const beside = Math.hypot(ball.pos.x - p.x, ball.pos.z - p.z) < 1.1 && ball.pos.y - p.y < 1.9;
+        if (link.playing && here === name && beside && !link.ball.held && !ball.wait) {
+          link.take();
+          ball.wait = 0.5;
+        }
+        continue;
+      }
       if (ball.outIn) {
         ball.outIn -= dt;
         if (ball.outIn <= 0) {
@@ -503,7 +518,8 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
         held += dt;
         if (name === 'basketball') {
           const airborne = move?.name === 'dunk' || move?.name === 'layup';
-          if (!airborne && !inside(court, p, 0.2)) {
+          if (practice) held = 0;
+          else if (!airborne && !inside(court, p, 0.2)) {
             violation(name, 'Out of bounds', clamp(p.x, court.minX + 0.8, court.maxX - 0.8), clamp(p.z, court.minZ + 0.8, court.maxZ - 0.8));
           } else if (held > 24) {
             violation(name, 'Shot clock violation: 24 seconds');
@@ -523,7 +539,7 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
         ball.mesh.rotation.x += Math.hypot(ball.vel.x, ball.vel.z) * dt / SPORTS[name].radius;
       }
       // A loose basketball that lands on or past a line is out
-      if (name === 'basketball' && !ball.outIn && ball.pos.y <= SPORTS[name].radius + 1e-3 && !inside(court, ball.pos, 0.05)) {
+      if (name === 'basketball' && !practice && !ball.outIn && ball.pos.y <= SPORTS[name].radius + 1e-3 && !inside(court, ball.pos, 0.05)) {
         ball.outIn = 1.3;
         ball.restart = 'inbound';
         ball.spot = { x: clamp(ball.pos.x, court.minX + 0.8, court.maxX - 0.8), z: clamp(ball.pos.z, court.minZ + 0.8, court.maxZ - 0.8) };
@@ -565,6 +581,14 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
 
   return {
     balls, score, update, press, release, skill, status, reset,
+    set practice(on) { practice = on; },
+    join(match) { link = match; },
+    // You now control the match ball
+    grab() {
+      drop();
+      clearBall(balls.basketball);
+      balls.basketball.held = true;
+    },
     cancel() { charge = null; },
     get move() { return move; },
     get charge() { return charge; },

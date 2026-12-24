@@ -58,3 +58,27 @@ class CampusTests(SimpleTestCase):
         again, answer = await self.join('New name', 'b')
         self.assertEqual(answer, {'type': 'removed', 'banned': True})
         await boss.disconnect()
+
+    def test_a_one_on_one_match(self):
+        async_to_sync(self.play)()
+
+    async def latest(self, socket):
+        while (message := await socket.receive_json_from())['type'] != 'match':
+            pass
+        return message['match']
+
+    async def play(self):
+        home, first = await self.join('Home', 'h')
+        away, second = await self.join('Away', 'w')
+        await home.send_json_to({'type': 'court', 'team': 0, 'mode': '1v1'})
+        self.assertFalse((await self.latest(away))['live'])
+        await away.send_json_to({'type': 'court', 'team': 1})
+        self.assertEqual((await self.latest(away))['owner'], first['you'])
+        await away.send_json_to({'type': 'score', 'points': 3})  # not holding the ball
+        await away.send_json_to({'type': 'take'})
+        self.assertEqual((await self.latest(away))['score'], [0, 0])
+        await away.send_json_to({'type': 'score', 'points': 2})
+        self.assertEqual((await self.latest(away))['score'], [0, 2])
+        await home.disconnect()
+        self.assertIsNone(await self.latest(away))
+        await away.disconnect()

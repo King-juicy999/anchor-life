@@ -17,6 +17,7 @@ import { createSportsHelp } from './sportsHelp.js';
 import { createSeating } from './seating.js';
 import { startDemo } from './demo.js';
 import { createMultiplayer } from './multiplayer.js';
+import { createBasketball } from './basketball.js';
 import { powers, lift } from './admin.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
@@ -61,6 +62,7 @@ let gestureController = null;
 let doorSystem = null;
 const campusDoors = [];
 let sportsPlay = null;
+let basketball = null;
 let poser = null;
 let sportsBar = null;
 let sportsHelp = null;
@@ -398,6 +400,7 @@ const init = async () => {
   // Balls, scoring and playing poses for the court and the pitch
   sportsPlay = createSportsPlay(THREE, scene, { notify: setMessage });
   poser = createPoser(THREE, player);
+  basketball = createBasketball(sportsPlay, player, setMessage);
   sportsHelp = createSportsHelp();
   sportsBar = document.createElement('div');
   sportsBar.id = 'sports-bar';
@@ -1062,6 +1065,7 @@ const animate = () => {
       steer: steer.length() > 0 ? steer : null
     });
     seating.update(delta);
+    basketball.update(delta);
     poser.apply(seating.pose() || sportsPlay.pose());
     const status = sportsPlay.status();
     sportsBar.style.display = status ? 'block' : 'none';

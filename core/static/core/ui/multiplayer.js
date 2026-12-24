@@ -116,6 +116,7 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
         banned = message.banned;
         say('Game', banned ? 'You have been banned' : 'You were removed');
       }
+      if (['welcome', 'match', 'ball'].includes(message.type)) window.dispatchEvent(new CustomEvent('net', { detail: message }));
       showCount();
     };
     // Lost internet or a sleeping server: clear the campus and try again
@@ -143,6 +144,7 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
     input.focus();
   });
 
+  window.addEventListener('netsend', e => socket && send(e.detail));
   connect();
 
   return {

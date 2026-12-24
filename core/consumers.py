@@ -1,3 +1,4 @@
+import asyncio
 import hmac
 import json
 import math
@@ -6,6 +7,8 @@ from uuid import uuid4
 
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.conf import settings
+
+from . import match
 
 ROOM = 'campus'
 MAX_PLAYERS = 50
@@ -25,6 +28,8 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
 
     async def disconnect(self, code):
         seats.pop(self.pid, None)
+        if match.leave(self.pid):
+            await self.share_match()
         if players.pop(self.pid, None):
             await self.channel_layer.group_discard(ROOM, self.channel_name)
             await self.share({'type': 'leave'})
@@ -46,11 +51,22 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             seats[self.pid] = (self.channel_name, device)
             players[self.pid] = {'name': str(data.get('name') or 'Student')[:20], 'x': 0, 'y': 0, 'z': 0, 'r': 0}
             players[self.pid].update(position(data), look=colours(data.get('look')))
-            await self.send_json({'type': 'welcome', 'players': {k: v for k, v in players.items() if k != self.pid}})
+            await self.send_json({'type': 'welcome', 'you': self.pid, 'match': match.view(), 'players': {k: v for k, v in players.items() if k != self.pid}})
             await self.channel_layer.group_add(ROOM, self.channel_name)
             await self.share({'type': 'join', **players[self.pid]})
         elif self.pid not in players:
             return
+        elif kind == 'court' and match.join(self.pid, data.get('team'), str(data.get('mode'))):
+            await self.share_match()
+            self.final_whistle = asyncio.create_task(self.finish(match.current))
+        elif kind == 'court':
+            await self.share_match()
+        elif (kind == 'quit' and match.leave(self.pid)) or (kind == 'take' and match.take(self.pid)) or (kind == 'score' and match.score(self.pid, data.get('points'))):
+            await self.share_match()
+        elif kind == 'ball' and match.current and match.current['owner'] == self.pid:
+            p = data.get('p')
+            if isinstance(p, list) and len(p) == 3 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in p):
+                await self.share({'type': 'ball', 'p': p, 'held': bool(data.get('held'))})
         elif kind == 'admin':
             await self.login(str(data.get('key', '')))
         elif kind in ('kick', 'ban', 'unban') and self.admin:
@@ -63,6 +79,15 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             await self.share({'type': 'move', **position(data)})
         elif kind == 'chat' and (text := str(data.get('text', '')).strip()[:200]):
             await self.share({'type': 'chat', 'name': players[self.pid]['name'], 'text': text}, echo=True)
+
+    async def share_match(self):
+        await self.share({'type': 'match', 'match': match.view()}, echo=True)
+
+    async def finish(self, started):
+        await asyncio.sleep(match.LENGTH)
+        if match.current is started:
+            match.current = None
+            await self.share_match()
 
     async def login(self, key):
         secret = settings.ADMIN_KEY
