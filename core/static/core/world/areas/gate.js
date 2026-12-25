@@ -92,12 +92,8 @@ export function buildGate(THREE, kit, data) {
   };
 
   // Trees at the corners of the plaza, kept clear of the front balcony
-  for (const [x, z] of [[plazaXMin + 1, plazaZMin - 4.5], [plazaXMax - 1, plazaZMin - 1.5], [plazaXMin + 1, plazaZMax + 4.5], [plazaXMax - 1, plazaZMax + 1.5]]) addTree(x, z, 1.3);
+  for (const [x, z] of [[plazaXMin + 1, plazaZMin - 4.5], [plazaXMax - 1, plazaZMin - 1.5]]) addTree(x, z, 1.3);
 
-  // The entrance avenue: trees along the west wall only, so the court is in full view
-  for (let z = 156; z <= 176; z += 6) {
-    addTree(30.4, z, 1.3);
-  }
 
   const benchGeo = new THREE.BoxGeometry(1.2, 0.3, 0.4);
   const benchMesh1 = new THREE.Mesh(benchGeo, benchColor);
@@ -167,6 +163,25 @@ export function buildGate(THREE, kit, data) {
   disc(1.3, 0.4, teal);
   disc(0.95, 0.46, '#ffffff');
   disc(0.6, 0.52, navy);
+
+  // The security post stands beside the gate, facing the way in
+  const post = (x, y, z, width, height, depth, color, solid = false) =>
+    kit.addBox(group, colliders, { x, y, z, width, height, depth, color, solid });
+  post(27, 1.75, 169, 6, 3.5, 8, '#f4efe2', true);
+  post(27, 3.65, 169, 6.8, 0.3, 8.8, navy);
+  post(30.05, 1.2, 167, 0.12, 2.4, 1.4, navy);
+  post(30.05, 1.9, 171, 0.12, 1.2, 2.4, '#7fd0e8');
+  post(30.1, 1.9, 171, 0.12, 1.2, 0.12, navy);
+  kit.addSign(group, { text: 'SECURITY POST', x: 30.1, y: 3, z: 169, faces: '+x', width: 4 });
+
+  // Guards in uniform: two at the gate and one by the post door
+  for (const [x, z] of [[34.2, 178], [45.2, 178], [31, 165.5]]) {
+    for (const side of [-0.17, 0.17]) post(x + side, 0.4, z, 0.26, 0.8, 0.3, '#141416');
+    post(x, 1.15, z, 0.7, 0.7, 0.4, navy, true);
+    for (const side of [-0.46, 0.46]) post(x + side, 1.15, z, 0.2, 0.7, 0.3, navy);
+    post(x, 1.72, z, 0.44, 0.44, 0.44, '#6b4a32');
+    post(x, 2.02, z, 0.52, 0.16, 0.52, '#141416');
+  }
 
   const roadWidth = 4;
 
