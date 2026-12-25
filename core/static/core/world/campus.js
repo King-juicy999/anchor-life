@@ -74,7 +74,7 @@ export function buildCampus(THREE, scene) {
   return {
     spawnPoint, colliders: scaledColliders, landmarks: scaledLandmarks,
     moveLights: z => faculty.moveLights?.(z / WORLD_SCALE),
-    doors: [...(faculty.doors || []).map(scaleDoor), ...sports.doors.map(scaleDoor), ...hostels.doors.map(scaleDoor)],
+    doors: [...(faculty.doors || []).map(scaleDoor), ...sports.doors.map(scaleDoor), ...hostels.doors.map(scaleDoor), ...backYard.doors.map(scaleDoor)],
     // Where ceilings are, so the camera stays below them while the player is indoors
     atms: backYard.atms.map(a => ({ ...a, x: a.x * WORLD_SCALE, z: a.z * WORLD_SCALE })),
     seats: [...sports.seats, ...backYard.seats].map(p => ({ ...p, x: p.x * WORLD_SCALE, y: p.y * WORLD_SCALE, z: p.z * WORLD_SCALE })),

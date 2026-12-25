@@ -16,6 +16,9 @@ class AtmTests(SimpleTestCase):
         self.assertFalse(self.ask('ada', 'withdraw', amount=700)['ok'])
         self.assertEqual(self.ask('ada', 'withdraw', amount=20_000)['balance'], 30_000)
 
+    def test_fcmb_machine_charges_a_fee(self):
+        self.assertEqual(self.ask('ada', 'withdraw', amount=1_000, bank='fcmb')['balance'], 48_900)
+
     def test_three_wrong_pins_block_the_card(self):
         for _ in range(3):
             reply = self.ask('ada', 'balance', pin='0000')

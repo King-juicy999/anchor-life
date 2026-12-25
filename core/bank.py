@@ -8,6 +8,7 @@ PER_WITHDRAWAL = 20_000  # one ATM transaction
 PER_DAY = 100_000        # CBN daily ATM limit
 TRIES = 3
 LOCK = 300               # seconds a card stays blocked
+OTHER_BANK_FEE = 100     # CBN charge for a withdrawal at another bank's ATM
 LAGOS = timezone(timedelta(hours=1))
 accounts = {}            # one per device
 
@@ -41,7 +42,7 @@ def pay(sender, receiver, amount):
     return True
 
 
-def withdraw(a, amount):
+def withdraw(a, amount, fee=0):
     today = datetime.now(LAGOS).date()
     if a['day'] != today:
         a.update(day=today, drawn=0)
@@ -51,12 +52,12 @@ def withdraw(a, amount):
         return 'You can take at most ₦20,000 at a time'
     if a['drawn'] + amount > PER_DAY:
         return 'Daily withdrawal limit of ₦100,000 exceeded'
-    if amount > a['balance']:
+    if amount + fee > a['balance']:
         return 'Insufficient funds'
-    a['balance'] -= amount
+    a['balance'] -= amount + fee
     a['cash'] += amount
     a['drawn'] += amount
-    a['gift'] = max(0, a['gift'] - amount)
+    a['gift'] = max(0, a['gift'] - amount - fee)
 
 
 def atm(device, name, data):
@@ -92,7 +93,8 @@ def atm(device, name, data):
             return reply('Your PIN must be 4 digits')
         a['pin'] = new
     elif action == 'withdraw':
-        return reply(withdraw(a, data.get('amount')))
+        fee = OTHER_BANK_FEE if data.get('bank') == 'fcmb' else 0
+        return reply(withdraw(a, data.get('amount'), fee))
     elif action in ('lookup', 'transfer'):
         other = find(str(data.get('to', '')))
         if not other or other is a:

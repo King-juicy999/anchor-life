@@ -477,15 +477,15 @@ const init = async () => {
 
   // Cash machines: walk up to one and press F
   const atm = createAtm();
-  (campusResult.atms || []).forEach(({ id, x, z }) => {
+  (campusResult.atms || []).forEach(({ id, bank, x, z }) => {
     interactionSystem.registerInteractable(id, {
       type: 'atm',
       position: { x, z },
       interactionRadius: 1.8,
       cone: 180,
-      getPrompt: () => 'Press F to use the ATM',
+      getPrompt: () => `Press F to use the ${bank === 'fcmb' ? 'FCMB' : 'Zenith'} ATM`,
       onInteract: (actor) => {
-        atm.open();
+        atm.open(bank);
         return { type: 'atm', actorId: actor.id, targetId: id, data: {}, time: Date.now() };
       }
     });
@@ -521,7 +521,7 @@ const init = async () => {
       position: { x: handle.x, z: handle.z },
       interactionRadius: handle.width / 2 + 2.5,
       cone: 170,
-      getPrompt: () => (state.state === 'closed' || state.state === 'closing' ? 'Press F to open the door' : 'Press F to close the door'),
+      getPrompt: () => `Press F to ${state.state === 'closed' || state.state === 'closing' ? 'open' : 'close'} the ${handle.name || 'door'}`,
       canInteract: () => ({ ok: true, reason: null }),
       onInteract: (actor) => {
         state.toggle();
