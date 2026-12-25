@@ -4,8 +4,10 @@ import { WORLD_SCALE } from './config.js';
 const EXIT = 180.5; // nobody goes further than this toward the gate
 const SLOT = 20;    // seconds before a guard picks a new place
 const SPEED = 2.5;
+// Where the seated guards sit: x, z and the way they face. The woman at the window is second
+const POSTS = [[24, 176.9, 0], [30.6, 175.5, Math.PI / 2], [27.5, 176.9, 0], [49.8, 175, Math.PI / 2], [52.2, 175, -Math.PI / 2]];
 // Open ground inside the gate: any spot can be reached from any other in a straight line
-const SPOTS = [[34, 177], [45, 177], [39, 168], [33, 160], [46, 160], [40, 152], [32, 170], [49, 170]];
+const SPOTS = [[34, 177], [45, 177], [39, 168], [33, 160], [46, 160], [40, 152], [34, 166], [47, 170]];
 const QUESTIONS = ['Stop there. Where are you coming from?', 'Let me see your ID card.',
   'You are looking too fine today. Where are you going?', 'What is inside that load?', 'Why are you not in class?'];
 
@@ -16,35 +18,69 @@ export function createGuards(THREE, scene, notify) {
   group.scale.setScalar(WORLD_SCALE);
   scene.add(group);
 
-  const box = (parent, x, y, z, w, h, d, color) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+  const paint = color => new THREE.MeshLambertMaterial({ color });
+  const skin = paint('#6b4a32');
+  const shirt = paint('#1f5fd1');
+  const trousers = paint('#5b2a86');
+  const black = paint('#141416');
+  const add = (parent, geometry, material, x, y, z) => {
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
+    mesh.castShadow = true;
     parent.add(mesh);
+    return mesh;
+  };
+  const tube = (top, bottom, length) => new THREE.CylinderGeometry(top, bottom, length, 10);
+  const ball = radius => new THREE.SphereGeometry(radius, 14, 10);
+
+  // A limb bends in the middle, so knees and elbows work
+  const limb = (parent, x, y, radius, upper, lower, end) => {
+    const top = new THREE.Group();
+    top.position.set(x, y, 0);
+    parent.add(top);
+    add(top, tube(radius, radius * 0.85, 0.44), upper, 0, -0.22, 0);
+    const joint = new THREE.Group();
+    joint.position.y = -0.44;
+    top.add(joint);
+    add(joint, ball(radius * 0.85), upper, 0, 0, 0);
+    add(joint, tube(radius * 0.8, radius * 0.6, 0.42), lower, 0, -0.21, 0);
+    end(joint);
+    return { top, joint };
   };
 
   // Blue shirt, purple trousers. Every second guard is a woman, with her hair in a bun
   const guards = Array.from({ length: 8 }, (_, i) => {
     const body = new THREE.Group();
+    body.scale.setScalar(0.72);
     const woman = i % 2 === 1;
-    const legs = [-0.15, 0.15].map(x => {
-      const hip = new THREE.Group();
-      hip.position.set(x, 0.8, 0);
-      box(hip, 0, -0.4, 0, 0.24, 0.8, 0.28, '#5b2a86');
-      body.add(hip);
-      return hip;
-    });
-    box(body, 0, 1.15, 0, woman ? 0.56 : 0.68, 0.7, 0.36, '#1f5fd1');
-    for (const side of [-1, 1]) box(body, side * (woman ? 0.37 : 0.44), 1.15, 0, 0.18, 0.7, 0.26, '#1f5fd1');
-    box(body, 0, 1.72, 0, 0.42, 0.42, 0.42, '#6b4a32');
-    box(body, 0, 1.98, 0, 0.46, 0.12, 0.46, '#141416');
-    if (woman) box(body, 0, 1.85, -0.3, 0.24, 0.24, 0.2, '#141416');
+    const wide = woman ? 0.22 : 0.27;
+    add(body, tube(wide, woman ? 0.17 : 0.2, 0.62), shirt, 0, 1.25, 0).scale.z = 0.65;
+    add(body, tube(woman ? 0.18 : 0.2, woman ? 0.22 : 0.19, 0.2), trousers, 0, 0.88, 0).scale.z = 0.7;
+    add(body, tube(0.075, 0.085, 0.14), skin, 0, 1.62, 0);
+    add(body, ball(0.17), skin, 0, 1.82, 0).scale.y = 1.15;
+    add(body, new THREE.SphereGeometry(0.182, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), black, 0, 1.85, -0.01).scale.y = 1.15;
+    if (woman) add(body, ball(0.1), black, 0, 1.84, -0.19);
+    for (const side of [-1, 1]) add(body, ball(0.022), black, side * 0.06, 1.84, 0.162);
+    const legs = [-0.11, 0.11].map(x => limb(body, x, 0.9, 0.1, trousers, trousers,
+      knee => add(knee, new THREE.BoxGeometry(0.14, 0.09, 0.27), black, 0, -0.43, 0.06)));
+    const arms = [-1, 1].map(side => limb(body, side * (wide + 0.06), 1.5, 0.07, shirt, skin,
+      elbow => add(elbow, ball(0.055), skin, 0, -0.45, 0)));
     group.add(body);
-    return { body, legs, asked: 0 };
+    return { body, legs, arms, asked: 0 };
   });
 
-  const sit = (guard, sitting) => {
-    guard.legs.forEach(leg => { leg.rotation.x = sitting ? -Math.PI / 2 : 0; });
-    guard.body.position.y = sitting ? -0.4 : 0;
+  // swing is the walking stride; sitting folds the hips and knees
+  const pose = (guard, sitting, swing = 0) => {
+    guard.legs.forEach((leg, side) => {
+      const step = side ? -swing : swing;
+      leg.top.rotation.x = sitting ? -Math.PI / 2 : step * 0.5;
+      leg.joint.rotation.x = sitting ? Math.PI / 2 : Math.max(0, step) * 0.8;
+    });
+    guard.arms.forEach((arm, side) => {
+      arm.top.rotation.x = sitting ? -0.4 : (side ? swing : -swing) * 0.4;
+      arm.joint.rotation.x = sitting ? -0.9 : -0.15;
+    });
+    guard.body.position.y = sitting ? -0.27 : 0;
   };
 
   return {
@@ -57,23 +93,26 @@ export function createGuards(THREE, scene, notify) {
       const now = Date.now() / 1000;
       const slot = Math.floor(now / SLOT);
       guards.forEach((guard, i) => {
-        const { body, legs } = guard;
-        // The last two keep watch from the chairs in the post
-        if (i > 5) {
-          body.position.set(24.7, 0, i === 6 ? 166.6 : 170.8);
-          body.rotation.y = Math.PI / 2;
-          return sit(guard, true);
+        const { body } = guard;
+        // Five are seated: one at the sign in window, two at the desks, two under the umbrella
+        if (i < POSTS.length) {
+          const [x, z, facing] = POSTS[i];
+          pose(guard, true);
+          body.position.x = x;
+          body.position.z = z;
+          // Now and then they look around
+          body.rotation.y = facing + Math.sin(now * 0.4 + i * 2) * 0.15;
+          return;
         }
         const [fromX, fromZ] = SPOTS[pick(i, slot - 1, SPOTS.length)];
         const [toX, toZ] = SPOTS[pick(i, slot, SPOTS.length)];
         const far = Math.hypot(toX - fromX, toZ - fromZ);
         const done = Math.min(1, (now % SLOT) * SPEED / (far || 1));
-        sit(guard, false);
+        pose(guard, false, done < 1 ? Math.sin(now * 7 + i) : 0);
         // Guards who share a spot stand a little apart
-        body.position.set(fromX + (toX - fromX) * done + i * 0.3 - 0.75, 0, fromZ + (toZ - fromZ) * done);
+        body.position.set(fromX + (toX - fromX) * done + (i - 6) * 0.7, 0, fromZ + (toZ - fromZ) * done);
         if (done < 1) {
           body.rotation.y = Math.atan2(toX - fromX, toZ - fromZ);
-          legs.forEach((leg, side) => { leg.rotation.x = Math.sin(now * 8 + side * Math.PI) * 0.5; });
         }
 
         // Now and then one stops you to ask something

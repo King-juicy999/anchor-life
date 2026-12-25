@@ -164,30 +164,46 @@ export function buildGate(THREE, kit, data) {
   disc(0.95, 0.46, '#ffffff');
   disc(0.6, 0.52, navy);
 
-  // The security post: walk in through the door on the east side
+  // The security post, built into the school wall: door on the school side, sign in window on the gate side
   const post = (x, y, z, width, height, depth, color, solid = false) =>
     kit.addBox(group, colliders, { x, y, z, width, height, depth, color, solid });
-  const wall = (x, z, width, depth) => post(x, 1.75, z, width, 3.5, depth, '#f4efe2', true);
-  wall(27, 165, 6, 0.3);
-  wall(27, 173, 6, 0.3);
-  wall(24, 169, 0.3, 8);
-  wall(30, 165.65, 0.3, 1.3);
-  wall(30, 170.45, 0.3, 5.1);
-  post(27, 3.65, 169, 6.8, 0.3, 8.8, navy);
-  post(30.16, 1.9, 171, 0.06, 1.2, 2.4, '#7fd0e8');
-  kit.addSign(group, { text: 'SECURITY POST', x: 30.2, y: 3, z: 169, faces: '+x', width: 4 });
-  // Desk with two screens, lockers and a notice board
-  post(27.8, 0.55, 171, 1, 1.1, 2.2, '#8b4513', true);
-  for (const z of [170.5, 171.5]) post(27.8, 1.35, z, 0.1, 0.45, 0.7, '#141416');
-  for (const x of [25, 25.9, 26.8]) post(x, 1.1, 172.5, 0.8, 2.2, 0.6, '#5d6d7e', true);
-  post(27, 2, 165.2, 2.4, 1.2, 0.08, '#2f6b45');
-  // Chairs along the back wall, all usable
-  const seats = [166.6, 168, 169.4, 170.8].map(z => ({ x: 24.7, y: 0, z, facing: Math.PI / 2 }));
-  for (const { x, z } of seats) {
-    post(x, 0.27, z, 0.6, 0.23, 0.6, '#1d2a4d');
-    post(x - 0.3, 0.7, z, 0.1, 0.7, 0.6, '#1d2a4d');
+  const wall = (x, z, width, depth, height = 3.5) => post(x, height / 2, z, width, height, depth, '#f4efe2', true);
+  wall(23.5, 171, 3, 0.3);
+  wall(29.25, 171, 4.5, 0.3);
+  wall(22, 175.7, 0.3, 9.4);
+  wall(31.5, 172.5, 0.3, 3);
+  wall(31.5, 179.3, 0.3, 4.6);
+  wall(31.5, 175.5, 0.3, 3, 1.1);
+  post(31.5, 2.95, 175.5, 0.3, 1.1, 3, '#f4efe2');
+  post(31.7, 1.15, 175.5, 0.8, 0.1, 3.2, '#8b4513');
+  post(31.2, 1.25, 175.5, 0.5, 0.06, 0.7, '#ffffff');
+  post(26.75, 3.65, 175.8, 10.3, 0.3, 10.4, navy);
+  kit.addSign(group, { text: 'SECURITY POST', x: 31.7, y: 3.1, z: 172.6, faces: '+x', width: 3 });
+  kit.addSign(group, { text: 'SIGN IN HERE', x: 31.7, y: 2.75, z: 175.5, faces: '+x', width: 3 });
+  // Two desks with screens and a row of lockers
+  for (const x of [24, 27.5]) {
+    post(x, 0.45, 178, 2, 0.9, 1, '#8b4513', true);
+    post(x, 1.15, 178.2, 0.8, 0.45, 0.1, '#141416');
   }
-  const zones = [{ level: 0, bounds: { minX: 24, maxX: 30, minZ: 165, maxZ: 173 }, ceilingY: 3.5 }];
+  for (const z of [172, 173, 174]) post(22.5, 1.1, z, 0.6, 2.2, 0.8, '#5d6d7e', true);
+
+  const chair = (x, z, facing) => {
+    post(x, 0.27, z, 0.6, 0.23, 0.6, '#1d2a4d');
+    post(x - Math.sin(facing) * 0.3, 0.7, z - Math.cos(facing) * 0.3, facing % Math.PI ? 0.1 : 0.6, 0.7, facing % Math.PI ? 0.6 : 0.1, '#1d2a4d');
+  };
+  for (const [x, z, facing] of [[30.6, 175.5, Math.PI / 2], [24, 176.9, 0], [27.5, 176.9, 0]]) chair(x, z, facing);
+  // The bench behind the post, against its wall, for parents and visitors
+  post(29.2, 0.27, 170.6, 4.2, 0.23, 0.6, '#8b4513');
+  const seats = [27.8, 29.2, 30.6].map(x => ({ x, y: 0, z: 170.6, facing: Math.PI }));
+  // Across the gate, the guards' umbrella and chairs
+  post(51, 1.5, 175, 0.15, 3, 0.15, '#4a4f57', true);
+  const umbrella = new THREE.Mesh(new THREE.ConeGeometry(2.6, 0.9, 10), kit.material('#b3202a'));
+  umbrella.position.set(51, 3.3, 175);
+  umbrella.castShadow = true;
+  group.add(umbrella);
+  chair(49.8, 175, Math.PI / 2);
+  chair(52.2, 175, -Math.PI / 2);
+  const zones = [{ level: 0, bounds: { minX: 22, maxX: 31.5, minZ: 171, maxZ: 181 }, ceilingY: 3.5 }];
 
   const roadWidth = 4;
 

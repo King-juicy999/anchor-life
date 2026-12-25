@@ -87,7 +87,7 @@ const handleInteraction = () => {
   const target = interactionSystem.getCurrentTarget();
   if (!target) return;
 
-  if (target.type === 'campus_door' || target.type === 'seat' || target.type === 'atm') {
+  if (target.type === 'campus_door' || target.type === 'seat' || target.type === 'atm' || target.type === 'sign_in') {
     if (pickupSequenceInstance?.isActive()) return { type: 'already_active' };
     return interactionSystem.interact('player');
   }
@@ -492,6 +492,21 @@ const init = async () => {
         return { type: 'atm', actorId: actor.id, targetId: id, data: {}, time: Date.now() };
       }
     });
+  });
+
+  // The security post window: every entry goes in the book
+  interactionSystem.registerInteractable('sign_in', {
+    type: 'sign_in',
+    position: { x: 32.8 * WORLD_SCALE, z: 175.5 * WORLD_SCALE },
+    interactionRadius: 2,
+    cone: 180,
+    getPrompt: () => 'Press F to sign in',
+    onInteract: (actor) => {
+      const name = localStorage.getItem('name') || 'Student';
+      const time = new Date().toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' });
+      setMessage(`Security: thank you ${name}, you are signed in at ${time}`);
+      return { type: 'sign_in', actorId: actor.id, targetId: 'sign_in', data: {}, time: Date.now() };
+    }
   });
 
   // Doors on campus buildings (the Law Faculty entrance)
