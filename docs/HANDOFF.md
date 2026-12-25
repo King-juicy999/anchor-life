@@ -35,14 +35,20 @@ Units: positions are campus metres (the world is 1.5 times bigger). +x is east, 
 | core/test_bank.py (new) | Withdrawal limits, card blocking, transfer |
 
 ### Layout
-Bank x -104 to -94 on the gate side wall (z 154.5), generator just west of it. Tables at (-89,122), (-81,122), (-85,129). Bench at x -118.6, z 119 to 129. These are nearer the bank than the first grid squares, on purpose.
+The west main wall is at x -93 (campusData.js boundary). menu.js keeps a saved spot from loading beyond it.
 
-The faculty blocks reach further west than docs/back-of-fac-grid.png shows: Block B to about x -50 (balcony -59.5). Do not put anything there.
+Along the gate side main wall, west to east: generator (x -92.5 to -88), Zenith with vault (x -88 to -78), FCMB (x -78 to -68), then a navy blue gate flat on the main wall at x -65.8 that never opens.
+
+A low dividing wall (3 m) stands at x -63.6. A second low wall at x -43 has a brown gate with gold railings that opens with F (door id yard_gate). Inner walls must stay low so the yard is visible from the Law Faculty balconies.
+
+Tables at (-80,142), (-72,142), (-76,148). Metal bench at x -91.6. Two ATMs per bank; FCMB charges N100 per withdrawal because accounts are with Zenith.
 
 ### ATM rules
 Insert card, 4 digit game PIN (never a real one), then withdrawal, balance, transfer or change PIN. Multiples of N500, N20,000 per withdrawal, N100,000 a day, card before cash. Three wrong PINs block the card for 5 minutes. Opening balance N50,000, which can be withdrawn but never transferred (stops money farming with new browsers). Only money earned or received can be sent, and nothing earns money yet. No fees. Accounts are per browser (device id).
 
 For payments, use `bank.pay(sender, receiver, amount)` in core/bank.py. `pay` does not check the opening money rule, so add that check before one student can pay another. The server must stay the one that moves money.
+
+Each bank has two ATMs. Accounts are with Zenith, so an FCMB ATM charges N100 per withdrawal (core/bank.py, screens in core/static/core/ui/atm.js).
 
 ### Traps
 - Send bank replies as the `bank` event, not `net`: basketball.js reads `net` and would lose the current match.
@@ -50,12 +56,10 @@ For payments, use `bank.pay(sender, receiver, amount)` in core/bank.py. `pay` do
 - batch.js only groups boxes taller than 0.2, so the tiles are 0.22.
 
 ### Checked and not checked
-npm test and 21 Django tests passed. In a local browser: created a PIN, withdrew N5,000, checked balance, sat at a table. Not tried in the browser: transfer (unit test only), change PIN (no test), the metal bench, phones, and the live site.
+tests/stairs.test.mjs now expects the west wall at its new position. All npm tests and 23 Django tests passed. Phones and the live site were not.
 
 ## Open
-- Shop: single storey, sells front and back, narrow walkway to the wall for sellers. Ask the owner for its grid square.
-- Another side of campus gets the same benches and tables. Ask where.
-- Accounts are in memory: a server restart or sleep resets balances, and clearing browser data gives a fresh N50,000. Add a database and real player accounts before real payments.
+The shop's grid square is still unknown.
 
 ## Later
 Heat and thirst for students, Park of Life (not yet described), third faculty floor, Block B insides, bigger hostel with a low wall between its wings (waiting for photos), accounts with a database, permanent bans, fouls and free throws.
