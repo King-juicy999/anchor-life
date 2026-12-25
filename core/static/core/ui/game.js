@@ -16,6 +16,7 @@ import { createSportsPlay, createPoser } from './sportsPlay.js';
 import { createSportsHelp } from './sportsHelp.js';
 import { createSeating } from './seating.js';
 import { createAtm } from './atm.js';
+import { createGuards } from './guards.js';
 import { startDemo } from './demo.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createMenu } from './menu.js';
@@ -26,6 +27,7 @@ const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
 let player = null;
 let multiplayer = null;
+let guards = null;
 let mixer = null;
 let actions = {};
 let scene = null;
@@ -398,6 +400,7 @@ const init = async () => {
   }
 
   scene.add(player);
+  guards = createGuards(THREE, scene, setMessage);
   window.startupLog('Player added to scene');
 
   // Balls, scoring and playing poses for the court and the pitch
@@ -1070,6 +1073,7 @@ const animate = () => {
     playAnimation('Idle');
   }
 
+  guards?.update(player.position);
   multiplayer?.update(delta, player);
   poser?.restore();
   if (mixer) mixer.update(delta);
