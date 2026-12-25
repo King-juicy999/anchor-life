@@ -112,8 +112,8 @@ report(!campus.doors.some(d => d.id.includes('balcony')), 'no door stands betwee
 const low = new Player(LAW_FLOOR_PLAN.minX + 6, 142);
 low.walkTo(LAW_FLOOR_PLAN.minX - 1.5, 142);
 report(low.pos.x / S > LAW_FLOOR_PLAN.minX, 'the back wall is still solid on the ground floor');
-const behind = new Player(-80, 142);
-report(behind.walkTo(-86, 142) && !behind.walkTo(-93, 142), 'the west wall stands just beyond Back of Fac');
+const behind = new Player(-80, 135);
+report(behind.walkTo(-90, 135) && !behind.walkTo(-97, 135), 'the west wall stands just beyond Back of Fac');
 
 // Block B is the same building, so the same walk works there, moved across
 {

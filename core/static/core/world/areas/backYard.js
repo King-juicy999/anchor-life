@@ -1,16 +1,19 @@
 // Back of Fac: the FCMB and Zenith banks with their ATMs, the generator, the tiled tables, the
-// metal bench, the wall with the unused blue gate and the wall with the brown gate.
-// Unscaled campus metres. The gate side wall is at +z, the west wall at x = -89.
+// metal bench, the blue gate in the main wall, a low dividing wall and the wall with the brown gate.
+// Unscaled campus metres. The gate side wall is at +z, the west wall at x = -93.
 export const BANKS = [
-  { id: 'zenith', sign: 'ZENITH BANK', colour: '#b3202a', minX: -84, maxX: -74, atms: [-82.3, -79.3], vault: 3 },
-  { id: 'fcmb', sign: 'FCMB', colour: '#4b2a83', minX: -74, maxX: -64, atms: [-71, -67] }
+  { id: 'zenith', sign: 'ZENITH BANK', colour: '#b3202a', minX: -88, maxX: -78, atms: [-86.3, -83.3], vault: 3 },
+  { id: 'fcmb', sign: 'FCMB', colour: '#4b2a83', minX: -78, maxX: -68, atms: [-75, -71] }
 ];
 export const BANK_Z = { minZ: 155.7, maxZ: 161.6, height: 4.5 };
-export const GENERATOR = { minX: -88.5, maxX: -84 }; // in the corner against the west wall
-export const BLUE_GATE = { x: -59.6, minZ: 144, maxZ: 161.7, z: 158.5, width: 4 }; // never used
+export const GENERATOR = { minX: -92.5, maxX: -88 }; // in the corner against the west wall
+export const BLUE_GATE = { x: -65.8, z: 161, width: 3.2, angle: -0.029 }; // flat on the main wall, never used
+export const DIVIDER = { x: -63.6, minZ: 144, maxZ: 161.7 };
 export const BROWN_GATE = { x: -43, minZ: 152, maxZ: 162.2, z: 157, width: 4 };
-export const TABLES = [[-76, 142], [-68, 142], [-72, 148]]; // left, right, front
-export const BENCH = { x: -87.6, minZ: 119, maxZ: 129 };
+export const TABLES = [[-80, 142], [-72, 142], [-76, 148]]; // left, right, front
+export const BENCH = { x: -91.6, minZ: 119, maxZ: 129 };
+// Low enough to see over from the faculty balconies
+const WALL = { height: 3, thickness: 1, color: '#bfe3e6' };
 
 const SEAT = 0.3; // same seat height as the sports benches
 
@@ -63,45 +66,48 @@ export function buildBackYard(THREE, kit) {
   box(middleX - 1.3, 2.8, 160, 0.25, 1.2, 0.25, '#222222');
   block(middleX, 159.8, GENERATOR.maxX - GENERATOR.minX, 3.4, 2.2);
 
-  // ---- Two walls like the main wall, each with a real gate ----
-  // Pillars and two barred leaves on hinges. The holder is turned so a leaf's x runs along the wall
-  const gate = ({ x, z, width, minZ, maxZ }, color, trim, rail) => {
-    kit.addWall(group, colliders, { points: [[x, minZ], [x, z - width / 2 - 0.5]], height: 8, thickness: 1, color: '#bfe3e6' });
-    kit.addWall(group, colliders, { points: [[x, z + width / 2 + 0.5], [x, maxZ]], height: 8, thickness: 1, color: '#bfe3e6' });
-    for (const side of [-1, 1]) {
-      const at = z + side * (width / 2 + 0.3);
-      box(x, 2.1, at, 1.3, 4.2, 0.6, color);
-      box(x, 4.35, at, 1.5, 0.3, 0.8, trim);
-    }
+  // ---- Gates ----
+  // Two pillars and two barred leaves on hinges, a leaf's x running along the holder
+  const gate = ({ x, z, width }, angle, color, trim, rail) => {
     const holder = new THREE.Group();
     holder.position.set(x, 0, z);
-    holder.rotation.y = Math.PI / 2;
+    holder.rotation.y = angle;
     group.add(holder);
+    const add = (parent, px, up, w, h, depth, shade) =>
+      kit.addBox(parent, null, { x: px, y: up, z: 0, width: w, height: h, depth, color: shade, solid: false });
+    for (const side of [-1, 1]) {
+      add(holder, side * (width / 2 + 0.3), 1.7, 0.6, 3.4, 1.3, color);
+      add(holder, side * (width / 2 + 0.3), 3.55, 0.8, 0.3, 1.5, trim);
+    }
     return [-1, 1].map(side => {
       const pivot = new THREE.Group();
       pivot.position.x = side * width / 2;
       holder.add(pivot);
       const leaf = width / 2;
-      const part = (along, up, w, h, depth, shade) =>
-        kit.addBox(pivot, null, { x: -side * along, y: up, z: 0, width: w, height: h, depth, color: shade, solid: false });
-      part(leaf / 2, 1.8, leaf, 3.4, 0.2, color);
-      for (const up of [0.22, 1.5, 3.38]) part(leaf / 2, up, leaf, 0.22, 0.3, rail);
-      for (const along of [0.07, leaf - 0.07]) part(along, 1.8, 0.14, 3.4, 0.32, rail);
+      const part = (along, up, w, h, depth, shade) => add(pivot, -side * along, up, w, h, depth, shade);
+      part(leaf / 2, 1.4, leaf, 2.6, 0.2, color);
+      for (const up of [0.22, 1.2, 2.58]) part(leaf / 2, up, leaf, 0.22, 0.3, rail);
+      for (const along of [0.07, leaf - 0.07]) part(along, 1.4, 0.14, 2.6, 0.32, rail);
       for (let along = 0.4; along < leaf - 0.2; along += 0.4) {
-        part(along, 1.8, 0.07, 3.2, 0.28, rail);
-        part(along, 3.72, 0.1, 0.45, 0.1, trim);
+        part(along, 1.4, 0.07, 2.4, 0.28, rail);
+        part(along, 2.92, 0.1, 0.45, 0.1, trim);
       }
-      part(leaf - 0.3, 1.8, 0.12, 0.5, 0.45, trim);
+      part(leaf - 0.3, 1.4, 0.12, 0.5, 0.45, trim);
       return pivot;
     });
   };
 
-  // The blue gate matches the main gate and stays shut
-  gate(BLUE_GATE, '#1d2a4d', '#2f4170', '#2f4170');
-  block(BLUE_GATE.x, BLUE_GATE.z, 0.6, BLUE_GATE.width, 3.6);
-  const { x: gateX, z: gateZ, width } = BROWN_GATE;
-  const [leftPivot, rightPivot] = gate(BROWN_GATE, '#4a2c17', '#d4af37', '#d4af37');
-  const doors = [{ id: 'yard_gate', name: 'gate', x: gateX, z: gateZ, width, height: 3.6, nx: 1, nz: 0, s: 1, leftPivot, rightPivot }];
+  // The blue gate matches the main gate
+  gate(BLUE_GATE, BLUE_GATE.angle, '#1d2a4d', '#2f4170', '#2f4170');
+  block(BLUE_GATE.x, BLUE_GATE.z, BLUE_GATE.width + 1.2, 0.6, 3.4);
+
+  kit.addWall(group, colliders, { points: [[DIVIDER.x, DIVIDER.minZ], [DIVIDER.x, DIVIDER.maxZ]], ...WALL });
+
+  const { x: gateX, z: gateZ, width, minZ: from0, maxZ: to0 } = BROWN_GATE;
+  kit.addWall(group, colliders, { points: [[gateX, from0], [gateX, gateZ - width / 2 - 0.5]], ...WALL });
+  kit.addWall(group, colliders, { points: [[gateX, gateZ + width / 2 + 0.5], [gateX, to0]], ...WALL });
+  const [leftPivot, rightPivot] = gate(BROWN_GATE, Math.PI / 2, '#4a2c17', '#d4af37', '#d4af37');
+  const doors = [{ id: 'yard_gate', name: 'gate', x: gateX, z: gateZ, width, height: 3, nx: 1, nz: 0, s: 1, leftPivot, rightPivot }];
 
   // ---- Black tiled tables, each with a shade tree and four benches ----
   // A slab covered in separate black tiles, the grey between them showing as grout
@@ -155,5 +161,5 @@ export function buildBackYard(THREE, kit) {
   }
   box(x + 0.6, 3.05, middle, 2.6, 0.22, to - from + 0.6, '#8d96a3');
 
-  return { group, colliders, seats, atms, doors, landmarks: [{ name: 'Back of Fac', x: -72, z: 134 }] };
+  return { group, colliders, seats, atms, doors, landmarks: [{ name: 'Back of Fac', x: -76, z: 134 }] };
 }
