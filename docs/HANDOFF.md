@@ -46,7 +46,7 @@ Tables at (-80,142), (-72,142), (-76,148). Metal bench at x -91.6. Two ATMs per 
 ### Main gate
 The wall step beside the main gate (x 28) is removed. The boundary in campusData.js now runs straight from (28,182) to (-40.85,162.3).
 
-A small security post stands there (x 24 to 30, z 165 to 173) with its door and sign facing the gate road. Three guards in navy uniform: two at the gate, one by the post door. They do not do anything yet. Code is in core/static/core/world/areas/gate.js.
+A small security post stands there (x 24 to 30, z 165 to 173) with its door and sign facing the gate road. The post can be entered and has chairs, a desk and lockers. ui/guards.js has 8 guards (male and female, blue shirts, purple trousers); 6 roam inside the gate on a clock based pattern and ask questions, 2 sit in the post. Nobody can pass the main gate, admin included. Code is in world/areas/gate.js and ui/guards.js.
 
 The avenue trees and the two south plaza corner trees are removed. No trees on that side.
 
@@ -63,10 +63,10 @@ Each bank has two ATMs. Accounts are with Zenith, so an FCMB ATM charges N100 pe
 - batch.js only groups boxes taller than 0.2, so the tiles are 0.22.
 
 ### Checked and not checked
-All npm tests and 23 Django tests passed. Phones and the live site were not.
+npm and Django tests passed; not viewed in a browser.
 
 ## Open
-What the security system should do. The faculty block is drawn moved a little back; not done, direction and distance unknown. The shop's grid square is unknown.
+Load checks on resumption, seizing immoral dressing, breaking up fights, lunchtime, guards living and changing on the Law Faculty ground floor, opening doors, AI chat by text and voice (needs an AI service chosen; key only on Render), moving the sports store and court (location needed), umbrella and chairs for students by the gate.
 
 ## Later
 Heat and thirst for students, Park of Life (not yet described), third faculty floor, Block B insides, bigger hostel with a low wall between its wings (waiting for photos), accounts with a database, permanent bans, fouls and free throws.
