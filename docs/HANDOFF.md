@@ -43,6 +43,13 @@ A low dividing wall (3 m) stands at x -63.6. A second low wall at x -43 has a br
 
 Tables at (-80,142), (-72,142), (-76,148). Metal bench at x -91.6. Two ATMs per bank; FCMB charges N100 per withdrawal because accounts are with Zenith.
 
+### Main gate
+The wall step beside the main gate (x 28) is removed. The boundary in campusData.js now runs straight from (28,182) to (-40.85,162.3).
+
+A small security post stands there (x 24 to 30, z 165 to 173) with its door and sign facing the gate road. Three guards in navy uniform: two at the gate, one by the post door. They do not do anything yet. Code is in core/static/core/world/areas/gate.js.
+
+The avenue trees and the two south plaza corner trees are removed. No trees on that side.
+
 ### ATM rules
 Insert card, 4 digit game PIN (never a real one), then withdrawal, balance, transfer or change PIN. Multiples of N500, N20,000 per withdrawal, N100,000 a day, card before cash. Three wrong PINs block the card for 5 minutes. Opening balance N50,000, which can be withdrawn but never transferred (stops money farming with new browsers). Only money earned or received can be sent, and nothing earns money yet. No fees. Accounts are per browser (device id).
 
@@ -56,10 +63,10 @@ Each bank has two ATMs. Accounts are with Zenith, so an FCMB ATM charges N100 pe
 - batch.js only groups boxes taller than 0.2, so the tiles are 0.22.
 
 ### Checked and not checked
-tests/stairs.test.mjs now expects the west wall at its new position. All npm tests and 23 Django tests passed. Phones and the live site were not.
+All npm tests and 23 Django tests passed. Phones and the live site were not.
 
 ## Open
-The shop's grid square is still unknown.
+What the security system should do. The faculty block is drawn moved a little back; not done, direction and distance unknown. The shop's grid square is unknown.
 
 ## Later
 Heat and thirst for students, Park of Life (not yet described), third faculty floor, Block B insides, bigger hostel with a low wall between its wings (waiting for photos), accounts with a database, permanent bans, fouls and free throws.
