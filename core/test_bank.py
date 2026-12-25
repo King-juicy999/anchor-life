@@ -24,6 +24,12 @@ class AtmTests(SimpleTestCase):
 
     def test_transfer(self):
         other = self.ask('bayo', 'setpin')['number']
+        bank.accounts['ada']['gift'] -= 5_000  # as if ada had earned it
         self.assertEqual(self.ask('ada', 'transfer', to=other, amount=5_000)['balance'], 45_000)
         self.assertEqual(bank.find(other)['balance'], 55_000)
         self.assertFalse(self.ask('ada', 'transfer', to=other, amount=-5)['ok'])
+
+    def test_opening_money_cannot_be_transferred(self):
+        other = self.ask('bayo', 'setpin')['number']
+        self.assertFalse(self.ask('ada', 'transfer', to=other, amount=500)['ok'])
+        self.assertEqual(bank.find(other)['balance'], 50_000)

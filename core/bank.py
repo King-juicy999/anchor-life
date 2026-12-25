@@ -14,7 +14,7 @@ accounts = {}            # one per device
 
 def account(device, name):
     if device not in accounts:
-        accounts[device] = {'number': f'22{len(accounts) + 1:08d}', 'balance': OPENING, 'cash': 0, 'pin': '',
+        accounts[device] = {'number': f'22{len(accounts) + 1:08d}', 'balance': OPENING, 'gift': OPENING, 'cash': 0, 'pin': '',
                             'wrong': 0, 'locked': 0, 'day': None, 'drawn': 0}
     accounts[device]['name'] = name
     return accounts[device]
@@ -56,6 +56,7 @@ def withdraw(a, amount):
     a['balance'] -= amount
     a['cash'] += amount
     a['drawn'] += amount
+    a['gift'] = max(0, a['gift'] - amount)
 
 
 def atm(device, name, data):
@@ -96,7 +97,11 @@ def atm(device, name, data):
         other = find(str(data.get('to', '')))
         if not other or other is a:
             return reply('Invalid account number')
-        if action == 'transfer' and not pay(a, other, data.get('amount')):
-            return reply('Insufficient funds' if is_amount(data.get('amount')) else 'Enter a valid amount')
+        amount = data.get('amount')
+        # Opening money stays with its owner, or new browsers could be used to print money
+        if action == 'transfer' and is_amount(amount) and amount > a['balance'] - a['gift']:
+            return reply('Your opening money cannot be transferred')
+        if action == 'transfer' and not pay(a, other, amount):
+            return reply('Enter a valid amount')
         return reply(receiver=other['name'])
     return reply()

@@ -40,9 +40,9 @@ Bank x -104 to -94 on the gate side wall (z 154.5), generator just west of it. T
 The faculty blocks reach further west than docs/back-of-fac-grid.png shows: Block B to about x -50 (balcony -59.5). Do not put anything there.
 
 ### ATM rules
-Insert card, 4 digit game PIN (never a real one), then withdrawal, balance, transfer or change PIN. Multiples of N500, N20,000 per withdrawal, N100,000 a day, card before cash. Three wrong PINs block the card for 5 minutes. Opening balance N50,000. No fees. Accounts are per browser (device id).
+Insert card, 4 digit game PIN (never a real one), then withdrawal, balance, transfer or change PIN. Multiples of N500, N20,000 per withdrawal, N100,000 a day, card before cash. Three wrong PINs block the card for 5 minutes. Opening balance N50,000, which can be withdrawn but never transferred (stops money farming with new browsers). Only money earned or received can be sent, and nothing earns money yet. No fees. Accounts are per browser (device id).
 
-For payments, use `bank.pay(sender, receiver, amount)` in core/bank.py. The server must stay the one that moves money.
+For payments, use `bank.pay(sender, receiver, amount)` in core/bank.py. `pay` does not check the opening money rule, so add that check before one student can pay another. The server must stay the one that moves money.
 
 ### Traps
 - Send bank replies as the `bank` event, not `net`: basketball.js reads `net` and would lose the current match.
