@@ -113,7 +113,7 @@ const low = new Player(LAW_FLOOR_PLAN.minX + 6, 142);
 low.walkTo(LAW_FLOOR_PLAN.minX - 1.5, 142);
 report(low.pos.x / S > LAW_FLOOR_PLAN.minX, 'the back wall is still solid on the ground floor');
 const behind = new Player(-80, 142);
-report(behind.walkTo(-115, 142) && !behind.walkTo(-125, 142), 'the school wall now stands well behind the faculty');
+report(behind.walkTo(-86, 142) && !behind.walkTo(-93, 142), 'the west wall stands just beyond Back of Fac');
 
 // Block B is the same building, so the same walk works there, moved across
 {

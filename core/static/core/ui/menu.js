@@ -93,7 +93,8 @@ export function createMenu({ player, onStart }) {
   // Carry on from where you stopped last time
   try {
     const spot = JSON.parse(read('spot'));
-    player.position.set(spot[0], 0, spot[1]);
+    // Never wake up beyond the west wall
+    player.position.set(Math.max(spot[0], -131), 0, spot[1]);
   } catch { /* first visit */ }
   setInterval(() => {
     if (started && player.position.y < 0.1) write('spot', JSON.stringify([player.position.x, player.position.z]));
