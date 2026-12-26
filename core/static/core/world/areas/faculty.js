@@ -2,6 +2,26 @@ import { buildLawBlock } from './lawBlock.js';
 
 // Where Block B stands compared with Block A: the same building, moved
 export const BLOCK_B = { dx: -5, dz: -27 };
+export const BLOCK_C = { dx: -10, dz: -54 };
+// The solid part that is left, Blocks D and E, ends here
+const SOLID_END = 72;
+// Covered links, so every block is joined to the next
+const LINKS = [
+    [[-28, 98], [2, 98], [2, 105], [-28, 105], [-28, 98]],
+    [[-22, 72], [-3, 72], [-3, 78], [-22, 78], [-22, 72]]
+];
+
+// Cuts an outline off at the given z, keeping the side with smaller z
+function cutAt(points, limit) {
+    const kept = [];
+    for (let i = 0; i < points.length - 1; i++) {
+        const [x1, z1] = points[i];
+        const [x2, z2] = points[i + 1];
+        if (z1 <= limit) kept.push(points[i]);
+        if ((z1 <= limit) !== (z2 <= limit)) kept.push([x1 + (x2 - x1) * (limit - z1) / (z2 - z1), limit]);
+    }
+    return [...kept, kept[0]];
+}
 
 export function buildFaculty(THREE, kit, data) {
     const floorHeight = data.floorHeight;
@@ -16,8 +36,13 @@ export function buildFaculty(THREE, kit, data) {
     const facultyGroup = new THREE.Group();
     const colliders = [];
 
-    // Blocks C to E are still solid, as is the short link between Blocks A and B
-    for (const part of [facultyData, buildings.find(b => b.id === 52)]) {
+    // Blocks D and E are still solid. The links join them to C, C to B and B to A
+    const solids = [
+        { ...facultyData, points: cutAt(facultyData.points, SOLID_END), holes: [] },
+        buildings.find(b => b.id === 52),
+        ...LINKS.map(points => ({ ...facultyData, points, holes: [] }))
+    ];
+    for (const part of solids) {
         kit.addBuilding(facultyGroup, colliders, {
             points: part.points,
             holes: part.holes,
@@ -29,29 +54,28 @@ export function buildFaculty(THREE, kit, data) {
     }
 
     const a = buildLawBlock(THREE, kit, data, { sign: 'BLOCK A  Faculty of Law', lobby: 'Law Faculty Lobby' });
-    const b = buildLawBlock(THREE, kit, data, {
-        ...BLOCK_B,
-        sign: 'BLOCK B',
-        lobby: 'Block B Lobby',
-        idPrefix: 'b_',
-        roomNames: { 'HOD PUBLIC LAW': 'HOD OFFICE 1', 'HOD PRIVATE LAW': 'HOD OFFICE 2' }
-    });
-    for (const block of [a, b]) {
+    const officeNames = { 'HOD PUBLIC LAW': 'HOD OFFICE 1', 'HOD PRIVATE LAW': 'HOD OFFICE 2' };
+    const b = buildLawBlock(THREE, kit, data, { ...BLOCK_B, sign: 'BLOCK B', lobby: 'Block B Lobby', idPrefix: 'b_', roomNames: officeNames });
+    const c = buildLawBlock(THREE, kit, data, { ...BLOCK_C, sign: 'BLOCK C', lobby: 'Block C Lobby', idPrefix: 'c_', roomNames: officeNames });
+    const blocks = [a, b, c];
+    for (const block of blocks) {
         facultyGroup.add(block.group);
         colliders.push(...block.colliders);
     }
 
-    // One set of indoor lamps serves both blocks: a second set would slow the game down.
-    // The game moves it to whichever block the player is nearer.
+    // One set of indoor lamps serves every block: more sets would slow the game down.
+    // The game moves it to whichever block the player is nearest.
     const lights = new THREE.Group();
     for (const light of a.lights) lights.add(light);
-    for (const light of b.lights) light.removeFromParent();
+    for (const light of [...b.lights, ...c.lights]) light.removeFromParent();
     facultyGroup.add(lights);
 
-    // A paved path from the Block B entrance to the road
-    kit.addBox(facultyGroup, null, { x: 20.2, y: 0.04, z: 142 + BLOCK_B.dz, width: 6.4, height: 0.06, depth: 3, color: '#d4c0a1', solid: false });
+    // Paved paths from the entrances to the road
+    for (const block of [BLOCK_B, BLOCK_C]) {
+        kit.addBox(facultyGroup, null, { x: 25.2 + block.dx, y: 0.04, z: 142 + block.dz, width: 6.4, height: 0.06, depth: 3, color: '#d4c0a1', solid: false });
+    }
 
-    const blockSigns = data.signs.filter(s => s.faces === '+x' && !/^BLOCK [AB]\b/.test(s.text));
+    const blockSigns = data.signs.filter(s => s.faces === '+x' && !/^BLOCK [ABC]\b/.test(s.text));
     for (const sign of blockSigns) {
         kit.addSign(facultyGroup, { text: sign.text, x: sign.x, y: 4, z: sign.z, faces: sign.faces, width: 6 });
 
@@ -66,18 +90,18 @@ export function buildFaculty(THREE, kit, data) {
         }
     }
 
-    const landmarks = [...a.landmarks, ...b.landmarks, ...data.signs.filter(s => s.faces === '+x').map(s => ({ name: s.text, x: s.x + 3, z: s.z }))];
+    const landmarks = [...blocks.flatMap(block => block.landmarks), ...data.signs.filter(s => s.faces === '+x').map(s => ({ name: s.text, x: s.x + 3, z: s.z }))];
 
     return {
         group: facultyGroup,
         colliders,
         landmarks,
-        doors: [...a.doors, ...b.doors],
-        zones: [...a.zones, ...b.zones],
-        surfaces: [...a.surfaces, ...b.surfaces],
+        doors: blocks.flatMap(block => block.doors),
+        zones: blocks.flatMap(block => block.zones),
+        surfaces: blocks.flatMap(block => block.surfaces),
         moveLights(z) {
-            const nearB = z < 128.5;
-            lights.position.set(nearB ? BLOCK_B.dx : 0, 0, nearB ? BLOCK_B.dz : 0);
+            const nearest = z < 101.5 ? BLOCK_C : z < 128.5 ? BLOCK_B : { dx: 0, dz: 0 };
+            lights.position.set(nearest.dx, 0, nearest.dz);
         }
     };
 }

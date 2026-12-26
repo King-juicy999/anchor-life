@@ -18,6 +18,16 @@ Owner decisions (26 December): normal young students, realistic like GTA VI. Cas
 
 Done: male.glb (Male_Adult_12, 1.76 m) and female.glb (Female_Adult_02 body, Business_Female_01 head, skin repainted, 1.65 m) are in the game, made with scripts/convert_character.mjs. The script adds pivots with the old bone names, so sportsPlay.js, seating.js and gestures.js did not change. player.glb is removed. Two players in a browser see each other correctly.
 
+Added: idle looks around and checks every 6 s; Wave (Z), Talk (X), Clap (V) with buttons; door clip on campus doors; jump pose with knee pivots (only on your own screen). The first male.glb could stay cached in a browser.
+
+Owner wants next: realistic environment and guards to match the students, and buildings that suit human height (draw a top view and get his yes before reshaping).
+
+Added: doors opened by one player open for everyone, including late joiners (server keeps them until restart).
+
+Block C is built (approved 26 December): same design as A and B at dx -10, dz -54. Every block is joined by a covered link. D and E stay solid, cut at z 72. Windows on solid parts show lit or dark rooms (world/windows.js).
+
+Owner's queue (26 December): proximity voice chat with off switch, group chat, phones (dial, call, text), realistic world, guards as real people of varied height who patrol inside the faculty at night and look for students, fighting both ways. He is 6 ft 1 in and taller than the guards.
+
 Next: check sitting, doors, stairs and ball handling at the new size; player chosen height (saved, checked by the server, shared); outfits and locked clothes (the colour buttons do nothing on the new models); PickUp clip.
 
 ## How the owner works

@@ -10,9 +10,10 @@ import { dedup, prune, quantize, resample, weld } from '@gltf-transform/function
 
 const [root, avatar, sex, output, donor] = process.argv.slice(2);
 const clips = {
-  Idle: 'idle_neutral_01', Walk: 'walk_neutral_01', Run: 'run_neutral_01',
+  Idle: ['idle_neutral_01', 'idle_look_around_01'], Walk: 'walk_neutral_01', Run: 'run_neutral_01',
   Sit: 'sit_chair_idle_neutral_01', Check: sex === 'm' ? ['idle_dust_01'] : ['idle_touch_hair_01', 'idle_finger nail_01'],
-  CheckItem: 'documents_check', OpenDoor: 'try_door_inwards'
+  CheckItem: 'documents_check', OpenDoor: 'try_door_inwards',
+  Wave: 'wave_01', Talk: 'gestic_talk_neutral_01', Clap: 'claphands_01'
 };
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 
@@ -127,9 +128,11 @@ for (const [name, clip] of Object.entries(clips)) {
       }
       const track = tracks.get(`${bone}|${property}`) || { bone, property, times: [], values: [] };
       tracks.set(`${bone}|${property}`, track);
-      track.times.push(...Array.from(times, t => start + t));
-      track.values.push(...values);
-      length = Math.max(length, times[times.length - 1]);
+      // Long captures are cut to keep the file small
+      const kept = times.filter(t => t <= 12).length;
+      track.times.push(...Array.from(times.subarray(0, kept), t => start + t));
+      track.values.push(...values.subarray(0, kept * values.length / times.length));
+      length = Math.max(length, times[kept - 1]);
     }
     start += length + 0.1;
   }
@@ -146,7 +149,7 @@ for (const [name, clip] of Object.entries(clips)) {
 // Each name is a pivot squared to the model, so those poses work on this skeleton unchanged.
 const pivots = {
   Spine: 'Bip01 Spine1', LeftShoulder: 'Bip01 R UpperArm', RightShoulder: 'Bip01 L UpperArm',
-  LeftHip: 'Bip01 R Thigh', RightHip: 'Bip01 L Thigh'
+  LeftHip: 'Bip01 R Thigh', RightHip: 'Bip01 L Thigh', LeftKnee: 'Bip01 R Calf', RightKnee: 'Bip01 L Calf'
 };
 
 // Stand in the idle pose first, so the pivots are squared with the arms down
@@ -186,7 +189,7 @@ const identity = new Matrix4().elements;
 matrices.setArray(new Float32Array([...matrices.getArray(), ...added.flatMap(() => identity)]));
 added.forEach(node => skin.addJoint(node));
 
-await model.transform(weld(), dedup(), resample({ tolerance: 0.001 }), prune(), quantize());
+await model.transform(weld(), dedup(), resample({ tolerance: 0.004 }), prune(), quantize());
 // Rotations as 16 bit numbers keep the file under 2 MB
 for (const animation of model.getRoot().listAnimations()) {
   for (const sampler of animation.listSamplers()) {

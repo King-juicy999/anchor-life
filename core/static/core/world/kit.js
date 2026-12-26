@@ -1,4 +1,5 @@
 import { pavingMaterial } from './paving.js';
+import { windowMaterials } from './windows.js';
 // Shared building kit for campus builders
 // Functions must not import THREE; it is passed in
 // Functions must not import document; it is guarded with typeof document !== 'undefined'
@@ -370,24 +371,22 @@ export function createKit(THREE) {
     // Add windows as instanced mesh
     if (windows.length > 0) {
       const winGeo = new THREE.BoxGeometry(2.4, 3, 0.4);
-      const winCount = windows.length;
-      const winMesh = new THREE.InstancedMesh(winGeo, glassColor, winCount);
-      const tempQuat = new THREE.Quaternion();
-      const tempScale = new THREE.Vector3(1, 1, 1);
-      for (let i = 0; i < winCount; i++) {
-        const w = windows[i];
-        tempQuat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), w.rotationY);
-        const matrix = new THREE.Matrix4().compose(
-          new THREE.Vector3(w.x, w.y, w.z),
-          tempQuat,
-          tempScale
-        );
-        winMesh.setMatrixAt(i, matrix);
+      // Most rooms have their lights on at night, the rest are dark
+      const panes = typeof document === 'undefined' ? [glassColor] : windowMaterials(THREE);
+      const up = new THREE.Vector3(0, 1, 0);
+      const unit = new THREE.Vector3(1, 1, 1);
+      panes.forEach((pane, kind) => {
+        const own = windows.filter((w, i) => panes.length === 1 || Number((i * 7) % 5 > 2) === kind);
+        const winMesh = new THREE.InstancedMesh(winGeo, pane, own.length);
+        own.forEach((w, i) => {
+          const turn = new THREE.Quaternion().setFromAxisAngle(up, w.rotationY);
+          winMesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(w.x, w.y, w.z), turn, unit));
+        });
         winMesh.castShadow = true;
-      }
-      winMesh.instanceMatrix.needsUpdate = true;
-      winMesh.computeBoundingSphere();
-      group.add(winMesh);
+        winMesh.instanceMatrix.needsUpdate = true;
+        winMesh.computeBoundingSphere();
+        group.add(winMesh);
+      });
     }
 
     // Add floor bands as instanced mesh

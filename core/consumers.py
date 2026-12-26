@@ -12,10 +12,11 @@ from . import bank, match
 
 ROOM = 'campus'
 MAX_PLAYERS = 50
-ANIMATIONS = ('Idle', 'Walk', 'Run', 'Sit', 'PickUp', 'CheckItem', 'OpenDoor', 'Check')
+ANIMATIONS = ('Idle', 'Walk', 'Run', 'Sit', 'PickUp', 'CheckItem', 'OpenDoor', 'Check', 'Wave', 'Talk', 'Clap')
 players = {}  # who is online right now, kept in memory on one server
 seats = {}  # private: each player's connection and device, never sent to anyone
 banned = set()  # banned devices, cleared when the server restarts
+doors = {}  # doors that have been used, so everyone sees them the same way
 
 
 class CampusConsumer(AsyncJsonWebsocketConsumer):
@@ -58,7 +59,7 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             players[self.pid] = {'name': name, 'x': 0, 'y': 0, 'z': 0, 'r': 0}
             character = 'female' if data.get('character') == 'female' else 'male'
             players[self.pid].update(position(data), look=colours(data.get('look')), character=character)
-            await self.send_json({'type': 'welcome', 'you': self.pid, 'match': match.view(), 'players': {k: v for k, v in players.items() if k != self.pid}})
+            await self.send_json({'type': 'welcome', 'you': self.pid, 'match': match.view(), 'doors': doors, 'players': {k: v for k, v in players.items() if k != self.pid}})
             await self.channel_layer.group_add(ROOM, self.channel_name)
             await self.share({'type': 'join', **players[self.pid]})
             if self.admin:
@@ -83,6 +84,9 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             await self.login(str(data.get('key', '')))
         elif kind in ('kick', 'ban', 'unban') and self.admin:
             await self.moderate(kind, str(data.get('name', '')).strip().lower())
+        elif kind == 'door' and type(data.get('door')) is int and 0 <= data['door'] < 500:
+            doors[data['door']] = {'open': data.get('open') is True, 'way': -1 if data.get('way') == -1 else 1}
+            await self.share({'type': 'door', 'door': data['door'], **doors[data['door']]})
         elif kind == 'look':
             players[self.pid]['look'] = colours(data.get('look'))
             await self.share({'type': 'look', 'look': players[self.pid]['look']})

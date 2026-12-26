@@ -12,7 +12,7 @@ export const GAME_CONFIG = {
 
   // Player model
   player: {
-    models: { female: '/static/core/models/female.glb', male: '/static/core/models/male.glb' },
+    models: { female: '/static/core/models/female.glb?v=2', male: '/static/core/models/male.glb?v=2' },
     // Metres: how tall each file is, and how tall that student stands by default
     modelHeight: { female: 1.744, male: 1.781 },
     height: { female: 1.65, male: 1.76 }

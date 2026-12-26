@@ -102,6 +102,9 @@ export function createMultiplayer(THREE, scene, player, characters, url) {
       if (message.type === 'join') add(message.id, message);
       if (message.type === 'leave') remove(message.id);
       if (message.type === 'move' && others.has(message.id)) Object.assign(others.get(message.id).target, message);
+      const changed = message.type === 'welcome' ? Object.entries(message.doors || {}).map(([door, d]) => ({ door, ...d }))
+        : message.type === 'door' ? [message] : [];
+      changed.forEach(detail => window.dispatchEvent(new CustomEvent('door', { detail })));
       if (message.type === 'chat') say(message.name, message.text);
       if (message.type === 'look' && others.has(message.id)) paint(others.get(message.id).body, message.look);
       if (message.type === 'admin') {

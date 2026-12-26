@@ -375,6 +375,18 @@ const init = async () => {
   interactionUI = createInteractionUI(THREE, GAME_CONFIG);
   gestureController = createGestureController();
 
+  // The same three actions as buttons, for phones
+  const emoteBar = document.createElement('div');
+  emoteBar.style.cssText = 'position:fixed;right:12px;bottom:12px;display:flex;gap:8px';
+  for (const [code, [name, seconds]] of Object.entries(EMOTES)) {
+    const button = document.createElement('button');
+    button.textContent = `${name} (${code.slice(3)})`;
+    button.style.cssText = 'padding:10px 14px;border:0;border-radius:8px;background:#fdfaf0;font-weight:bold';
+    button.onclick = () => { playEmote(name, seconds); button.blur(); };
+    emoteBar.append(button);
+  }
+  document.body.append(emoteBar);
+
   window.onInteract = handleInteraction;
 
   inventory.onChange((items) => {
@@ -461,6 +473,7 @@ const init = async () => {
       onInteract: (actor) => {
         const leaf = nearest();
         if (isShut(leaf)) openAway(leaf); else leaf.state.close();
+        playEmote('OpenDoor', 2);
         return { type: 'door_toggle', actorId: actor.id, targetId: handle.id, data: { state: leaf.state.state }, time: Date.now() };
       }
     });
@@ -547,6 +560,7 @@ const init = async () => {
       canInteract: () => ({ ok: true, reason: null }),
       onInteract: (actor) => {
         state.toggle();
+        playEmote('OpenDoor', 2);
         return {
           type: 'door_toggle',
           actorId: actor.id,
@@ -817,6 +831,7 @@ const setupInput = (canvas) => {
         isOnGround = false;
       }
     }
+    if (EMOTES[e.code] && !e.repeat && !interactionUI?.isTyping()) playEmote(...EMOTES[e.code]);
     if (e.code === 'KeyF') {
       if (!e.repeat) {
         keys.KeyF = true;
@@ -922,18 +937,54 @@ const playAnimation = (name) => {
 };
 
 // A model with a run clip uses it, the old one walks faster
+// A door used here is told to everyone else, and theirs are applied here
+const shareDoors = () => {
+  campusDoors.forEach((entry, door) => {
+    const open = entry.state.state === 'open' || entry.state.state === 'opening';
+    if (open === Boolean(entry.open)) return;
+    entry.open = open;
+    window.dispatchEvent(new CustomEvent('netsend', { detail: { type: 'door', door, open, way: entry.swingWay ?? 1 } }));
+  });
+};
+
+window.addEventListener('door', ({ detail }) => {
+  const entry = campusDoors[detail.door];
+  if (!entry) return;
+  entry.open = detail.open;
+  if (detail.open) entry.swingWay = detail.way;
+  if (detail.open) entry.state.open();
+  else entry.state.close();
+  rebuildObstacles();
+  invalidateGrid();
+});
+
 const playMove = () => {
   idleTime = 0;
+  emote = null;
   if (isSprinting && actions.Run) return playAnimation('Run');
   playAnimation('Walk');
   if (actions.Walk) actions.Walk.timeScale = isSprinting ? 1.5 : 1;
 };
 
-// Every twelve seconds of standing still, students check their look once
+// A wave, a clap or a hand on the door, seen by other players too
+let emote = null;
+const EMOTES = { KeyZ: ['Wave', 3], KeyX: ['Talk', 4], KeyV: ['Clap', 3] };
+const playEmote = (name, seconds) => {
+  emote = { name, left: seconds };
+};
+
+const AIRBORNE = { weight: 1, hop: 0, bones: {
+  LeftHip: [-0.8, 0], LeftKnee: [1.3, 0], RightHip: [-0.3, 0], RightKnee: [0.8, 0],
+  LeftShoulder: [-0.7, 0], RightShoulder: [-0.7, 0], Spine: [0.15, 0]
+} };
+
+// Every few seconds of standing still, students check their look once
 const playIdle = (delta) => {
+  if (emote && (emote.left -= delta) > 0) return playAnimation(emote.name);
+  emote = null;
   idleTime += delta;
   const check = actions.Check?.getClip().duration;
-  playAnimation(check && idleTime % (12 + check) > 12 ? 'Check' : 'Idle');
+  playAnimation(check && idleTime % (6 + check) > 6 ? 'Check' : 'Idle');
 };
 
 const moveWithCollision = (position, dx, dz) => moveStepwise(THREE, position, dx, dz, obstacles, isBlocked);
@@ -1101,7 +1152,7 @@ const animate = () => {
     });
     seating.update(delta);
     basketball.update(delta);
-    poser.apply((!actions.Sit && seating.pose()) || sportsPlay.pose());
+    poser.apply((!isOnGround && !powers.flying && AIRBORNE) || (!actions.Sit && seating.pose()) || sportsPlay.pose());
     const status = sportsPlay.status();
     sportsBar.style.display = status ? 'block' : 'none';
     sportsBar.textContent = status;
@@ -1236,6 +1287,7 @@ Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
         invalidateGrid();
       }
     }
+    shareDoors();
 
     // Indoors, tell the camera where the ceiling is so it stays below it and you see the rooms
     if (player && campus && cameraRig) {
