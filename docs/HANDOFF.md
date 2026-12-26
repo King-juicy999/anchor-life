@@ -12,9 +12,13 @@ Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-
 5. Demo version.
 
 ### Player character
-Light enough for phones (aim: 10,000 triangles, one 1024 texture, under 2 MB each). Animations: idle, walk, run, sit, pick up, check item, open door. Idle extras: female checks hair and nails, male checks outfit and turns the head.
+Source: Microsoft Rocketbox avatars (MIT, licence in core/static/core/models/LICENSE-ROCKETBOX.txt). Meshy is dropped, do not use it. Under 2 MB and about 10,000 triangles each.
 
-Status (26 December): Meshy is dropped by the owner's decision, do not use it. No model made, nothing spent. How the two models will be made is not decided: ask him first.
+Owner decisions (26 December): normal young students, realistic like GTA VI. Casual wear by default, no suits by default. Players customise their look; some clothes are locked. Height is chosen by the player, saved, checked by the server and shared.
+
+Done: male.glb (Male_Adult_12, casual, 1.78 m, clips Idle, Walk, Run, Sit, Check, CheckItem, OpenDoor), made with scripts/convert_character.mjs. Not used by the game yet.
+
+Next: map the old bone names to the Bip01 skeleton in sportsPlay.js, seating.js and gestures.js and point GAME_CONFIG.player.models at the new files; female model; PickUp clip; height; outfit choice and locks.
 
 Built and waiting for the models: Female or Male choice on the character screen, the server stores and shares it with the current animation, and each student is drawn from their own file. Put female.glb and male.glb in core/static/core/models and point GAME_CONFIG.player.models at them. Clip names the code reads: Idle, Walk, Run, Sit, Check (idle extra). PickUp, CheckItem and OpenDoor are accepted by the server but not played yet. Render must redeploy after this push.
 
