@@ -1,15 +1,24 @@
 # Anchor Life handoff (26 December 2026)
 
-Latest code commit: 931d9b9, Move the sports store to the wall and shift the court and pitch (pushed). Money fix in the ATM, wider main gate with its closed blue side, security post against the gate tower and the store move are done: do not redo or move them.
+Latest pushed commit on student-characters: 15aa735, realistic students, emotes, shared doors and Block C. Money fix in the ATM, wider main gate with its closed blue side, security post against the gate tower and the store move are done: do not redo or move them.
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
 ## Next work, in order
-1. Player character: realistic Nigerian university students, one male and one female, picked on entering, seen correctly by other players. Never Roblox, Minecraft or block shapes.
-2. Guards that look and move like real people.
-3. Sign in book at the security window, saved by the server.
-4. All remaining faculties.
-5. Demo version.
+One item at a time, each tested by the owner before the next.
+
+1. Remove the on screen debug numbers. Built on branch remove-debug-numbers, waiting for his test and push.
+2. Player height: chosen within a sensible range, saved, checked by the server, shown to others. Defaults 1.76 m male, 1.65 m female (he is 6 ft 1 in). Check camera, doors, stairs, seats, ball handling and name tags at the shortest and tallest.
+3. Guards: real looking, short and tall, scaled against students, not only walking up and down, searching the faculty at night for students.
+4. Realistic surroundings: buildings, ground, trees and light. Buildings must suit human height.
+5. Proximity voice chat with off switch, group chat, phones (dial, call, text). Tell him services and costs before building.
+6. Fighting between students and guards with very good animations.
+
+Later: outfits with some locked, pick up animation, check item action.
+
+Not yet checked: sitting, ball handling and stairs with the new students, and Block C stairs, classrooms and balconies. Jump pose is not visible to other players. Colour buttons do nothing on the new models.
+
+Work starts on a new branch from origin/student-characters, never on main.
 
 ### Player character
 Source: Microsoft Rocketbox avatars (MIT, licence in core/static/core/models/LICENSE-ROCKETBOX.txt). Meshy is dropped, do not use it. Under 2 MB and about 10,000 triangles each.

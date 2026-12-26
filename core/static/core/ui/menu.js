@@ -7,7 +7,7 @@ const write = (key, value) => { try { localStorage.setItem(key, value); } catch 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800&display=swap');
 #menu { position: fixed; inset: 0; z-index: 1500; display: flex; align-items: center; padding: 16px 6vw; overflow: auto; color: #fdfaf0; font: 600 15px Nunito, sans-serif; background: linear-gradient(90deg, rgba(22,37,74,.95) 0 30%, rgba(22,37,74,.15) 70%); }
-#menu[hidden], #menu section[hidden], body:not(.playing) :is(#chat, #pause), body:not(.debugging) #debug-panel { display: none !important; }
+#menu[hidden], #menu section[hidden], body:not(.playing) :is(#chat, #pause) { display: none !important; }
 #menu section { display: flex; flex-direction: column; gap: 12px; width: min(340px, 100%); margin: auto 0; }
 #menu h1 { font: 44px/1 Bungee, sans-serif; color: #f5c542; text-shadow: 0 5px 0 #0a1128; }
 #menu h2 { font: 24px Bungee, sans-serif; }
@@ -30,7 +30,6 @@ export function createMenu({ player, onStart }) {
   const look = loadLook();
   let started = false;
   paint(player, look);
-  document.body.classList.toggle('debugging', new URLSearchParams(location.search).has('debug'));
   document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
   const swatches = Object.entries(PARTS).map(([part, [label, colours]]) =>

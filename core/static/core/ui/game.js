@@ -54,8 +54,6 @@ const FLOOR_UP_Y = 4.7 * WORLD_SCALE;
 let isOnGround = true;
 let isSprinting = false;
 
-let debugPanelVisible = true;
-let framesSinceLastUpdate = 0;
 let GLTFLoader = null;
 let isRealModel = false;
 let startTime = null;
@@ -584,23 +582,6 @@ const init = async () => {
     hudName.textContent = playerData.name || 'Player';
     hudMoney.textContent = '₦' + (playerData.money || 0);
   }
-
-  const debugPanel = document.createElement('div');
-  debugPanel.id = 'debug-panel';
-  debugPanel.style.position = 'fixed';
-  debugPanel.style.bottom = '0';
-  debugPanel.style.left = '0';
-  debugPanel.style.background = 'rgba(0, 0, 0, 0.7)';
-  debugPanel.style.color = 'white';
-  debugPanel.style.padding = '8px 12px';
-  debugPanel.style.fontFamily = 'monospace';
-  debugPanel.style.fontSize = '11px';
-  debugPanel.style.lineHeight = '1.4';
-  debugPanel.style.zIndex = '1000';
-  debugPanel.style.display = debugPanelVisible ? 'block' : 'none';
-  debugPanel.style.borderRight = '1px solid rgba(255, 255, 255, 0.2)';
-  debugPanel.style.boxShadow = '0 0 10px rgba(0, 0, 0, 0.3)';
-  document.body.appendChild(debugPanel);
 
   setupInput(renderer.domElement);
   startDemo();
@@ -1180,43 +1161,6 @@ const animate = () => {
     );
   }
 
-  const triangleCount = renderer.info?.render?.triangles || 0;
-
-  framesSinceLastUpdate++;
-  if (framesSinceLastUpdate >= 10) {
-    framesSinceLastUpdate = 0;
-    const callCount = renderer.info?.render?.calls || 0;
-    const glbLoaded = GLTFLoader !== null;
-
-    let display = `
-FPS: ${Math.round(1 / delta)}
-Player: (${playerPos.x.toFixed(1)}, ${playerPos.y.toFixed(1)}, ${playerPos.z.toFixed(1)})
-Camera: (${cameraPos.x.toFixed(1)}, ${cameraPos.y.toFixed(1)}, ${cameraPos.z.toFixed(1)})
-Scene children: ${scene.children.length}
-Render calls: ${callCount}
-Triangles: ${triangleCount}
-GLTF loaded: ${glbLoaded}
-Player: ${isRealModel ? 'GLB' : 'Capsule'}`;
-
-    if (interactionSystem) {
-      const target = interactionSystem.getCurrentTarget();
-      if (target) {
-        display += `Target: ${target.id} (${target.type})
-`;
-      }
-      if (doorSystem) {
-        display += `Door: ${doorSystem.state}
-`;
-      }
-    }
-
-    if (playerNaN) display += 'Player position was NaN - reset to spawn\n';
-    if (cameraNaN) display += 'Camera position was NaN - reset\n';
-
-    const debugPanel = document.getElementById('debug-panel');
-    debugPanel.textContent = display;
-  }
-
   if (keys.KeyQ && cameraRig) {
     cameraRig.turn(-100 * Math.PI / 180 * delta);
   }
@@ -1337,11 +1281,6 @@ window.addEventListener('keydown', (e) => {
     targetPath = [];
     isMoving = false;
     e.preventDefault();
-  }
-  if (e.key === 'F3') {
-    debugPanelVisible = !debugPanelVisible;
-    const panel = document.getElementById('debug-panel');
-    panel.style.display = debugPanelVisible ? 'block' : 'none';
   }
 });
 
