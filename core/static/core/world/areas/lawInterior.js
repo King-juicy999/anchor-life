@@ -1,12 +1,12 @@
 // Block A, the Faculty of Law. All measures in metres, in the unscaled campus coordinates.
-// The building runs from x = -49 to x = 22 and from z = 132 to z = 152. The grand entrance is in
+// The building runs from x = -49 to x = 25 and from z = 132 to z = 152. The grand entrance is in
 // the east wall at z = 142. Inside there are two double height halls (the lobby at the front and
 // a hall at the far end), each with two dog leg stairways, and between them a long corridor with
 // eight rooms on each floor: offices on the ground floor, classrooms and lecture halls above.
 import { buildHall, FLOOR_UP, FLOOR_2 } from './lawHalls.js';
 
 export const LAW_FLOOR_PLAN = {
-  minX: -49, maxX: 22, minZ: 132, maxZ: 152,
+  minX: -49, maxX: 25, minZ: 132, maxZ: 152,
   roomsMinX: -44.7,
   corridor: { minZ: 139.75, maxZ: 144.25 },
   lobbyWestX: 17.7,
@@ -278,7 +278,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
     mesh.position.set(x, y, z);
     group.add(mesh);
   };
-  for (const [x, z] of [[19.9, 142], [-46.9, 142]]) addLamp(x, LH - 0.05, z, 2, 1);
+  for (const [x, z] of [[21.4, 142], [-46.9, 142]]) addLamp(x, LH - 0.05, z, 2, 1);
   for (const [yBase, ceiling] of [[0, H], [FLOOR_UP, LH], [FLOOR_2, P.topCeilingY]]) {
     for (let x = -41; x <= 15; x += 7) addLamp(x, ceiling - 0.05, midZ);
     for (const r of groundRooms) {
@@ -292,8 +292,8 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
     light.userData.interior = intensity;
     group.add(light);
   };
-  addLight(19.9, LH - 1.5, 137, 90, 34);
-  addLight(19.9, LH - 1.5, 147, 90, 34);
+  addLight(21.4, LH - 1.5, 137, 90, 34);
+  addLight(21.4, LH - 1.5, 147, 90, 34);
   addLight(-46.9, LH - 1.5, 142, 90, 34);
   for (const x of [-32, -14, 6]) addLight(x, H - 0.8, midZ, 40, 22);
   for (const x of [-32, -14, 6]) addLight(x, FLOOR_UP + H - 0.8, midZ, 40, 22);
@@ -310,6 +310,6 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
       { level: 1, bounds: { minX: P.minX, maxX: P.maxX, minZ: P.minZ, maxZ: P.maxZ }, ceilingY: LH },
       { level: 2, bounds: { minX: P.minX, maxX: P.maxX, minZ: P.minZ, maxZ: P.maxZ }, ceilingY: P.topCeilingY }
     ],
-    landmarks: [{ name: 'Law Faculty Lobby', x: 20, z: 142 }]
+    landmarks: [{ name: 'Law Faculty Lobby', x: 23, z: 142 }]
   };
 }

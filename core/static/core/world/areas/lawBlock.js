@@ -4,7 +4,7 @@
 import { buildLawInterior } from './lawInterior.js';
 import { buildLawBalcony, BACK_BALCONY, FRONT_BALCONY } from './lawBalcony.js';
 
-const FOOTPRINT = [[22, 132], [-49, 132], [-49, 152], [22, 152], [22, 132]];
+const FOOTPRINT = [[25, 132], [-49, 132], [-49, 152], [25, 152], [25, 132]];
 
 export function buildLawBlock(THREE, kit, data, { dx = 0, dz = 0, sign, lobby, roomNames = {}, idPrefix = '' }) {
     const { floorHeight } = data;
@@ -20,7 +20,7 @@ export function buildLawBlock(THREE, kit, data, { dx = 0, dz = 0, sign, lobby, r
         floorHeight,
         wall: style.wall,
         roof: style.roof,
-        doors: [{ id: 'law_door', x: 22, z: 142, width: 3.2, height: 4.2, level: 0, noCanopy: true }],
+        doors: [{ id: 'law_door', x: 25, z: 142, width: 3.2, height: 4.2, level: 0, noCanopy: true }],
         balconies: [BACK_BALCONY, FRONT_BALCONY]
     });
 
@@ -34,7 +34,7 @@ export function buildLawBlock(THREE, kit, data, { dx = 0, dz = 0, sign, lobby, r
         colliders.push(...balcony.colliders);
     }
     // The sign hangs on the front of the first floor balcony
-    kit.addSign(group, { text: sign, x: 27.75, y: 8.75, z: 142, faces: '+x', width: 4.8 });
+    kit.addSign(group, { text: sign, x: 30.75, y: 8.75, z: 142, faces: '+x', width: 4.8 });
 
     const move = b => ({ ...b, minX: b.minX + dx, maxX: b.maxX + dx, minZ: b.minZ + dz, maxZ: b.maxZ + dz });
     return {
@@ -47,7 +47,7 @@ export function buildLawBlock(THREE, kit, data, { dx = 0, dz = 0, sign, lobby, r
         zones: [...interior.zones, ...balconies.flatMap(b => b.zones)].map(z => ({ ...z, bounds: move(z.bounds) })),
         // The handles share their leaves with the drawn doors; only their positions need moving
         doors: [...built.doors, ...interior.doors].map(d => ({ ...d, id: idPrefix + d.id, glass: true, x: d.x + dx, z: d.z + dz })),
-        landmarks: [{ name: lobby, x: 20 + dx, z: 142 + dz }],
+        landmarks: [{ name: lobby, x: 23 + dx, z: 142 + dz }],
         lights: interior.group.children.filter(o => o.isPointLight)
     };
 }

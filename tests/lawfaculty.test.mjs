@@ -21,7 +21,7 @@ const report = (ok, message) => {
 
 console.log('=== Law Faculty ground floor ===');
 report(!!door, 'The Law Faculty entrance door exists');
-report(door && Math.abs(door.x - 33) < 0.01 && Math.abs(door.z - 213) < 0.01, 'The door sits in the middle of the east wall (z = 213)');
+report(door && Math.abs(door.x - 37.5) < 0.01 && Math.abs(door.z - 213) < 0.01, 'The door sits in the middle of the east wall (z = 213)');
 report(campus.indoorZones.some(z => z.level === 0 && z.ceilingY < 8) && campus.indoorZones.some(z => z.level === 0 && z.ceilingY > 12) && campus.indoorZones.some(z => z.level === 1), 'Each floor has ceiling heights, so the camera can stay below them');
 
 const edges = [
@@ -77,9 +77,21 @@ for (const [name, spot] of Object.entries(spots)) {
   report(!reaches([30 * WORLD_SCALE, 142 * WORLD_SCALE], spot, closedObstacles), `${name} cannot be reached with the door closed`);
 }
 report(LAW_ROOMS.length === 8, 'The ground floor has eight offices');
-report(isBlocked(new THREE.Vector3(33, 0, 199), openObstacles), 'The east wall beside the door is solid');
+report(isBlocked(new THREE.Vector3(37.5, 0, 199), openObstacles), 'The east wall beside the door is solid');
 report(isBlocked(new THREE.Vector3(-13.5 * WORLD_SCALE, 0, 135 * WORLD_SCALE), openObstacles), 'The wall between two rooms is solid');
 report(!isBlocked(new THREE.Vector3(-13 * WORLD_SCALE, 0, 142 * WORLD_SCALE), openObstacles), 'The corridor is open');
+
+// The printing place in Block C, with its storage room behind a door
+const storeDoor = campus.doors.find(d => d.id === 'c_store_door');
+report(!!storeDoor, 'The storage room has a door');
+const storeClosed = [...openObstacles, { x: storeDoor.x, z: storeDoor.z, width: storeDoor.width, depth: DOOR_THICKNESS, height: storeDoor.height }];
+const street = [22 * WORLD_SCALE, 88 * WORLD_SCALE];
+const at = (x, z) => [x * WORLD_SCALE, z * WORLD_SCALE];
+report(reaches(street, at(12, 90.3), openObstacles), 'A customer can walk up to the bench');
+report(reaches(street, at(11, 94), openObstacles), 'The gap beside the counter leads to the staff side');
+report(reaches(street, at(11.4, 96.3), openObstacles), 'The storage room can be entered');
+report(!reaches(street, at(11.4, 96.3), storeClosed), 'The storage room cannot be entered with its door closed');
+report(campus.seats.filter(s => Math.abs(s.z - 91.4 * WORLD_SCALE) < 0.1).length === 3, 'The customer bench seats three');
 
 console.log(`\nResults: ${passed}/${passed + failed} tests passed`);
 if (failed > 0) process.exit(1);

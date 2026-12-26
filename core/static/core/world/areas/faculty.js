@@ -1,4 +1,5 @@
 import { buildLawBlock } from './lawBlock.js';
+import { buildPrintShop } from './printShop.js';
 
 // Where Block B stands compared with Block A: the same building, moved
 export const BLOCK_B = { dx: -5, dz: -27 };
@@ -63,6 +64,10 @@ export function buildFaculty(THREE, kit, data) {
         colliders.push(...block.colliders);
     }
 
+    const printShop = buildPrintShop(THREE, kit, BLOCK_C);
+    facultyGroup.add(printShop.group);
+    colliders.push(...printShop.colliders);
+
     // One set of indoor lamps serves every block: more sets would slow the game down.
     // The game moves it to whichever block the player is nearest.
     const lights = new THREE.Group();
@@ -72,7 +77,7 @@ export function buildFaculty(THREE, kit, data) {
 
     // Paved paths from the entrances to the road
     for (const block of [BLOCK_B, BLOCK_C]) {
-        kit.addBox(facultyGroup, null, { x: 25.2 + block.dx, y: 0.04, z: 142 + block.dz, width: 6.4, height: 0.06, depth: 3, color: '#d4c0a1', solid: false });
+        kit.addBox(facultyGroup, null, { x: 28.2 + block.dx, y: 0.04, z: 142 + block.dz, width: 6.4, height: 0.06, depth: 3, color: '#d4c0a1', solid: false });
     }
 
     const blockSigns = data.signs.filter(s => s.faces === '+x' && !/^BLOCK [ABC]\b/.test(s.text));
@@ -96,7 +101,8 @@ export function buildFaculty(THREE, kit, data) {
         group: facultyGroup,
         colliders,
         landmarks,
-        doors: blocks.flatMap(block => block.doors),
+        doors: [...blocks.flatMap(block => block.doors), ...printShop.doors],
+        seats: printShop.seats,
         zones: blocks.flatMap(block => block.zones),
         surfaces: blocks.flatMap(block => block.surfaces),
         moveLights(z) {

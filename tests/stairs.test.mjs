@@ -52,7 +52,7 @@ class Player {
 }
 
 const halls = [
-  { name: 'lobby', outerX: LAW_FLOOR_PLAN.maxX, dirIn: -1, innerU: 4.3 },
+  { name: 'lobby', outerX: LAW_FLOOR_PLAN.maxX, dirIn: -1, innerU: 7.3 },
   { name: 'end hall', outerX: LAW_FLOOR_PLAN.minX, dirIn: 1, innerU: 4.3 }
 ];
 
@@ -69,6 +69,15 @@ for (const hall of halls) {
   p.walkTo(...at(1.2, 4));
   p.walkTo(...at(3.2, 4));
   report(Math.abs(p.pos.x / S - hall.outerX) < 2.2, `${hall.name}: the rail between the flights holds`);
+}
+
+// The lobby is wider than its stairs, so the stairwell is railed off upstairs
+{
+  const at = (u, v) => [LAW_FLOOR_PLAN.maxX - u, LAW_FLOOR_PLAN.minZ + v];
+  const p = new Player(...at(1.2, 8));
+  const round = [at(1.2, 6), at(1.2, 1), at(3.2, 1), at(3.2, 7.5), at(5.8, 7.5), at(5.8, 3)];
+  report(round.every(q => p.walkTo(...q)) && Math.abs(p.pos.y - FLOOR_UP) < 0.05, 'lobby: there is floor beside the stairwell upstairs');
+  report(!p.walkTo(...at(3.2, 3)) && Math.abs(p.pos.y - FLOOR_UP) < 0.05, 'lobby: the stairwell rail stops a fall');
 }
 
 // On up from the first floor to the second, and all the way back down

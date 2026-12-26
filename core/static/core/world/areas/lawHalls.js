@@ -39,6 +39,8 @@ export function buildHall(THREE, kit, group, hall, plan) {
   const stone = '#c9c0a8';
   const silver = '#c3c8ce';
   const slab = '#b4ae9c';
+  // Where the stairwell ends. A hall wider than the two flights has floor beyond it.
+  const well = Math.min(innerU, FLIGHT2[1] + 0.1);
 
   // A handrail with posts between two points given as [u, v, floor height]
   const rail = (a, b) => {
@@ -58,6 +60,7 @@ export function buildHall(THREE, kit, group, hall, plan) {
 
   const mid = (FLIGHT1[1] + FLIGHT2[0]) / 2;
   block(rect(mid - 0.05, mid + 0.05, LANDING, BOTTOM), 'all');
+  if (well < innerU) block(rect(well - 0.05, well + 0.05, 0, BOTTOM), 'all');
   for (const [level, [base, top]] of STOREYS.entries()) {
     const half = (base + top) / 2;
     // ---- The two flights, solid down to the floor ----
@@ -81,9 +84,15 @@ export function buildHall(THREE, kit, group, hall, plan) {
     // Stair sides. The first flight is against the outer wall and the second against the inner wall.
     rail([mid, BOTTOM, base], [mid, LANDING, half]);
     rail([mid, LANDING, half], [mid, BOTTOM, top]);
+    if (well < innerU) {
+      rail([well, LANDING, half], [well, BOTTOM, top]);
+      rail([well, 0, top], [well, LANDING, top]);
+    }
 
     // ---- First floor: covered everywhere except where the upper flight comes up ----
-    for (const r of [rect(0, FLIGHT2[0], 0, depth), rect(FLIGHT2[0], innerU, BOTTOM, depth)]) {
+    const floors = [rect(0, FLIGHT2[0], 0, depth), rect(FLIGHT2[0], innerU, BOTTOM, depth)];
+    if (well < innerU) floors.push(rect(well, innerU, 0, BOTTOM));
+    for (const r of floors) {
       surfaces.push({ ...r, y: top });
       draw(r, top - 0.3, top, slab);
     }

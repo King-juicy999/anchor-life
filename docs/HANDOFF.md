@@ -7,7 +7,14 @@ Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-
 ## Next work, in order
 One item at a time, each tested by the owner before the next.
 
-1. Remove the on screen debug numbers. Built on branch remove-debug-numbers, waiting for his test and push.
+1. Debug numbers removed (3dd9d5c, pushed and checked).
+
+Current work (26 December): faculties, C Block first, one thing at a time, then remind him of the next.
+
+- Built on branch c-block-print-shop, waiting for his test: fronts of Blocks A, B and C moved from x 22 to 25 (balcony, doors, signs, paths, plaza with it), railed floor beside the lobby stairs, and the Block C printing place (world/areas/printShop.js) with bench, counter, gap, colour and black and white printers and a storage room behind a door. No staff yet. 25 is the limit: Block C's balcony nearly reaches the road.
+- D and E get the same width when they are built.
+
+Queued: smarter guards of normal human size who talk to and question students and recognise clothing and haircut (GTA VI police style), and haircuts for players (needs separate hair models, hair is part of each head now).
 2. Player height: chosen within a sensible range, saved, checked by the server, shown to others. Defaults 1.76 m male, 1.65 m female (he is 6 ft 1 in). Check camera, doors, stairs, seats, ball handling and name tags at the shortest and tallest.
 3. Guards: real looking, short and tall, scaled against students, not only walking up and down, searching the faculty at night for students.
 4. Realistic surroundings: buildings, ground, trees and light. Buildings must suit human height.

@@ -11,7 +11,7 @@ const balcony = (x, out) => ({
   open: { width: 16.7, base: FLOOR_UP, height: FLOOR_2 - FLOOR_UP + 4.15 }
 });
 export const BACK_BALCONY = balcony(-49, -1);
-export const FRONT_BALCONY = balcony(22, 1);
+export const FRONT_BALCONY = balcony(25, 1);
 
 const OPENING = 3.8;          // half width of the opening
 export const SIDE_DEPTH = 4.6; // how far the bay sticks out at its ends

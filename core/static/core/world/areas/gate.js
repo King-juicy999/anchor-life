@@ -40,7 +40,7 @@ export function buildGate(THREE, kit, data) {
   const benchColor = kit.material('#8b4513');
   const flagpoleColor = kit.material('#8b4513');
 
-  const plazaXMin = 22.5;
+  const plazaXMin = 25.5;
   const plazaXMax = 30.5;
   const plazaZMin = 136;
   const plazaZMax = 148;
@@ -92,7 +92,7 @@ export function buildGate(THREE, kit, data) {
   };
 
   // Trees at the corners of the plaza, kept clear of the front balcony
-  for (const [x, z] of [[plazaXMin + 1, plazaZMin - 4.5], [plazaXMax - 1, plazaZMin - 1.5]]) addTree(x, z, 1.3);
+  for (const [x, z] of [[plazaXMin + 1.5, plazaZMin - 6], [plazaXMax + 1.5, plazaZMax + 5]]) addTree(x, z, 1.3);
 
 
   const benchGeo = new THREE.BoxGeometry(1.2, 0.3, 0.4);
@@ -104,17 +104,17 @@ export function buildGate(THREE, kit, data) {
 
   const benchMesh2 = new THREE.Mesh(benchGeo, benchColor);
   benchMesh2.castShadow = true;
-  benchMesh2.position.set(plazaXMin + 7, 0.15, plazaZMax - 2);
+  benchMesh2.position.set(plazaXMin + 4, 0.15, plazaZMax - 2);
   group.add(benchMesh2);
-  colliders.push({ x: plazaXMin + 7, z: plazaZMax - 2, width: 1.2, depth: 0.4, height: 0.3 });
+  colliders.push({ x: plazaXMin + 4, z: plazaZMax - 2, width: 1.2, depth: 0.4, height: 0.3 });
 
   const flagpoleHeight = 5;
   const flagpoleGeo = new THREE.CylinderGeometry(0.1, 0.1, flagpoleHeight, 8);
   const flagpoleMesh = new THREE.Mesh(flagpoleGeo, flagpoleColor);
   flagpoleMesh.castShadow = true;
-  flagpoleMesh.position.set(plazaXMax - 1, flagpoleHeight / 2, plazaZMin + 1.5);
+  flagpoleMesh.position.set(plazaXMax + 1, flagpoleHeight / 2, plazaZMin + 1.5);
   group.add(flagpoleMesh);
-  colliders.push({ x: plazaXMax - 1, z: plazaZMin + 1.5, width: 0.2, depth: 0.2, height: flagpoleHeight });
+  colliders.push({ x: plazaXMax + 1, z: plazaZMin + 1.5, width: 0.2, depth: 0.2, height: flagpoleHeight });
 
   // Wide gate: the side we use stays open to the east, the other side is closed for good
   for (const x of [32.4, 52]) box(x, 2, gz - 1, 0.8, 4, 0.8, navy, true);
@@ -274,7 +274,7 @@ export function buildGate(THREE, kit, data) {
   }
 
   landmarks.push({ name: 'Main Gate', x: 44.4, z: 176 });
-  landmarks.push({ name: 'Law Faculty', x: 22, z: 142 });
+  landmarks.push({ name: 'Law Faculty', x: 25, z: 142 });
 
   return { seats, zones, 
     group,
