@@ -5,9 +5,9 @@ const EXIT = 180.5; // nobody goes further than this toward the gate
 const SLOT = 20;    // seconds before a guard picks a new place
 const SPEED = 2.5;
 // Where the seated guards sit: x, z and the way they face. The woman at the window is second
-const POSTS = [[24, 176.9, 0], [30.6, 175.5, Math.PI / 2], [27.5, 176.9, 0], [49.8, 175, Math.PI / 2], [52.2, 175, -Math.PI / 2]];
+const POSTS = [[53.3, 171, Math.PI / 2], [37.4, 177.7, Math.PI / 2], [55.7, 171, -Math.PI / 2]];
 // Open ground inside the gate: any spot can be reached from any other in a straight line
-const SPOTS = [[34, 177], [45, 177], [39, 168], [33, 160], [46, 160], [40, 152], [34, 166], [47, 170]];
+const SPOTS = [[31, 166], [45, 177], [39, 168], [33, 160], [46, 160], [40, 152], [34, 166], [47, 170]];
 const QUESTIONS = ['Stop there. Where are you coming from?', 'Let me see your ID card.',
   'You are looking too fine today. Where are you going?', 'What is inside that load?', 'Why are you not in class?'];
 
@@ -94,7 +94,7 @@ export function createGuards(THREE, scene, notify) {
       const slot = Math.floor(now / SLOT);
       guards.forEach((guard, i) => {
         const { body } = guard;
-        // Five are seated: one at the sign in window, two at the desks, two under the umbrella
+        // Three are seated: one at the sign in window, two under the umbrella
         if (i < POSTS.length) {
           const [x, z, facing] = POSTS[i];
           pose(guard, true);
@@ -110,7 +110,7 @@ export function createGuards(THREE, scene, notify) {
         const done = Math.min(1, (now % SLOT) * SPEED / (far || 1));
         pose(guard, false, done < 1 ? Math.sin(now * 7 + i) : 0);
         // Guards who share a spot stand a little apart
-        body.position.set(fromX + (toX - fromX) * done + (i - 6) * 0.7, 0, fromZ + (toZ - fromZ) * done);
+        body.position.set(fromX + (toX - fromX) * done + (i - 5) * 0.7, 0, fromZ + (toZ - fromZ) * done);
         if (done < 1) {
           body.rotation.y = Math.atan2(toX - fromX, toZ - fromZ);
         }

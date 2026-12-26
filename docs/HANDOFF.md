@@ -46,7 +46,7 @@ Tables at (-80,142), (-72,142), (-76,148). Metal bench at x -91.6. Two ATMs per 
 ### Main gate
 The wall step beside the main gate (x 28) is removed. The boundary in campusData.js now runs straight from (28,182) to (-40.85,162.3).
 
-A small security post stands there (x 24 to 30, z 165 to 173) with its door and sign facing the gate road. The post can be entered and has chairs, a desk and lockers. ui/guards.js has 8 guards (male and female, blue shirts, purple trousers); 6 roam inside the gate on a clock based pattern and ask questions, 2 sit in the post. Nobody can pass the main gate, admin included. Code is in world/areas/gate.js and ui/guards.js.
+Owner approved layout: the security post is a small upright box (x 34.6 to 39, z 175 to 180.2) against the front of the gate tower, window to the open east side, door on the west side, inside only one table and chair. The closed blue gate (x 32.8 to 37.4) is directly behind it with the parents' blue bench. The open side runs east to the pillar at x 52; the guards' umbrella is at x 54.5, z 171. ui/guards.js has 8 guards: 5 roam, 1 at the window, 2 under the umbrella. Nobody can pass the main gate, admin included. Code is in world/areas/gate.js and ui/guards.js.
 
 The avenue trees and the two south plaza corner trees are removed. No trees on that side.
 

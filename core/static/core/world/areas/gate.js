@@ -13,7 +13,7 @@ export function buildGate(THREE, kit, data) {
     color: '#bfe3e6'
   });
 
-  const gateGap = { xMin: 32.5, xMax: 47, zMin: 178, zMax: 186 };
+  const gateGap = { xMin: 32.5, xMax: 51.9, zMin: 178, zMax: 186 };
 
   for (let i = group.children.length - 1; i >= 0; i--) {
     const child = group.children[i];
@@ -116,14 +116,13 @@ export function buildGate(THREE, kit, data) {
   group.add(flagpoleMesh);
   colliders.push({ x: plazaXMax - 1, z: plazaZMin + 1.5, width: 0.2, depth: 0.2, height: flagpoleHeight });
 
-  // Pillars at both sides of the opening, with the leaves folded back against the walls
-  for (const x of [32.4, 47]) {
-    const away = x < gx ? -1 : 1;
-    const leafZ = gz - 1.9;
-    box(x, 2, gz - 1, 0.8, 4, 0.8, navy, true);
-    box(x + away * 2.2, 1.8, leafZ, 4.0, 3.6, 0.25, navy, true);
-    for (let i = 0; i < 5; i++) box(x + away * (0.8 + i * 0.76), 1.8, leafZ, 0.12, 3.6, 0.36, '#2f4170');
-  }
+  // Wide gate: the side we use stays open to the east, the other side is closed for good
+  for (const x of [32.4, 52]) box(x, 2, gz - 1, 0.8, 4, 0.8, navy, true);
+  box(35.1, 1.8, gz - 1, 4.6, 3.6, 0.25, '#1f4fa8', true);
+  for (let x = 33.3; x < 37; x += 0.76) box(x, 1.8, gz - 1, 0.12, 3.6, 0.36, '#2f6fd6');
+  // The open leaf swings inwards, clear of the sports store
+  box(52, 1.8, gz - 3.4, 0.25, 3.6, 4, navy, true);
+  for (let i = 0; i < 5; i++) box(52, 1.8, gz - 1.9 - i * 0.76, 0.36, 3.6, 0.12, '#2f4170');
 
   box(gx, 1.6, gz, 4.6, 3.2, 3.6, teal, true);
   box(gx, 3.35, gz, 5.4, 0.3, 4.4, navy);
@@ -164,46 +163,44 @@ export function buildGate(THREE, kit, data) {
   disc(0.95, 0.46, '#ffffff');
   disc(0.6, 0.52, navy);
 
-  // The security post, built into the school wall: door on the school side, sign in window on the gate side
+  // The security post stands against the front of the tower: window to the open gate, door on the wall side
   const post = (x, y, z, width, height, depth, color, solid = false) =>
     kit.addBox(group, colliders, { x, y, z, width, height, depth, color, solid });
   const wall = (x, z, width, depth, height = 3.5) => post(x, height / 2, z, width, height, depth, '#f4efe2', true);
-  wall(23.5, 171, 3, 0.3);
-  wall(29.25, 171, 4.5, 0.3);
-  wall(22, 175.7, 0.3, 9.4);
-  wall(31.5, 172.5, 0.3, 3);
-  wall(31.5, 179.3, 0.3, 4.6);
-  wall(31.5, 175.5, 0.3, 3, 1.1);
-  post(31.5, 2.95, 175.5, 0.3, 1.1, 3, '#f4efe2');
-  post(31.7, 1.15, 175.5, 0.8, 0.1, 3.2, '#8b4513');
-  post(31.2, 1.25, 175.5, 0.5, 0.06, 0.7, '#ffffff');
-  post(26.75, 3.65, 175.8, 10.3, 0.3, 10.4, navy);
-  kit.addSign(group, { text: 'SECURITY POST', x: 31.7, y: 3.1, z: 172.6, faces: '+x', width: 3 });
-  kit.addSign(group, { text: 'SIGN IN HERE', x: 31.7, y: 2.75, z: 175.5, faces: '+x', width: 3 });
-  // Two desks with screens and a row of lockers
-  for (const x of [24, 27.5]) {
-    post(x, 0.45, 178, 2, 0.9, 1, '#8b4513', true);
-    post(x, 1.15, 178.2, 0.8, 0.45, 0.1, '#141416');
-  }
-  for (const z of [172, 173, 174]) post(22.5, 1.1, z, 0.6, 2.2, 0.8, '#5d6d7e', true);
-
+  wall(36.8, 175, 4.4, 0.3);
+  wall(36, 180.05, 2.8, 0.3);
+  wall(34.6, 175.4, 0.3, 0.8);
+  wall(34.6, 178.9, 0.3, 2.6);
+  wall(39, 175.75, 0.3, 1.5);
+  wall(39, 179.55, 0.3, 1.3);
+  wall(39, 177.7, 0.3, 2.4, 1.1);
+  post(39, 2.95, 177.7, 0.3, 1.1, 2.4, '#f4efe2');
+  post(36.8, 3.65, 177.6, 4.8, 0.3, 5.6, navy);
+  post(39.25, 1.15, 177.7, 0.7, 0.1, 2.4, '#8b4513');
+  post(39.25, 1.23, 177.7, 0.4, 0.06, 0.6, '#ffffff');
+  kit.addSign(group, { text: 'SIGN IN HERE', x: 39.2, y: 2.85, z: 177.7, faces: '+x', width: 2.4 });
+  kit.addSign(group, { text: 'SECURITY POST', x: 36.8, y: 2.9, z: 174.8, faces: '-z', width: 3.6 });
+  // One table and one chair, facing the window
+  post(38.3, 0.45, 177.7, 0.7, 0.9, 1.6, '#8b4513', true);
   const chair = (x, z, facing) => {
     post(x, 0.27, z, 0.6, 0.23, 0.6, '#1d2a4d');
     post(x - Math.sin(facing) * 0.3, 0.7, z - Math.cos(facing) * 0.3, facing % Math.PI ? 0.1 : 0.6, 0.7, facing % Math.PI ? 0.6 : 0.1, '#1d2a4d');
   };
-  for (const [x, z, facing] of [[30.6, 175.5, Math.PI / 2], [24, 176.9, 0], [27.5, 176.9, 0]]) chair(x, z, facing);
-  // The bench behind the post, against its wall, for parents and visitors
-  post(29.2, 0.27, 170.6, 4.2, 0.23, 0.6, '#8b4513');
-  const seats = [27.8, 29.2, 30.6].map(x => ({ x, y: 0, z: 170.6, facing: Math.PI }));
+  chair(37.4, 177.7, Math.PI / 2);
+
+  // Parents and visitors wait on the blue bench against the closed gate, behind the post
+  post(35.1, 0.27, 180.5, 4.6, 0.23, 0.6, '#2f6fd6');
+  const seats = [33.2, 34].map(x => ({ x, y: 0, z: 180.5, facing: Math.PI }));
+
   // Across the gate, the guards' umbrella and chairs
-  post(51, 1.5, 175, 0.15, 3, 0.15, '#4a4f57', true);
+  post(54.5, 1.5, 171, 0.15, 3, 0.15, '#4a4f57', true);
   const umbrella = new THREE.Mesh(new THREE.ConeGeometry(2.6, 0.9, 10), kit.material('#b3202a'));
-  umbrella.position.set(51, 3.3, 175);
+  umbrella.position.set(54.5, 3.3, 171);
   umbrella.castShadow = true;
   group.add(umbrella);
-  chair(49.8, 175, Math.PI / 2);
-  chair(52.2, 175, -Math.PI / 2);
-  const zones = [{ level: 0, bounds: { minX: 22, maxX: 31.5, minZ: 171, maxZ: 181 }, ceilingY: 3.5 }];
+  chair(53.3, 171, Math.PI / 2);
+  chair(55.7, 171, -Math.PI / 2);
+  const zones = [{ level: 0, bounds: { minX: 34.6, maxX: 39, minZ: 175, maxZ: 180.2 }, ceilingY: 3.5 }];
 
   const roadWidth = 4;
 

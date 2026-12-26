@@ -497,7 +497,7 @@ const init = async () => {
   // The security post window: every entry goes in the book
   interactionSystem.registerInteractable('sign_in', {
     type: 'sign_in',
-    position: { x: 32.8 * WORLD_SCALE, z: 175.5 * WORLD_SCALE },
+    position: { x: 40 * WORLD_SCALE, z: 177.7 * WORLD_SCALE },
     interactionRadius: 2,
     cone: 180,
     getPrompt: () => 'Press F to sign in',
