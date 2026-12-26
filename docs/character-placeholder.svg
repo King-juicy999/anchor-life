@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" style="background:#1a1a2e">
+  <defs>
+    <linearGradient id="skinGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" style="stop-color:#f1c9a5;stop-opacity:1" />
+      <stop offset="1" style="stop-color:#d2a077;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="shirtGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" style="stop-color:#45c4b3;stop-opacity:1" />
+      <stop offset="1" style="stop-color:#16254a;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="pantsGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" style="stop-color:#68809e;stop-opacity:1" />
+      <stop offset="1" style="stop-color:#5c3a26;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="shoeGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" style="stop-color:#f5f3ec;stop-opacity:1" />
+      <stop offset="1" style="stop-color:#8a7a55;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Hair/Cap -->
+  <path d="M20 30 Q100 10 180 30 L180 55 Q100 35 20 55 Z" fill="#2c3e50"/>
+
+  <!-- Head with realistic proportions -->
+  <ellipse cx="100" cy="65" rx="22" ry="26" fill="url(#skinGrad)" stroke="#a67c52" stroke-width="2"/>
+
+  <!-- Face features (no black dot) -->
+  <ellipse cx="88" cy="60" rx="4" ry="3" fill="#8b5a2b"/>
+  <ellipse cx="112" cy="60" rx="4" ry="3" fill="#8b5a2b"/>
+  <path d="M92 75 Q100 82 108 75" stroke="#8b5a2b" stroke-width="3" fill="none" stroke-linecap="round"/>
+
+  <!-- Neck -->
+  <rect x="85" y="91" width="30" height="12" rx="8" fill="url(#skinGrad)"/>
+
+  <!-- Body (torso) - realistic human proportions -->
+  <path d="M75 103 Q100 165 125 103 Z" fill="url(#shirtGrad)" stroke="#3a5a7e" stroke-width="2"/>
+
+  <!-- Arms -->
+  <path d="M75 105 Q65 130 70 155" stroke="url(#skinGrad)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M125 105 Q135 130 130 155" stroke="url(#skinGrad)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Hands -->
+  <circle cx="65" cy="155" r="8" fill="#f1c9a5" stroke="#a67c52" stroke-width="2"/>
+  <circle cx="135" cy="155" r="8" fill="#f1c9a5" stroke="#a67c52" stroke-width="2"/>
+
+  <!-- Legs -->
+  <path d="M85 165 Q85 230 95 230" fill="url(#pantsGrad)"/>
+  <path d="M115 165 Q115 230 105 230" fill="url(#pantsGrad)"/>
+
+  <!-- Shoes -->
+  <ellipse cx="90" cy="230" rx="12" ry="8" fill="url(#shoeGrad)"/>
+  <ellipse cx="110" cy="230" rx="12" ry="8" fill="url(#shoeGrad)"/>
+
+  <!-- Thighs (for better proportion) -->
+  <ellipse cx="92" cy="195" rx="10" ry="18" fill="url(#skinGrad)"/>
+  <ellipse cx="108" cy="195" rx="10" ry="18" fill="url(#skinGrad)"/>
+
+  <!-- Character label -->
+  <text x="100" y="280" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">ANCHOR UNIVERSITY STUDENT</text>
+  <text x="100" y="295" font-family="Arial, sans-serif" font-size="12" fill="#cccccc" text-anchor="middle">NO BLACK DOTS - PROPER CHARACTER MODEL</text>
+</svg>
