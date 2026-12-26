@@ -29,6 +29,23 @@ class CampusTests(SimpleTestCase):
         self.assertEqual((await ada.receive_json_from())['type'], 'leave')
         await ada.disconnect()
 
+    def test_others_see_your_character_and_pose(self):
+        async_to_sync(self.dress)()
+
+    async def dress(self):
+        ada, ben = [WebsocketCommunicator(application, '/ws/world/') for _ in range(2)]
+        await ada.connect()
+        await ada.send_json_to({'type': 'join', 'name': 'Ada', 'character': 'female', 'a': 'Sit'})
+        await ada.receive_json_from()
+        await ben.connect()
+        await ben.send_json_to({'type': 'join', 'name': 'Ben', 'character': 'robot', 'a': 'Fly'})
+        seen = next(iter((await ben.receive_json_from())['players'].values()))
+        self.assertEqual((seen['character'], seen['a']), ('female', 'Sit'))
+        joined = await ada.receive_json_from()
+        self.assertEqual((joined['character'], 'a' in joined), ('male', False))
+        await ben.disconnect()
+        await ada.disconnect()
+
     @override_settings(ADMIN_KEY='open-sesame', ADMIN_NAME='Boss')
     def test_only_an_admin_can_ban(self):
         async_to_sync(self.moderate)()

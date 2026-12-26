@@ -12,6 +12,7 @@ from . import bank, match
 
 ROOM = 'campus'
 MAX_PLAYERS = 50
+ANIMATIONS = ('Idle', 'Walk', 'Run', 'Sit', 'PickUp', 'CheckItem', 'OpenDoor', 'Check')
 players = {}  # who is online right now, kept in memory on one server
 seats = {}  # private: each player's connection and device, never sent to anyone
 banned = set()  # banned devices, cleared when the server restarts
@@ -55,7 +56,8 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             if not self.admin and name.lower() == settings.ADMIN_NAME.lower():
                 name = 'Student'
             players[self.pid] = {'name': name, 'x': 0, 'y': 0, 'z': 0, 'r': 0}
-            players[self.pid].update(position(data), look=colours(data.get('look')))
+            character = 'female' if data.get('character') == 'female' else 'male'
+            players[self.pid].update(position(data), look=colours(data.get('look')), character=character)
             await self.send_json({'type': 'welcome', 'you': self.pid, 'match': match.view(), 'players': {k: v for k, v in players.items() if k != self.pid}})
             await self.channel_layer.group_add(ROOM, self.channel_name)
             await self.share({'type': 'join', **players[self.pid]})
@@ -131,7 +133,10 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
 
 
 def position(data):
-    return {k: data[k] for k in ('x', 'y', 'z', 'r') if isinstance(data.get(k), (int, float)) and math.isfinite(data[k])}
+    spot = {k: data[k] for k in ('x', 'y', 'z', 'r') if isinstance(data.get(k), (int, float)) and math.isfinite(data[k])}
+    if data.get('a') in ANIMATIONS:
+        spot['a'] = data['a']
+    return spot
 
 
 def colours(look):

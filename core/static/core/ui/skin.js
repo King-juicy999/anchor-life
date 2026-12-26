@@ -16,6 +16,10 @@ export function saveLook(look) {
   window.dispatchEvent(new CustomEvent('lookchange', { detail: look }));
 }
 
+export function loadCharacter() {
+  try { return localStorage.getItem('character') === 'female' ? 'female' : 'male'; } catch { return 'male'; }
+}
+
 export function paint(body, look = {}) {
   body.traverse(part => {
     if (part.isMesh && look[part.material.name]) part.material.color.set(look[part.material.name]);

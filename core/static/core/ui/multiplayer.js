@@ -1,7 +1,7 @@
 // Other students on campus: connects to the server, draws them and runs the chat box.
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { powers, runCommand } from './admin.js';
-import { loadLook, paint } from './skin.js';
+import { loadCharacter, loadLook, paint } from './skin.js';
 
 const CSS = `
 #chat { position: fixed; top: 36px; right: 12px; width: min(260px, 55vw); z-index: 600; font-size: 13px; color: #fff; }
@@ -33,14 +33,13 @@ function nameTag(THREE, name) {
   return sprite;
 }
 
-export function createMultiplayer(THREE, scene, player, actions, url) {
+export function createMultiplayer(THREE, scene, player, characters, url) {
   const name = stored('name');
   const others = new Map();
-  // Copied once, before anything changes how your own character looks
-  const template = clone(player);
   let socket;
   let wait = 0;
   let sent = '';
+  let move = 'Idle';
   let banned = false;
   const device = deviceId();
 
@@ -52,7 +51,7 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
   const send = data => socket.readyState === WebSocket.OPEN && socket.send(JSON.stringify(data));
   const state = () => {
     const { x, y, z } = player.position;
-    return { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), r: +player.rotation.y.toFixed(2) };
+    return { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), r: +player.rotation.y.toFixed(2), a: move };
   };
 
   let look = loadLook();
@@ -62,15 +61,15 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
   });
 
   function add(id, info) {
-    const body = clone(template);
+    const { scene: source, animations } = characters[info.character] || characters.male;
+    const body = clone(source);
     body.traverse(part => { if (part.isMesh) part.material = part.material.clone(); });
     paint(body, info.look);
     body.position.set(info.x, info.y, info.z);
     body.add(nameTag(THREE, info.name));
     scene.add(body);
     const mixer = new THREE.AnimationMixer(body);
-    const moves = {};
-    for (const key of ['Idle', 'Walk']) if (actions[key]) moves[key] = mixer.clipAction(actions[key].getClip()).play();
+    const moves = Object.fromEntries(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
     others.set(id, { body, mixer, moves, target: info });
   }
 
@@ -90,7 +89,7 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
   function connect() {
     status.textContent = 'Connecting, this can take a minute';
     socket = new WebSocket(url);
-    socket.onopen = () => { send({ type: 'join', name, device, look, key: stored('adminKey'), ...state() }); sent = ''; powers.admin = false; };
+    socket.onopen = () => { send({ type: 'join', name, device, look, character: loadCharacter(), key: stored('adminKey'), ...state() }); sent = ''; powers.admin = false; };
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data);
       if (message.type === 'welcome') Object.entries(message.players).forEach(([id, info]) => add(id, info));
@@ -141,7 +140,8 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
   connect();
 
   return {
-    update(dt) {
+    update(dt, player, current) {
+      move = current || 'Idle';
       // Your position goes out ten times a second, and only when it changes
       wait += dt;
       const now = JSON.stringify(state());
@@ -149,13 +149,18 @@ export function createMultiplayer(THREE, scene, player, actions, url) {
         sent = now;
         wait = 0;
       }
-      for (const { body, mixer, moves, target } of others.values()) {
+      for (const other of others.values()) {
+        const { body, mixer, moves, target } = other;
         const goal = new THREE.Vector3(target.x, target.y, target.z);
         const walking = body.position.distanceTo(goal) > 0.1;
         body.position.lerp(goal, Math.min(1, dt * 10));
         body.rotation.y = target.r;
-        moves.Walk?.setEffectiveWeight(walking ? 1 : 0);
-        moves.Idle?.setEffectiveWeight(walking ? 0 : 1);
+        const name = moves[target.a] ? target.a : walking ? 'Walk' : 'Idle';
+        if (name !== other.playing && moves[name]) {
+          moves[other.playing]?.fadeOut(0.2);
+          moves[name].reset().fadeIn(other.playing ? 0.2 : 0).play();
+          other.playing = name;
+        }
         mixer.update(dt);
       }
     }

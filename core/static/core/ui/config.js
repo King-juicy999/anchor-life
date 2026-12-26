@@ -12,7 +12,8 @@ export const GAME_CONFIG = {
 
   // Player model
   player: {
-    modelPath: '/static/core/models/player.glb',
+    // Both use the old model until female.glb and male.glb are made
+    models: { female: '/static/core/models/player.glb', male: '/static/core/models/player.glb' },
     scale: 0.85
   },
 

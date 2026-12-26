@@ -1,10 +1,32 @@
-# Anchor Life handoff (25 December 2026)
+# Anchor Life handoff (26 December 2026)
 
-Latest code commit: e35a754, Add Back of Fac yard with Zenith Bank, working ATM and seating (pushed; owner testing)
+Latest code commit: 931d9b9, Move the sports store to the wall and shift the court and pitch (pushed). Money fix in the ATM, wider main gate with its closed blue side, security post against the gate tower and the store move are done: do not redo or move them.
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
+## Next work, in order
+1. Player character: realistic Nigerian university students, one male and one female, picked on entering, seen correctly by other players. Never Roblox, Minecraft or block shapes.
+2. Guards that look and move like real people.
+3. Sign in book at the security window, saved by the server.
+4. All remaining faculties.
+5. Demo version.
+
+### Player character
+Made with Meshy. Show concept images and credit cost, then wait for approval before spending. Light enough for phones (aim: 10,000 triangles, one 1024 texture, under 2 MB each). Animations: idle, walk, run, sit, pick up, check item, open door. Idle extras: female checks hair and nails, male checks outfit and turns the head. The owner animates whatever Meshy lacks.
+
+Status: no image or model made and no credits spent. The workspace cannot reach api.meshy.ai, so the owner must allow the Meshy domains or make the files in the Meshy web app.
+
+Catalog ids: walk 30 (male) or 1 (female), sit 33 (male) or 32 (female), pick up 276 (male), pick up and inspect 281 (female), door 285. No clip found by name for hair, nails, outfit or male item check.
+
+Built and waiting for the models: Female or Male choice on the character screen, the server stores and shares it with the current animation, and each student is drawn from their own file. Put female.glb and male.glb in core/static/core/models and point GAME_CONFIG.player.models at them. Clip names the code reads: Idle, Walk, Run, Sit, Check (idle extra). PickUp, CheckItem and OpenDoor are accepted by the server but not played yet. Render must redeploy after this push.
+
+Code still to change with the model:
+- ui/sportsPlay.js, ui/seating.js and ui/gestures.js turn bones of the old 7 bone rig by name. Map them to the new skeleton without renaming functions.
+- ui/skin.js colours by material name; a Meshy model has a painted texture. Owner to decide whether colour choice stays.
+
 ## How the owner works
+- Do the work yourself; never hand him a prompt for another AI. No key or password in the repository.
+- Before moving or reshaping a building, draw a top view sketch and wait for his yes.
 - Simplest code, professional, no React. Do not rename existing functions or variables. Never use a hyphen as a dash in text.
 - Never push for him. Give the changed files, then the commit message and commands (PowerShell).
 - He says "check" after a push: verify the real files and measure, do not trust tests alone.
@@ -66,7 +88,7 @@ Each bank has two ATMs. Accounts are with Zenith, so an FCMB ATM charges N100 pe
 npm and Django tests passed; not viewed in a browser.
 
 ## Open
-Load checks on resumption, seizing immoral dressing, breaking up fights, lunchtime, guards living and changing on the Law Faculty ground floor, opening doors, AI chat by text and voice (needs an AI service chosen; key only on Render), moving the sports store and court (location needed), umbrella and chairs for students by the gate.
+Load checks on resumption, seizing immoral dressing, breaking up fights, lunchtime, guards living and changing on the Law Faculty ground floor, opening doors, AI chat by text and voice (needs an AI service chosen; key only on Render), umbrella and chairs for students by the gate.
 
 ## Later
 Heat and thirst for students, Park of Life (not yet described), third faculty floor, Block B insides, bigger hostel with a low wall between its wings (waiting for photos), accounts with a database, permanent bans, fouls and free throws.

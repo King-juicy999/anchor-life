@@ -20,6 +20,8 @@ import { createGuards } from './guards.js';
 import { startDemo } from './demo.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createMenu } from './menu.js';
+import { loadCharacter } from './skin.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createBasketball } from './basketball.js';
 import { powers, lift } from './admin.js';
 
@@ -30,6 +32,8 @@ let multiplayer = null;
 let guards = null;
 let mixer = null;
 let actions = {};
+let characters = null;
+let idleTime = 0;
 let scene = null;
 let campus = null;
 let camera = null;
@@ -591,7 +595,7 @@ const init = async () => {
 
   renderer.compile(scene, camera);
   animate();
-  createMenu({ player, onStart: () => { multiplayer = createMultiplayer(THREE, scene, player, actions, GAME_CONFIG.multiplayerUrl); } });
+  createMenu({ player, onStart: () => { multiplayer = createMultiplayer(THREE, scene, player, characters, GAME_CONFIG.multiplayerUrl); } });
 };
 
 const loadPlayerData = async () => {
@@ -639,44 +643,35 @@ const loadPlayerData = async () => {
 };
 
 const loadPlayerModel = async () => {
-  if (!GLTFLoader) {
-    console.warn('GLTFLoader not available, using capsule placeholder');
-    isRealModel = false;
-    return { model: createCapsule(), mixer: null, actions: {} };
-  }
-
-  const loader = new GLTFLoader();
-
+  const standIn = { scene: null, animations: [] };
   try {
-    const gltf = await loader.loadAsync(GAME_CONFIG.player.modelPath);
-    const model = gltf.scene;
-
-    model.traverse((child) => {
-      if (child.isMesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-
+    const loader = new GLTFLoader();
+    const { female, male } = GAME_CONFIG.player.models;
+    // A file both students share is downloaded once
+    const first = loader.loadAsync(female);
+    characters = { female: await first, male: await (male === female ? first : loader.loadAsync(male)) };
     isRealModel = true;
-
-    if (gltf.animations && gltf.animations.length > 0) {
-      const mixers = new THREE.AnimationMixer(model);
-      const actns = {};
-      gltf.animations.forEach((clip) => {
-        actns[clip.name] = mixers.clipAction(clip);
-      });
-      if (actns.Idle) actns.Idle.play();
-
-      return { model, mixer: mixers, actions: actns };
-    }
-
-    return { model, mixer: null, actions: {} };
   } catch (e) {
     console.warn('Player model not found, using capsule placeholder');
+    standIn.scene = createCapsule();
+    characters = { female: standIn, male: standIn };
     isRealModel = false;
-    return { model: createCapsule(), mixer: null, actions: {} };
   }
+
+  const { scene: source, animations } = characters[loadCharacter()];
+  const model = clone(source);
+  // Your own materials, so painting and camera fading never touch other students
+  model.traverse((child) => {
+    if (!child.isMesh) return;
+    child.material = child.material.clone();
+    child.castShadow = true;
+    child.receiveShadow = true;
+  });
+
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = Object.fromEntries(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
+  actions.Idle?.play();
+  return { model, mixer, actions };
 };
 
 const createCapsule = () => {
@@ -926,6 +921,21 @@ const playAnimation = (name) => {
   currentAction = name;
 };
 
+// A model with a run clip uses it, the old one walks faster
+const playMove = () => {
+  idleTime = 0;
+  if (isSprinting && actions.Run) return playAnimation('Run');
+  playAnimation('Walk');
+  if (actions.Walk) actions.Walk.timeScale = isSprinting ? 1.5 : 1;
+};
+
+// Every twelve seconds of standing still, students check their look once
+const playIdle = (delta) => {
+  idleTime += delta;
+  const check = actions.Check?.getClip().duration;
+  playAnimation(check && idleTime % (12 + check) > 12 ? 'Check' : 'Idle');
+};
+
 const moveWithCollision = (position, dx, dz) => moveStepwise(THREE, position, dx, dz, obstacles, isBlocked);
 
 const animate = () => {
@@ -1025,15 +1035,9 @@ const animate = () => {
         : moveWithCollision(player.position, dir.x * moveSpeed * delta, dir.z * moveSpeed * delta);
 
       if (moved) {
-        playAnimation('Walk');
-        if (mixer && actions['Walk']) {
-          actions['Walk'].timeScale = isSprinting ? 1.5 : 1;
-        }
+        playMove();
       } else {
-        playAnimation('Idle');
-        if (mixer && actions['Walk']) {
-          actions['Walk'].timeScale = 1;
-        }
+        playIdle(delta);
       }
     } else if (!playerBlocked) {
       if (targetPath.length > 0) {
@@ -1068,16 +1072,10 @@ const animate = () => {
             targetPath = [];
             isMoving = false;
           }
-          playAnimation('Walk');
-          if (mixer && actions['Walk']) {
-            actions['Walk'].timeScale = isSprinting ? 1.5 : 1;
-          }
+          playMove();
         }
       } else {
-        playAnimation('Idle');
-        if (mixer && actions['Walk']) {
-          actions['Walk'].timeScale = 1;
-        }
+        playIdle(delta);
       }
     }
   }
@@ -1085,11 +1083,11 @@ const animate = () => {
   // Shooting and passing are done standing still
   if (sportsPlay?.busy || seating.sitting) {
     targetPath = [];
-    playAnimation('Idle');
+    playAnimation(seating.sitting && actions.Sit ? 'Sit' : 'Idle');
   }
 
   guards?.update(player.position);
-  multiplayer?.update(delta, player);
+  multiplayer?.update(delta, player, currentAction);
   poser?.restore();
   if (mixer) mixer.update(delta);
 
@@ -1103,7 +1101,7 @@ const animate = () => {
     });
     seating.update(delta);
     basketball.update(delta);
-    poser.apply(seating.pose() || sportsPlay.pose());
+    poser.apply((!actions.Sit && seating.pose()) || sportsPlay.pose());
     const status = sportsPlay.status();
     sportsBar.style.display = status ? 'block' : 'none';
     sportsBar.textContent = status;
