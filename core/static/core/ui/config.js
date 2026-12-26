@@ -12,9 +12,10 @@ export const GAME_CONFIG = {
 
   // Player model
   player: {
-    // Both use the old model until female.glb and male.glb are made
-    models: { female: '/static/core/models/player.glb', male: '/static/core/models/player.glb' },
-    scale: 0.85
+    models: { female: '/static/core/models/female.glb', male: '/static/core/models/male.glb' },
+    // Metres: how tall each file is, and how tall that student stands by default
+    modelHeight: { female: 1.744, male: 1.781 },
+    height: { female: 1.65, male: 1.76 }
   },
 
   // Movement
@@ -32,7 +33,7 @@ export const GAME_CONFIG = {
     maxDistance: 24,
     defaultDistance: 8,
     zoomSpeed: 0.5,
-    targetOffsetY: 1.3,
+    targetOffsetY: 2,
     turnSpeed: 100
   },
 
@@ -62,3 +63,7 @@ export const GAME_CONFIG = {
     cooldown: 0.35
   }
 };
+export function characterScale(kind) {
+  const { height, modelHeight } = GAME_CONFIG.player;
+  return WORLD_SCALE * height[kind] / modelHeight[kind];
+}

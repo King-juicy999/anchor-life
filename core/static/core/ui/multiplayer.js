@@ -1,4 +1,5 @@
 // Other students on campus: connects to the server, draws them and runs the chat box.
+import { characterScale } from './config.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { powers, runCommand } from './admin.js';
 import { loadCharacter, loadLook, paint } from './skin.js';
@@ -66,7 +67,12 @@ export function createMultiplayer(THREE, scene, player, characters, url) {
     body.traverse(part => { if (part.isMesh) part.material = part.material.clone(); });
     paint(body, info.look);
     body.position.set(info.x, info.y, info.z);
-    body.add(nameTag(THREE, info.name));
+    const scale = characterScale(characters[info.character] ? info.character : 'male');
+    body.scale.setScalar(scale);
+    const tag = nameTag(THREE, info.name);
+    tag.scale.divideScalar(scale);
+    tag.position.y = 3 / scale;
+    body.add(tag);
     scene.add(body);
     const mixer = new THREE.AnimationMixer(body);
     const moves = Object.fromEntries(animations.map(clip => [clip.name, mixer.clipAction(clip)]));

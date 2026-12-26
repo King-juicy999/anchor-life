@@ -1,6 +1,6 @@
 import { createSky } from './sky.js';
 import * as THREE from 'three';
-import { GAME_CONFIG, CAMPUS_WIDTH, WORLD_SCALE } from './config.js';
+import { GAME_CONFIG, CAMPUS_WIDTH, WORLD_SCALE, characterScale } from './config.js';
 import { moveWithCollision as moveStepwise } from './movement.js';
 import { groundHeightAt, levelForHeight, collidersForLevel } from './walkSurfaces.js';
 import { buildCampus } from '../world/campus.js';
@@ -397,7 +397,7 @@ const init = async () => {
   const jumpVelocity = Math.sqrt(2 * GAME_CONFIG.jumpHeight * GAME_CONFIG.gravity);
 
   if (player) {
-    player.scale.setScalar(GAME_CONFIG.player.scale);
+    player.scale.setScalar(characterScale(loadCharacter()));
     player.position.copy(campusResult.spawnPoint);
     player.position.y = 0;
     player.rotation.set(0, 0, 0);

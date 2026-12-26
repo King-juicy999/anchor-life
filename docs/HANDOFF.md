@@ -16,17 +16,9 @@ Source: Microsoft Rocketbox avatars (MIT, licence in core/static/core/models/LIC
 
 Owner decisions (26 December): normal young students, realistic like GTA VI. Casual wear by default, no suits by default. Players customise their look; some clothes are locked. Height is chosen by the player, saved, checked by the server and shared.
 
-Done: male.glb (Male_Adult_12, casual, 1.78 m, clips Idle, Walk, Run, Sit, Check, CheckItem, OpenDoor), made with scripts/convert_character.mjs. Not used by the game yet.
+Done: male.glb (Male_Adult_12, 1.76 m) and female.glb (Female_Adult_02 body, Business_Female_01 head, skin repainted, 1.65 m) are in the game, made with scripts/convert_character.mjs. The script adds pivots with the old bone names, so sportsPlay.js, seating.js and gestures.js did not change. player.glb is removed. Two players in a browser see each other correctly.
 
-Next: map the old bone names to the Bip01 skeleton in sportsPlay.js, seating.js and gestures.js and point GAME_CONFIG.player.models at the new files; female model; PickUp clip; height; outfit choice and locks.
-
-Built and waiting for the models: Female or Male choice on the character screen, the server stores and shares it with the current animation, and each student is drawn from their own file. Put female.glb and male.glb in core/static/core/models and point GAME_CONFIG.player.models at them. Clip names the code reads: Idle, Walk, Run, Sit, Check (idle extra). PickUp, CheckItem and OpenDoor are accepted by the server but not played yet. Render must redeploy after this push.
-
-Code still to change with the model:
-- ui/sportsPlay.js, ui/seating.js and ui/gestures.js turn bones of the old 7 bone rig by name. Map them to the new skeleton without renaming functions.
-- ui/skin.js colours by material name; a new model may have a painted texture. Owner to decide whether colour choice stays.
-
-Branch feature/character-replacement-refactor: scripts/create-character-model.mjs (crashed, built from basic shapes) and the unused gltf-pipeline package are removed, and the guards' dark eyes and hair buns are back. The black dot near the player was the empty basketball menu in ui/basketball.js, now hidden until it has buttons. The old character design spec and placeholder drawing are removed.
+Next: check sitting, doors, stairs and ball handling at the new size; player chosen height (saved, checked by the server, shared); outfits and locked clothes (the colour buttons do nothing on the new models); PickUp clip.
 
 ## How the owner works
 - Do the work yourself; never hand him a prompt for another AI. No key or password in the repository.

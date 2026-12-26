@@ -12,7 +12,8 @@ for (const file of [
   'dist/static/core/ui/config.js',
   'dist/static/core/ui/pathfinding.js',
   'dist/static/core/world/campus.js',
-  'dist/static/core/models/player.glb'
+  'dist/static/core/models/female.glb',
+  'dist/static/core/models/male.glb'
 ]) {
   if (!existsSync(file)) {
     console.error('Missing after build: ' + file);
