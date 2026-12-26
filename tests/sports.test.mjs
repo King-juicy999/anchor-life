@@ -47,7 +47,7 @@ report(walk(44, 170, 68, 170, campus.colliders), 'no wall stands between the gat
 
 const store = CAMPUS_DATA.buildings.find(b => b.id === 51);
 const sx = store.points.map(p => p[0]), sz = store.points.map(p => p[1]);
-report(Math.max(...sx) < CAGE.minX && Math.max(...sz) < 181.5 && Math.min(...sz) > 170, 'the sports store is by the front wall, with the court beside it');
+report(Math.min(...sx) > CAGE.minX && Math.max(...sx) < CAGE.maxX && Math.max(...sz) < 181.5 && Math.min(...sz) > CAGE.maxZ, 'the sports store stands between the court and the front wall');
 report(COVERED.minX > CAGE.maxX + 3 && STANDS.minZ > PITCH.maxZ + 2, 'seating is behind the court and along the pitch, with a walkway');
 const tops = campus.walkSurfaces.filter(s => s.minX >= COVERED.minX * S && s.minZ >= STANDS.minZ * S && s.maxZ <= COVERED.maxZ * S).map(s => s.y);
 report(tops.length >= 4 && Math.max(...tops) < 2 && campus.seats.length > 100, 'there are many seats on tiers low enough to walk up');

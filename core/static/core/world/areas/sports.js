@@ -4,12 +4,12 @@
 
 // The court is drawn larger than FIBA size so it feels right next to the players
 export const COURT_SCALE = 1.2;
-export const COURT = { minX: 72, maxX: 105.6, minZ: 157, maxZ: 175 }; // the painted lines, lying west to east
-export const CAGE = { minX: 70, maxX: 107.6, minZ: 154, maxZ: 178, height: 7, gateWidth: 2.4, gateHeight: 2.8 };
-export const PITCH = { minX: 54, maxX: 159, minZ: 83, maxZ: 151 };
+export const COURT = { minX: 72, maxX: 105.6, minZ: 153, maxZ: 171 }; // the painted lines, lying west to east
+export const CAGE = { minX: 70, maxX: 107.6, minZ: 150, maxZ: 174, height: 7, gateWidth: 2.4, gateHeight: 2.8 };
+export const PITCH = { minX: 54, maxX: 159, minZ: 79, maxZ: 147 };
 // The seating behind the court (covered) and along the pitch (open tiers)
-export const COVERED = { minX: 111, maxX: 117, minZ: 155, maxZ: 178, roof: 3 };
-export const STANDS = { minX: 117, maxX: 156, minZ: 155, maxZ: 163 };
+export const COVERED = { minX: 111, maxX: 117, minZ: 151, maxZ: 174, roof: 3 };
+export const STANDS = { minX: 117, maxX: 156, minZ: 151, maxZ: 159 };
 
 export function buildSports(THREE, kit) {
   const group = new THREE.Group();
@@ -252,7 +252,7 @@ export function buildSports(THREE, kit) {
   block((T.minX + T.maxX) / 2, T.maxZ, T.maxX - T.minX, 0.2, 2);
   for (const x of [T.minX, T.maxX]) block(x, T.minZ + depth * 2, 0.2, depth * 2, 2);
 
-  kit.addSign(group, { text: 'SPORTS STORE', x: 59.8, y: 4, z: 174.4, faces: '-z', width: 6 });
+  kit.addSign(group, { text: 'SPORTS STORE', x: 80.8, y: 4, z: 175.7, faces: '-z', width: 6 });
 
   return { group, colliders, doors, seats, surfaces, zones, landmarks: [{ name: 'Sports Area', x: 49, z: gateZ }] };
 }

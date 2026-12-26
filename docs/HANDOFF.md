@@ -70,3 +70,6 @@ Load checks on resumption, seizing immoral dressing, breaking up fights, lunchti
 
 ## Later
 Heat and thirst for students, Park of Life (not yet described), third faculty floor, Block B insides, bigger hostel with a low wall between its wings (waiting for photos), accounts with a database, permanent bans, fouls and free throws.
+
+### Sports area (owner chose this to match the real school)
+The court, seats and pitch sit 4 m further from the main wall (pitch z 79 to 147, net z 150 to 174). The sports store (building 51, x 74 to 87.5) stands between the court and the wall. The pitch cannot move further without crowding the Boys' Hostel walk.
