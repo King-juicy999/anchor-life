@@ -12,7 +12,7 @@ export function createBasketball(sports, player, notify) {
   let shown = '';
 
   const panel = document.createElement('div');
-  panel.style.cssText = 'position:fixed;left:50%;bottom:170px;transform:translateX(-50%);z-index:600;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:92vw;padding:8px;border-radius:8px;background:rgba(13,27,42,0.85);color:#fff;font-size:13px';
+  panel.style.cssText = 'position:fixed;left:50%;bottom:170px;transform:translateX(-50%);z-index:600;display:none;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:92vw;padding:8px;border-radius:8px;background:rgba(13,27,42,0.85);color:#fff;font-size:13px';
   document.body.append(panel);
 
   const mine = () => match?.teams.findIndex(team => team.includes(me)) ?? -1;

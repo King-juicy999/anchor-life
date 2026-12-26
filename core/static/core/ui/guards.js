@@ -59,8 +59,8 @@ export function createGuards(THREE, scene, notify) {
     add(body, tube(0.075, 0.085, 0.14), skin, 0, 1.62, 0);
     add(body, ball(0.17), skin, 0, 1.82, 0).scale.y = 1.15;
     add(body, new THREE.SphereGeometry(0.182, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), black, 0, 1.85, -0.01).scale.y = 1.15;
-    if (woman) add(body, ball(0.1), skin, 0, 1.84, -0.19);
-    for (const side of [-1, 1]) add(body, ball(0.022), skin, side * 0.06, 1.84, 0.162);
+    if (woman) add(body, ball(0.1), black, 0, 1.84, -0.19);
+    for (const side of [-1, 1]) add(body, ball(0.022), black, side * 0.06, 1.84, 0.162);
     const legs = [-0.11, 0.11].map(x => limb(body, x, 0.9, 0.1, trousers, trousers,
       knee => add(knee, new THREE.BoxGeometry(0.14, 0.09, 0.27), black, 0, -0.43, 0.06)));
     const arms = [-1, 1].map(side => limb(body, side * (wide + 0.06), 1.5, 0.07, shirt, skin,
