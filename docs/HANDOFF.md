@@ -12,21 +12,17 @@ Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-
 5. Demo version.
 
 ### Player character
-Made with Meshy. Show concept images and credit cost, then wait for approval before spending. Light enough for phones (aim: 10,000 triangles, one 1024 texture, under 2 MB each). Animations: idle, walk, run, sit, pick up, check item, open door. Idle extras: female checks hair and nails, male checks outfit and turns the head. The owner animates whatever Meshy lacks.
+Light enough for phones (aim: 10,000 triangles, one 1024 texture, under 2 MB each). Animations: idle, walk, run, sit, pick up, check item, open door. Idle extras: female checks hair and nails, male checks outfit and turns the head.
 
-Status (26 December): no image or model made and no credits spent. The claude.ai workspace cannot resolve api.meshy.ai. The owner must allow api.meshy.ai, www.meshy.ai and assets.meshy.ai, then approve a browser login. No key in chat or in the repository.
-
-Cost from https://docs.meshy.ai/en/api/pricing (stored copy of 27 October, check again before spending), per student: concept image 9, textured model 30, remesh to 10,000 triangles 5, rigging 5, six library clips 18. Total 67, or 134 for both. Run should come with rigging. Not approved yet.
-
-Catalog ids: walk 30 (male) or 1 (female), sit 33 (male) or 32 (female), pick up 276 (male), pick up and inspect 281 (female), door 285. No clip found by name for hair, nails, outfit or male item check.
+Status (26 December): Meshy is dropped by the owner's decision, do not use it. No model made, nothing spent. How the two models will be made is not decided: ask him first.
 
 Built and waiting for the models: Female or Male choice on the character screen, the server stores and shares it with the current animation, and each student is drawn from their own file. Put female.glb and male.glb in core/static/core/models and point GAME_CONFIG.player.models at them. Clip names the code reads: Idle, Walk, Run, Sit, Check (idle extra). PickUp, CheckItem and OpenDoor are accepted by the server but not played yet. Render must redeploy after this push.
 
 Code still to change with the model:
 - ui/sportsPlay.js, ui/seating.js and ui/gestures.js turn bones of the old 7 bone rig by name. Map them to the new skeleton without renaming functions.
-- ui/skin.js colours by material name; a Meshy model has a painted texture. Owner to decide whether colour choice stays.
+- ui/skin.js colours by material name; a new model may have a painted texture. Owner to decide whether colour choice stays.
 
-Branch feature/character-replacement-refactor: scripts/create-character-model.mjs (crashed, built from basic shapes) and the unused gltf-pipeline package are removed, and the guards' dark eyes and hair buns are back. The black dot near the player was the empty basketball menu in ui/basketball.js, now hidden until it has buttons. Owner to decide whether docs/character-design-spec.md (wrongly mentions Phaser) and docs/character-placeholder.svg stay.
+Branch feature/character-replacement-refactor: scripts/create-character-model.mjs (crashed, built from basic shapes) and the unused gltf-pipeline package are removed, and the guards' dark eyes and hair buns are back. The black dot near the player was the empty basketball menu in ui/basketball.js, now hidden until it has buttons. The old character design spec and placeholder drawing are removed.
 
 ## How the owner works
 - Do the work yourself; never hand him a prompt for another AI. No key or password in the repository.
