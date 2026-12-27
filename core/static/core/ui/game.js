@@ -76,6 +76,7 @@ const campusDoors = [];
 let sportsPlay = null;
 let basketball = null;
 let skills = null;
+let lastDraw = 0;
 let easy = null;
 let poser = null;
 let sportsBar = null;
@@ -1242,8 +1243,12 @@ const animate = () => {
     }
   }
 
+  // Behind the menu the campus is drawn a few times a second, so buttons answer at once
+  const now = performance.now();
+  const due = document.body.classList.contains('playing') || now - lastDraw > 1000;
   try {
-    if (scene.background) {
+    if (scene.background && due) {
+      lastDraw = now;
       renderer.render(scene, camera);
     }
   } catch (e) {

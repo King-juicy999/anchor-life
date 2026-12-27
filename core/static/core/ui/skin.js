@@ -24,6 +24,14 @@ export function loadCharacter() {
 
 // The model as it was loaded, so clothes can be changed again and again
 const originals = new WeakMap();
+// The last clothes drawn for each model, so the fitting room and the player share the work
+const drawn = new WeakMap();
+
+function dress(mesh, map, names, look) {
+  const key = JSON.stringify(look);
+  if (drawn.get(map)?.key !== key) drawn.set(map, { key, texture: texture(mesh, map.image, names, look) });
+  return drawn.get(map).texture;
+}
 
 // Which piece of clothing covers a point, from the bone that moves it most
 function region(bone) {
@@ -149,11 +157,15 @@ export function paint(body, look = {}) {
   body.traverse(mesh => {
     if (!mesh.isSkinnedMesh || !mesh.material.name.endsWith('_body') || !mesh.material.map) return;
     if (!originals.has(mesh)) originals.set(mesh, { map: mesh.material.map, geometry: mesh.geometry, names: boneNames(mesh) });
-    const { map, geometry, names } = originals.get(mesh);
+    const original = originals.get(mesh);
+    // Already wearing this: nothing to draw again
+    if (original.look === JSON.stringify(look)) return;
+    original.look = JSON.stringify(look);
+    const { map, geometry, names } = original;
     if (mesh.material.map !== map) mesh.material.map.dispose();
     if (mesh.geometry !== geometry) mesh.geometry.dispose();
     const dressed = look.shoeColour || (look.top && look.top !== 'own') || (look.bottom && look.bottom !== 'own');
-    mesh.material.map = dressed ? texture(mesh, map.image, names, look) : map;
+    mesh.material.map = dressed ? dress(mesh, map, names, look) : map;
     mesh.geometry = look.bottom === 'baggy' || look.bottom === 'cargo' ? loose(geometry, names) : geometry;
     mesh.material.needsUpdate = true;
   });

@@ -4,10 +4,13 @@ Latest pushed commit on student-characters: 15aa735, realistic students, emotes,
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
+## Menu speed (27 December)
+Branch menu-speed, waiting for his test. Frontend only. The campus behind the menu is drawn once a second, clothes are only repainted when they change, and the fitting room is prepared early. In a headless browser most screens went from about 250 ms to under 40 ms; the first visit to the character screen and colour changes are still 0.1 to 0.6 s there.
+
 ## Smoother layup and pass (27 December)
 Branch smooth-moves, made from easy-controls (pushed, not merged), waiting for his test. Frontend only. Layup drives to the ring with knees bending, passes can be made while running, a catch settles into the hands, and running with a pass held for over 0.9 s is travelling.
 
-His queue, one at a time: vaulting over benches; slow main menu (he says screens take a while to open); skills (each player gets a random default skill, can train it and learn others, sees them in game; examples football, sewing and knitting, cooking, tech skills such as hacking the in game ATM or phones; many skills that fit a private university; cooking is against the rules and being caught by security can mean suspension; he wants this done very carefully).
+His queue, one at a time: vaulting over benches, then the faculties. The skills system is a future project, written down in docs/SKILLS.md; do not build it yet.
 
 ## Easy controls, keyboard only (27 December)
 Branch easy-controls, waiting for his test. Frontend only, so Render does not need a redeploy. For players with no mouse (laptops assumed, he has not confirmed). Switch is at the top of the court menu and in the Tab menu, saved in the browser. On: Space shoots (hold and let go), Enter passes, the player turns with the arrows, auto shooting is on. Arrows and Enter work in the court, Tab, ATM and main menus (ui/easy.js). Phones are not covered. Smoother layup and pass, then vaulting, come after this.

@@ -50,6 +50,9 @@ export function createPreview({ scene: source, animations }, holder, height) {
     renderer.render(scene, camera);
   }
 
+  // Ready the materials now, so the first visit to the fitting room does not wait for them
+  renderer.compile(scene, camera);
+
   return {
     show(open, look) {
       paint(body, look);
