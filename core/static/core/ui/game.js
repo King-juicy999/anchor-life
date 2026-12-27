@@ -25,6 +25,7 @@ import { createMenu } from './menu.js';
 import { loadCharacter } from './skin.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createBasketball } from './basketball.js';
+import { createSkills } from './skills.js';
 import { powers, lift } from './admin.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
@@ -73,6 +74,7 @@ let doorSystem = null;
 const campusDoors = [];
 let sportsPlay = null;
 let basketball = null;
+let skills = null;
 let poser = null;
 let sportsBar = null;
 let sportsHelp = null;
@@ -430,6 +432,7 @@ const init = async () => {
   sportsPlay = createSportsPlay(THREE, scene, { notify: setMessage });
   poser = createPoser(THREE, player);
   basketball = createBasketball(sportsPlay, player, setMessage);
+  skills = createSkills(sportsPlay);
   sportsHelp = createSportsHelp();
   sportsBar = document.createElement('div');
   sportsBar.id = 'sports-bar';
@@ -1107,6 +1110,14 @@ const animate = () => {
     });
     seating.update(delta);
     basketball.update(delta);
+    skills.update();
+    // Auto shooting swings the camera round behind the player, facing the hoop
+    const hoop = sportsPlay.aim();
+    if (hoop) {
+      const behind = Math.atan2(player.position.z - hoop.z, player.position.x - hoop.x);
+      const gap = Math.atan2(Math.sin(behind - cameraRig.yaw), Math.cos(behind - cameraRig.yaw));
+      cameraRig.turn(gap * Math.min(1, 7 * delta));
+    }
     poser.apply((!isOnGround && !powers.flying && AIRBORNE) || (!actions.Sit && seating.pose()) || sportsPlay.pose());
     const status = sportsPlay.status();
     sportsBar.style.display = status ? 'block' : 'none';

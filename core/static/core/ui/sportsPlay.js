@@ -102,6 +102,10 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
   let body = null;     // the player, kept so the pose can put the hands on the ball
   let practice = false;
 
+  let coach = { level: 0, auto: false, scored() {} };
+  // Seconds either side of the top of the jump that still count as good timing
+  const forgiveness = () => 0.07 + coach.level * 0.006 + (coach.auto ? 0.1 : 0);
+
   const clearBall = ball => Object.assign(ball, { held: false, shot: null, resetIn: 0, wait: 0, net: null, restart: null, outIn: 0, fromThrow: false, dead: false });
   Object.values(balls).forEach(clearBall);
 
@@ -189,15 +193,16 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
 
     // A few degrees either way is forgiven; past that the shot goes wide
     const off = offAngle(player, hoop.x, hoop.z);
-    const wide = Math.sign(off) * Math.max(0, Math.abs(off) - 0.14);
+    const wide = Math.sign(off) * Math.max(0, Math.abs(off) - 0.14 - coach.level * 0.012);
     const towards = Math.atan2(hoop.x - ball.pos.x, hoop.z - ball.pos.z);
     const aim = Math.abs(off) > 0.9 ? player.rotation.y : towards + wide * 0.7;
 
     // Early comes up short, late goes long
     const early = time - JUMP_PEAK;
-    const timing = Math.sign(early) * Math.max(0, Math.abs(early) - 0.07) * (1 + metres * 0.45) * S;
-    const scatter = (random() - 0.5) * 2 * (0.018 * metres + (moving ? 0.22 : 0)) * S;
-    const sideways = (random() - 0.5) * 2 * (0.012 * metres + (moving ? 0.12 : 0)) * S;
+    const timing = Math.sign(early) * Math.max(0, Math.abs(early) - forgiveness()) * (1 + metres * 0.45) * S;
+    const steady = 1 - coach.level * 0.05;
+    const scatter = steady * (random() - 0.5) * 2 * (0.018 * metres + (moving ? 0.22 : 0)) * S;
+    const sideways = steady * (random() - 0.5) * 2 * (0.012 * metres + (moving ? 0.12 : 0)) * S;
     const length = Math.max(0.5, distance + timing + scatter);
 
     const tx = ball.pos.x + Math.sin(aim) * length + Math.cos(aim) * sideways;
@@ -345,6 +350,7 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
             if (ball.shot && !ball.dead && (!link || link.attack === HOOPS.indexOf(hoop))) {
               link?.scored(ball.shot.points);
               score.basketball += ball.shot.points;
+              coach.scored(ball.shot.points);
               cheer(name, ball.shot.dunk ? 'Slam dunk! 2 points' : `Basket! ${ball.shot.points} points`);
               ball.shot = null;
             }
@@ -502,6 +508,11 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
 
     if (charge) {
       charge.time += dt;
+      // Auto shooting turns the player to the hoop, so only the timing is left to them
+      if (coach.auto && here === 'basketball' && charge.kind === 'shoot') {
+        const hoop = nearestHoop(player.position);
+        player.rotation.y = Math.atan2(hoop.x - player.position.x, hoop.z - player.position.z);
+      }
       // Came down from the jump still holding it
       if (here === 'basketball' && charge.kind === 'shoot' && charge.time > JUMP_TOO_LATE) {
         if (practice) { charge = null; gathered = false; }
@@ -635,8 +646,16 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     };
   };
 
+  // The hoop the camera should look at, while a shot is being lined up or is in the air
+  const aim = () => {
+    const ball = balls.basketball;
+    if (!coach.auto || here !== 'basketball' || !body) return null;
+    return charge?.kind === 'shoot' || ball.shot ? nearestHoop(body.position) : null;
+  };
+
   const view = {
-    shared,
+    shared, aim, forgiveness,
+    set coach(value) { coach = value; },
     balls, score, update, press, release, skill, status, reset,
     set practice(on) { practice = on; },
     join(match) { link = match; },

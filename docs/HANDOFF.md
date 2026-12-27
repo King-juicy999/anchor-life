@@ -4,6 +4,9 @@ Latest pushed commit on student-characters: 15aa735, realistic students, emotes,
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
+## Shooting skills and Tab menu (27 December)
+Branch shooting-skills, waiting for his test (bank.py changed, so Render must redeploy). Basketball sync is on main. Tab menu (ui/skills.js), auto shooting toggle that faces and pans to the hoop, timing meter, shooting level 0 to 10 saved in the browser only (no accounts yet, so it can be edited). Next: smoother layup and pass, then vaulting.
+
 ## Basketball sync and court menu (27 December)
 Branch basketball-sync, waiting for his test. Basketball poses and the ball reach other players (server checks them, so Render must redeploy). Rules apply only in a solo run or match. The mode picker is a popup (M). Dribble smoothed. Basketball animation is on main.
 

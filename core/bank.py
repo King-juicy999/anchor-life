@@ -70,6 +70,10 @@ def atm(device, name, data):
             public.update(balance=a['balance'], cash=a['cash'])
         return {'ok': not error, 'text': error or '', **public, **more}
 
+    # A player may look at their own money in the profile menu without the card
+    if action == 'wallet':
+        return {'ok': True, 'wallet': True, 'balance': a['balance'], 'cash': a['cash']}
+
     if time.time() < a['locked']:
         return reply('Card blocked after 3 wrong PINs. Try again in 5 minutes', blocked=True)
     if action == 'card':

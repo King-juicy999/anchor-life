@@ -177,3 +177,19 @@ report(JSON.parse(readFileSync(new URL('../core/static/core/data/sportsRules.jso
 
 console.log(`\nResults: ${passed}/${passed + failed} tests passed`);
 if (failed) process.exit(1);
+
+// Auto shooting faces the hoop for the player, and a basket counts towards their skill
+{
+  const sports = createSportsPlay(THREE, new THREE.Scene(), { random: () => 0.5 });
+  let earned = 0;
+  sports.coach = { level: 0, auto: true, scored: points => { earned += points; } };
+  const ball = sports.balls.basketball;
+  const player = { position: new THREE.Vector3(ball.pos.x, 0, ball.pos.z), rotation: { y: 0 } };
+  const run = seconds => { for (let t = 0; t < seconds; t += 1 / 60) sports.update(1 / 60, player, {}); };
+  run(0.1);
+  sports.press('shoot', player);
+  run(JUMP_PEAK);
+  sports.release('shoot', player);
+  run(3);
+  report(earned > 0 && Math.abs(Math.abs(player.rotation.y) - Math.PI / 2) < 0.1, 'auto shooting faces the hoop and scores');
+}
