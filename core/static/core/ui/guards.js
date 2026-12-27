@@ -48,10 +48,14 @@ export function createGuards(THREE, scene, notify) {
     return { top, joint };
   };
 
+  // Adult heights in metres, man and woman in turn. A guard is drawn 2.07 tall before scaling
+  const HEIGHTS = [1.76, 1.66, 1.8, 1.62, 1.72, 1.68, 1.78, 1.64];
+
   // Blue shirt, purple trousers. Every second guard is a woman, with her hair in a bun
   const guards = Array.from({ length: 8 }, (_, i) => {
     const body = new THREE.Group();
-    body.scale.setScalar(0.72);
+    const size = HEIGHTS[i] / 2.07;
+    body.scale.setScalar(size);
     const woman = i % 2 === 1;
     const wide = woman ? 0.22 : 0.27;
     add(body, tube(wide, woman ? 0.17 : 0.2, 0.62), shirt, 0, 1.25, 0).scale.z = 0.65;
@@ -66,7 +70,7 @@ export function createGuards(THREE, scene, notify) {
     const arms = [-1, 1].map(side => limb(body, side * (wide + 0.06), 1.5, 0.07, shirt, skin,
       elbow => add(elbow, ball(0.055), skin, 0, -0.45, 0)));
     group.add(body);
-    return { body, legs, arms, asked: 0 };
+    return { body, legs, arms, size, asked: 0 };
   });
 
   // swing is the walking stride; sitting folds the hips and knees
@@ -80,7 +84,8 @@ export function createGuards(THREE, scene, notify) {
       arm.top.rotation.x = sitting ? -0.4 : (side ? swing : -swing) * 0.4;
       arm.joint.rotation.x = sitting ? -0.9 : -0.15;
     });
-    guard.body.position.y = sitting ? -0.27 : 0;
+    // A seated guard drops until the hips rest on the chair
+    guard.body.position.y = sitting ? 0.38 - 0.9 * guard.size : 0;
   };
 
   return {

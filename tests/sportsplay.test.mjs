@@ -158,6 +158,21 @@ report(JSON.parse(readFileSync(new URL('../core/static/core/data/sportsRules.jso
   const posed = Math.abs(bone.rotation.x + 2) < 1e-6;
   poser.restore();
   report(posed && Math.abs(bone.rotation.x) < 1e-6, 'poses are laid over the walk and taken off again');
+
+// The hand has to land on the ball, with the elbow bending to get it there
+{
+  const rig = new THREE.Group();
+  const [upper, fore, palm] = ['UpperArm', 'Forearm', 'Hand'].map(part => Object.assign(new THREE.Bone(), { name: `Bip01_R_${part}` }));
+  upper.position.set(0, 1.4, 0);
+  fore.position.set(0, -0.3, 0);
+  palm.position.set(0, -0.25, 0);
+  rig.add(upper);
+  upper.add(fore);
+  fore.add(palm);
+  const ball = new THREE.Vector3(0.1, 1.1, 0.35);
+  createPoser(THREE, rig).apply({ weight: 1, hop: 0, bones: {}, hands: [['R', ball]] });
+  report(palm.getWorldPosition(new THREE.Vector3()).distanceTo(ball) < 0.01, 'the hand reaches the ball');
+}
 }
 
 console.log(`\nResults: ${passed}/${passed + failed} tests passed`);

@@ -4,8 +4,16 @@ Latest pushed commit on student-characters: 15aa735, realistic students, emotes,
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
+## Basketball animation (27 December)
+Branch basketball-animation, waiting for his test (also carries the guard heights). Ball heights and jumps now follow the player's height, hands reach the ball with bent elbows (createPoser in ui/sportsPlay.js) and knees bend. Other players still do not see basketball moves: poses are not sent to them. Next: vaulting over benches, one thing at a time. Lower floors still wait for his yes.
+
+## True scale (27 December)
+Branch true-scale, waiting for his test. The player measures 1.78 m in game and the goal is the real 2.44 m. Guards were only 1.45 m and are now 1.62 to 1.80 m.
+
+Proposed, waiting for his yes: faculty floors 4.5 m to 3.5 m and doors 4.2 m to 2.7 m, footprints unchanged. After that, the next block.
+
 ## Camera and speed (27 December)
-Branch camera-and-speed (from main), waiting for his test. Main already holds the wardrobe and printer work, so printers-and-windows can be deleted.
+Checked and merged into main (0dca5ea). Main is the only branch.
 
 Mouse look (ui/mouseLook.js): click once to wake it. The mouse locks so he can turn all the way round, and frees itself after 3 seconds without movement (not while running).
 

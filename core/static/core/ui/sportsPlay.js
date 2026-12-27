@@ -9,7 +9,10 @@ const RIM_Y = 3.05 * S;
 const RIM_R = 0.23 * S;
 const GOAL_HALF = 3.66 * S;
 const GOAL_HEIGHT = 2.44 * S;
-const MODEL = 0.85;                    // the player model is drawn at this scale
+const BODY = 1.48;                     // used when a player has no scale of its own
+
+// World units for one metre of this player's body, so a short player holds the ball lower
+const sizeOf = player => player.scale?.y || BODY;
 export const JUMP_PEAK = 0.45;         // seconds from pressing R to the top of a jump shot
 const JUMP_TOO_LATE = 0.9;             // still holding the ball at landing
 
@@ -94,6 +97,7 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
   let moving = false;
   let sprinting = false;
   let link = null;     // set during a team match, when the ball is shared
+  let body = null;     // the player, kept so the pose can put the hands on the ball
   let practice = false;
 
   const clearBall = ball => Object.assign(ball, { held: false, shot: null, resetIn: 0, wait: 0, net: null, restart: null, outIn: 0, fromThrow: false, dead: false });
@@ -177,7 +181,7 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     const p = player.position;
     const hoop = nearestHoop(p);
     const dir = facing(player);
-    ball.pos.set(p.x + dir.x * 0.3, p.y + 2.4, p.z + dir.z * 0.3);
+    ball.pos.set(p.x + dir.x * 0.3, p.y + 2.2 * sizeOf(player), p.z + dir.z * 0.3);
     const distance = Math.hypot(hoop.x - ball.pos.x, hoop.z - ball.pos.z);
     const metres = distance / S;
 
@@ -217,12 +221,12 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     const power = move.power;
     if (move.name === 'chestPass' || move.name === 'longPass') {
       const long = move.name === 'longPass';
-      ball.pos.set(p.x + dir.x * 0.6, p.y + (long ? 2 : 1.1), p.z + dir.z * 0.6);
+      ball.pos.set(p.x + dir.x * 0.6, p.y + (long ? 2 : 1.25) * sizeOf(player), p.z + dir.z * 0.6);
       const speed = long ? 12 + power * 9 : 12;
       throwBall(ball, x * speed, long ? 4.5 + power * 3 : 2.2, z * speed);
     } else if (move.name === 'layup') {
       const { hoop } = move;
-      ball.pos.set(p.x + dir.x * 0.3, p.y + 2.6, p.z + dir.z * 0.3);
+      ball.pos.set(p.x + dir.x * 0.3, p.y + 2.5 * sizeOf(player), p.z + dir.z * 0.3);
       const made = random() < 0.9;
       const tx = hoop.x + (made ? 0 : RIM_R + 0.2);
       const flight = 0.6;
@@ -405,7 +409,7 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     // A spot given as distance ahead, distance to the right and height
     const at = (ahead, side, height) => ball.pos.set(p.x + f.x * ahead + right.x * side, p.y + height, p.z + f.z * ahead + right.z * side);
     const t = move ? move.time / move.length : 0;
-    const hop = move ? poseFor(move).hop * MODEL : 0;
+    const hop = move ? poseFor(move).hop : 0;
 
     if (name === 'football') {
       if (ball.restart === 'throwIn') {
@@ -433,26 +437,52 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
       return;
     }
 
-    const side = hand * 0.38;
-    const low = r + Math.abs(Math.cos(t * Math.PI)) * 0.4;
-    if (move?.name === 'dunk') at(0.35, 0.15, 0.9 + smooth(t / 0.55) * 0.55 + hop);
-    else if (move?.name === 'layup') at(0.4, 0.2, 0.9 + smooth((t - 0.1) / 0.45) * 0.75 + hop);
-    else if (move?.name === 'pumpFake') at(0.4, 0, 1.0 + Math.sin(t * Math.PI) * 0.8);
-    else if (move?.name === 'chestPass') at(0.5, 0, 1.05);
-    else if (move?.name === 'longPass') at(0.1, 0, 1.0 + smooth(t / 0.5) * 1.1);
-    else if (move?.name === 'crossover') at(0.55, move.hand * 0.38 * (1 - 2 * smooth(t)), low);
-    else if (move?.name === 'betweenLegs') at(0.4 - smooth(t) * 0.4, move.hand * 0.38 * (1 - 2 * smooth(t)), r + Math.abs(Math.cos(t * Math.PI)) * 0.25);
-    else if (move?.name === 'behindBack') at(0.3 - Math.sin(t * Math.PI) * 0.75, move.hand * 0.42 * (1 - 2 * smooth(t)), 0.65);
-    else if (move?.name === 'spin') at(0.1, side, r + Math.abs(Math.cos(t * Math.PI * 2)) * 0.55);
-    else if (move?.name === 'hesitation') at(0.35, side, t < 0.55 ? 1.0 : r + Math.abs(Math.cos(t * Math.PI * 3)) * 0.6);
-    else if (charge) at(0.4, 0, 0.95 + smooth((charge.time - 0.1) / 0.35) * 0.85 + (charge.kind === 'shoot' ? jumpHop(charge.time) * MODEL : 0));
-    else if (gathered) at(0.4, 0, 1.0);
-    else at(0.4, side, r + Math.abs(Math.cos(clock * (moving ? 8 : 6))) * 0.6);
+    // From here on distances are in metres of the player's body, floor to top of the head about 1.76
+    const size = sizeOf(player);
+    const floor = r / size;
+    const hold = (ahead, across, height) => at(ahead * size, across * size, Math.max(floor, height) * size);
+    const bounce = (phase, high) => floor + Math.abs(Math.cos(phase)) * (high - floor);
+    const side = hand * 0.3;
+    if (move?.name === 'dunk') hold(0.35, 0.1, 1.2 + smooth(t / 0.55) * 1.05 + hop);
+    else if (move?.name === 'layup') hold(0.35, 0.18, 1.2 + smooth((t - 0.1) / 0.45) * 1.05 + hop);
+    else if (move?.name === 'pumpFake') hold(0.3, 0, 1.2 + Math.sin(t * Math.PI) * 0.75);
+    else if (move?.name === 'chestPass') hold(0.36, 0, 1.25);
+    else if (move?.name === 'longPass') hold(0.12, 0, 1.3 + smooth(t / 0.5) * 0.75);
+    else if (move?.name === 'crossover') hold(0.42, move.hand * 0.3 * (1 - 2 * smooth(t)), bounce(t * Math.PI, 0.75));
+    else if (move?.name === 'betweenLegs') hold(0.3 - smooth(t) * 0.3, move.hand * 0.3 * (1 - 2 * smooth(t)), bounce(t * Math.PI, 0.55));
+    else if (move?.name === 'behindBack') hold(0.2 - Math.sin(t * Math.PI) * 0.5, move.hand * 0.36 * (1 - 2 * smooth(t)), 0.8);
+    else if (move?.name === 'spin') hold(0.08, side, bounce(t * Math.PI * 2, 0.95));
+    else if (move?.name === 'hesitation') hold(0.3, side, t < 0.55 ? 1.0 : bounce(t * Math.PI * 3, 0.9));
+    else if (charge) hold(0.28, 0, 1.2 + smooth((charge.time - 0.1) / 0.35) * 0.8 + (charge.kind === 'shoot' ? jumpHop(charge.time) : 0));
+    else if (gathered) hold(0.3, 0, 1.2);
+    else hold(0.34, side, bounce(clock * (moving ? 8 : 6), moving ? 0.95 : 0.8));
+    ball.mesh.rotation.y = player.rotation.y;
+  };
+
+  // Where the hands belong while the player has the basketball
+  const handsOn = () => {
+    const ball = balls.basketball;
+    if (!body || !ball.held) return [];
+    const size = sizeOf(body);
+    const f = facing(body);
+    const right = { x: -f.z, z: f.x };
+    const r = SPORTS.basketball.radius;
+    const spot = (across, up) => new THREE.Vector3(ball.pos.x + right.x * across, ball.pos.y + up, ball.pos.z + right.z * across);
+    if (charge || gathered || ['pumpFake', 'chestPass', 'longPass', 'dunk'].includes(move?.name)) {
+      return [['R', spot(r, 0)], ['L', spot(-r, 0)]];
+    }
+    if (move?.name === 'layup') return [['R', spot(0, -r)]];
+    // Dribbling: one hand on top of the ball, which stops at the waist while the ball goes on down
+    const offset = (ball.pos.x - body.position.x) * right.x + (ball.pos.z - body.position.z) * right.z;
+    const top = spot(0, r);
+    top.y = Math.max(top.y, body.position.y + 0.85 * size);
+    return [[offset >= 0 ? 'R' : 'L', top]];
   };
 
   const update = (dt, player, state = {}) => {
     clock += dt;
     moving = !!state.moving;
+    body = player;
     sprinting = !!state.sprinting && moving;
     const p = player.position;
     here = Object.keys(SPORTS).find(name => inside(SPORTS[name].area, p) && p.y < 1) || null;
@@ -600,7 +630,8 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     },
     // What the body should be doing right now, or null when the normal walk is enough
     pose() {
-      if (move) return poseFor(move);
+      const hands = handsOn();
+      if (move) return { ...poseFor(move), hands };
       if (charge) {
         if (here === 'football') {
           if (balls.football.restart === 'throwIn') return armsUp(-3.0);
@@ -608,13 +639,13 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
         }
         const bend = Math.sin(clamp(charge.time / 0.25, 0, 1) * Math.PI);
         const lift = -0.8 - smooth((charge.time - 0.1) / 0.35) * 2.0;
-        return { weight: Math.min(1, charge.time * 8), hop: charge.kind === 'shoot' ? jumpHop(charge.time) : 0,
-          bones: { [R_ARM]: [lift, 0], [L_ARM]: [lift, 0], [R_LEG]: [-0.45 * bend, 0], [L_LEG]: [-0.45 * bend, 0], Spine: [0.3 * bend, 0] } };
+        return { weight: Math.min(1, charge.time * 8), hop: charge.kind === 'shoot' ? jumpHop(charge.time) : 0, hands,
+          bones: { [R_ARM]: [lift, 0], [L_ARM]: [lift, 0], ...crouch(0.6 * bend), Spine: [0.3 * bend, 0] } };
       }
       if (here === 'basketball' && balls.basketball.held) {
-        if (gathered) return armsUp(-0.9);
-        const pump = Math.abs(Math.cos(clock * (moving ? 8 : 6)));
-        return { weight: 1, hop: 0, bones: { [hand > 0 ? R_ARM : L_ARM]: [-0.35 - pump * 0.55, 0], Spine: [0.14, 0] } };
+        // Standing still the knees are bent; on the move the legs keep walking or running
+        const stance = moving ? {} : crouch(gathered ? 0.25 : 0.45);
+        return { weight: 1, hop: moving ? 0 : gathered ? -0.02 : -0.06, hands, bones: { ...stance, Spine: [gathered ? 0.08 : 0.2, 0] } };
       }
       if (here === 'football' && balls.football.held && balls.football.restart === 'throwIn') return armsUp(-0.9);
       return null;
@@ -622,13 +653,16 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
   };
 }
 
+// Bent knees: the thighs come forward and the shins fold back under them
+const crouch = bend => ({ [R_LEG]: [-bend, 0], [L_LEG]: [-bend, 0], RightKnee: [bend * 1.8, 0], LeftKnee: [bend * 1.8, 0] });
+
 const armsUp = swing => ({ weight: 1, hop: 0, bones: { [R_ARM]: [swing, 0], [L_ARM]: [swing, 0] } });
 
 // Height of a jump shot, in model units, this long after R is pressed
 function jumpHop(time) {
-  if (time < 0.18) return -0.14 * Math.sin(time / 0.18 * Math.PI);
+  if (time < 0.18) return -0.1 * Math.sin(time / 0.18 * Math.PI);
   const u = (time - JUMP_PEAK) / (JUMP_PEAK - 0.18);
-  return Math.max(0, 0.8 * (1 - u * u));
+  return Math.max(0, 0.45 * (1 - u * u));
 }
 
 // Body poses. Each bone is [swing, sideways]; a negative swing lifts an arm or leg forward.
@@ -660,12 +694,12 @@ export function poseFor(move) {
     case 'layup':
       return pose({ [R_ARM]: [track([[0, -0.6], [0.6, -3.05], [1, 0]]), 0], [L_ARM]: [track([[0, -0.6], [0.6, -1.0], [1, 0]]), 0.3],
         ...legs(track([[0, -0.5], [0.5, -1.4], [1, 0]]), track([[0, 0.3], [0.5, 0.45], [1, 0]])), Spine: [-0.05, 0] },
-        track([[0, 0], [0.18, -0.08], [0.6, 1.3], [0.92, 0], [1, 0]]));
+        track([[0, 0], [0.18, -0.08], [0.6, 0.6], [0.92, 0], [1, 0]]));
     case 'dunk':
       return pose({ ...both(track([[0, -0.7], [0.45, -2.9], [0.62, -2.3], [0.75, -2.9], [1, 0]])),
         ...legs(track([[0, -0.6], [0.45, -1.1], [1, 0]]), track([[0, 0.4], [0.45, -0.7], [1, 0]])),
         Spine: [track([[0, 0.2], [0.45, -0.25], [0.65, 0.35], [1, 0]]), 0] },
-        track([[0, 0], [0.12, -0.15], [0.55, 3.7], [0.68, 3.5], [0.92, 0], [1, 0]]));
+        track([[0, 0], [0.12, -0.12], [0.55, 1.0], [0.68, 0.95], [0.92, 0], [1, 0]]));
     case 'chestPass':
       return pose({ ...both(track([[0, -0.6], [0.3, -0.35], [0.5, -1.65], [1, -0.4]])),
         Spine: [track([[0, 0.05], [0.3, -0.05], [0.55, 0.3], [1, 0]]), 0], ...legs(0, track([[0, 0], [0.5, -0.45], [1, 0]])) });
@@ -721,6 +755,39 @@ export function createPoser(THREE, model) {
   let hips = null;
   const target = new THREE.Quaternion();
   const euler = new THREE.Euler();
+  const arms = Object.fromEntries(['R', 'L'].map(side =>
+    [side, ['UpperArm', 'Forearm', 'Hand'].map(part => bones[`Bip01_${side}_${part}`])]));
+  const at = bone => bone.getWorldPosition(new THREE.Vector3());
+
+  // Turns a bone so that the point it carries moves from one direction to another
+  const aim = (bone, from, to, weight) => {
+    if (!saved.has(bone)) saved.set(bone, bone.quaternion.clone());
+    const parent = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+    const turn = new THREE.Quaternion().setFromUnitVectors(from.normalize(), to.normalize());
+    turn.premultiply(parent.clone().invert()).multiply(parent).multiply(bone.quaternion);
+    bone.quaternion.slerp(turn, weight);
+    bone.updateMatrixWorld(true);
+  };
+
+  // Bends shoulder and elbow until the hand is on the target, with the elbow down and out
+  const reach = (side, target, weight) => {
+    const [upper, fore, hand] = arms[side];
+    if (!upper || !fore || !hand) return;
+    const shoulder = at(upper);
+    const long = at(fore).distanceTo(shoulder);
+    const short = at(hand).distanceTo(at(fore));
+    const line = target.clone().sub(shoulder);
+    const span = clamp(line.length(), Math.abs(long - short) + 0.01, long + short - 0.01);
+    line.normalize();
+    const facing = model.rotation.y;
+    const out = side === 'R' ? 1 : -1;
+    const pole = new THREE.Vector3(-Math.cos(facing) * out * 0.7 - Math.sin(facing) * 0.4, -1, Math.sin(facing) * out * 0.7 - Math.cos(facing) * 0.4);
+    pole.addScaledVector(line, -pole.dot(line)).normalize();
+    const angle = Math.acos(clamp((long * long + span * span - short * short) / (2 * long * span), -1, 1));
+    const elbow = shoulder.clone().addScaledVector(line, long * Math.cos(angle)).addScaledVector(pole, long * Math.sin(angle));
+    aim(upper, at(fore).sub(shoulder), elbow.sub(shoulder), weight);
+    aim(fore, at(hand).sub(at(fore)), target.clone().sub(at(fore)), weight);
+  };
   return {
     // Call before the animation mixer runs
     restore() {
@@ -741,6 +808,10 @@ export function createPoser(THREE, model) {
       if (bones.Hips && pose.hop) {
         hips = bones.Hips.position.y;
         bones.Hips.position.y += pose.hop;
+      }
+      if (pose.hands?.length) {
+        model.updateMatrixWorld(true);
+        for (const [side, target] of pose.hands) reach(side, target, pose.weight);
       }
     }
   };
