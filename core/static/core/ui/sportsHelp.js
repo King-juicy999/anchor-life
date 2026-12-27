@@ -17,7 +17,7 @@ const loadRules = async () => {
 };
 
 const CONTROLS = {
-  basketball: ['Hold R to jump, let go at the top to shoot. Face the ring.', 'Tap R to pump fake. R while running at the ring: layup. With Shift: dunk.',
+  basketball: ['Hold R to jump, let go at the top to shoot. Face the ring.', 'Tap R to pump fake. R while running at the ring: layup. While running: dunk.',
     'Tap T for a chest pass, hold T for a long pass.'],
   football: ['Hold R to power a shot, then let go.', 'Tap T for a short pass, hold T for a long pass.', 'Face where you want the ball to go.']
 };

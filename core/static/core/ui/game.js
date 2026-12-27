@@ -7,6 +7,7 @@ import { buildCampus } from '../world/campus.js';
 import { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding, invalidateGrid } from './pathfinding.js';
 import { createCameraRig } from './cameraRig.js';
 import { createMouseLook } from './mouseLook.js';
+import { createAutoRun } from './autoRun.js';
 import { createInteractionSystem } from './interactions.js';
 import { createDoor, createDoorMesh, buildDoorCollider } from './doors.js';
 import { createInventory, ITEM_CATALOG, pickUpItem } from './inventory.js';
@@ -61,6 +62,8 @@ let startTime = null;
 let targetAzimuth = 0;
 let hasShownEmptySceneError = false;
 let cameraRig = null;
+let mouseLook = null;
+const autoRun = createAutoRun(() => setMessage('Running. Turn with the arrow keys or your mouse. Tap W to stop.'));
 
 let interactionSystem = null;
 let inventory = null;
@@ -717,7 +720,7 @@ const setupInput = (canvas) => {
   let initialPinchDistance = 0;
   let initialCameraDistance = 0;
 
-  createMouseLook(canvas, cameraRig);
+  mouseLook = createMouseLook(canvas, cameraRig);
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -783,9 +786,7 @@ const setupInput = (canvas) => {
         cameraRig.resetBehind(player.rotation.y);
       }
     }
-    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-      isSprinting = true;
-    }
+    if (!e.repeat && document.body.classList.contains('playing')) autoRun.press(e.code);
     if (e.code === 'Space') {
       if (isOnGround) {
         verticalVelocity = Math.sqrt(2 * GAME_CONFIG.jumpHeight * GAME_CONFIG.gravity);
@@ -795,6 +796,7 @@ const setupInput = (canvas) => {
     if (EMOTES[e.code] && !e.repeat && !interactionUI?.isTyping()) playEmote(...EMOTES[e.code]);
     if (e.code === 'KeyF') {
       if (!e.repeat) {
+        autoRun.stop();
         keys.KeyF = true;
       }
     }
@@ -818,9 +820,6 @@ const setupInput = (canvas) => {
   });
 
   window.addEventListener('keyup', (e) => {
-    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-      isSprinting = false;
-    }
     if ((e.code === 'KeyR' || e.code === 'KeyT') && sportsPlay && player) {
       sportsPlay.release(e.code === 'KeyR' ? 'shoot' : 'pass', player);
     }
@@ -839,7 +838,7 @@ const setupInput = (canvas) => {
   });
 
   window.addEventListener('blur', () => {
-    isSprinting = false;
+    autoRun.stop();
     sportsPlay?.cancel();
   });
 };
@@ -862,10 +861,11 @@ const getMoveDirection = () => {
 
   const dir = new THREE.Vector3(0, 0, 0);
 
-  if (keys.KeyW || keys.ArrowUp) dir.add(forward);
+  if (keys.KeyW || keys.ArrowUp || autoRun.running) dir.add(forward);
   if (keys.KeyS || keys.ArrowDown) dir.sub(forward);
-  if (keys.KeyA || keys.ArrowLeft) dir.sub(right);
-  if (keys.KeyD || keys.ArrowRight) dir.add(right);
+  // While running, A and D steer instead of stepping sideways
+  if (keys.KeyA && !autoRun.running) dir.sub(right);
+  if (keys.KeyD && !autoRun.running) dir.add(right);
 
   if (dir.length() > 0) dir.normalize();
 
@@ -946,6 +946,12 @@ const animate = () => {
   // Walking or jumping gets a seated player up first
   if (seating.sitting && (getMoveDirection().length() > 0 || keys.Space)) seating.stand(player);
   const playerBlocked = pickupSequenceInstance ? pickupSequenceInstance.isBlocked() : seating.sitting || !!sportsPlay?.busy;
+  // Running ends when you have to stop: a seat, a shot, the chat or the menu
+  if (autoRun.running) {
+    if (playerBlocked || interactionUI?.isTyping() || !document.body.classList.contains('playing')) autoRun.stop();
+    else mouseLook.keepAwake();
+  }
+  isSprinting = autoRun.running;
   // A long frame (slow computer, switching tabs) must never throw the player through a wall
   const delta = Math.min(clock.getDelta(), 0.05);
 
@@ -1129,11 +1135,10 @@ const animate = () => {
     );
   }
 
-  if (keys.KeyQ && cameraRig) {
-    cameraRig.turn(-100 * Math.PI / 180 * delta);
-  }
-  if (keys.KeyE && cameraRig) {
-    cameraRig.turn(100 * Math.PI / 180 * delta);
+  const turnLeft = keys.KeyQ || keys.ArrowLeft || (autoRun.running && keys.KeyA);
+  const turnRight = keys.KeyE || keys.ArrowRight || (autoRun.running && keys.KeyD);
+  if (turnLeft !== turnRight && cameraRig) {
+    cameraRig.turn((turnRight ? 1 : -1) * GAME_CONFIG.camera.turnSpeed * Math.PI / 180 * delta);
   }
 
   if (cameraRig) {

@@ -141,6 +141,7 @@ export function createMultiplayer(THREE, scene, player, characters, url) {
   });
   window.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || document.activeElement === input) return;
+    document.exitPointerLock?.();
     input.focus();
   });
 

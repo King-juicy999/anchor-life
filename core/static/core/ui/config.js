@@ -34,7 +34,7 @@ export const GAME_CONFIG = {
     defaultDistance: 8,
     zoomSpeed: 0.5,
     targetOffsetY: 2,
-    turnSpeed: 100
+    turnSpeed: 140
   },
 
   // Campus

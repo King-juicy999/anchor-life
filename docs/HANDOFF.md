@@ -7,7 +7,9 @@ Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-
 ## Camera and speed (27 December)
 Branch camera-and-speed (from main), waiting for his test. Main already holds the wardrobe and printer work, so printers-and-windows can be deleted.
 
-Mouse look (ui/mouseLook.js): click once to wake it, it sleeps after 3 seconds without mouse movement. No pointer lock. Look speed is lower (0.0015) with a slider in the main menu.
+Mouse look (ui/mouseLook.js): click once to wake it. The mouse locks so he can turn all the way round, and frees itself after 3 seconds without movement (not while running).
+
+Running (ui/autoRun.js): tap W twice to run hands free, tap W or S to stop. Shift no longer runs. Arrow keys turn the view, and A and D steer while running. Look speed is lower (0.0015) with a slider in the main menu.
 
 Lag: shadows are now drawn only when the sun changes, so about 2,300 draw calls a frame fell to about 300 at the spawn point. Players, guards and balls cast no shadow. The camera skips far colliders.
 
