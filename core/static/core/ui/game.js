@@ -590,7 +590,7 @@ const init = async () => {
 
   renderer.compile(scene, camera);
   animate();
-  createMenu({ player, onStart: () => { multiplayer = createMultiplayer(THREE, scene, player, characters, GAME_CONFIG.multiplayerUrl); } });
+  createMenu({ player, characters, onStart: () => { multiplayer = createMultiplayer(THREE, scene, player, characters, GAME_CONFIG.multiplayerUrl); } });
 };
 
 const loadPlayerData = async () => {

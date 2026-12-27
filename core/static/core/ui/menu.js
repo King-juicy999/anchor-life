@@ -1,5 +1,7 @@
 // The game's front end: title screen, main menu, character room and the in game menu button.
 import { PARTS, loadCharacter, loadLook, saveLook, paint } from './skin.js';
+import { createPreview } from './preview.js';
+import { GAME_CONFIG } from './config.js';
 
 const read = key => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
 const write = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage is blocked */ } };
@@ -15,10 +17,14 @@ const CSS = `
 #menu button.go { background: #f5c542; font: 20px Bungee, sans-serif; }
 #menu button:active, #pause button:active { transform: translateY(4px); box-shadow: 0 1px 0 #0a1128; }
 #menu input { padding: 11px; border: 2px solid #f5c542; border-radius: 10px; background: #0a1128; color: inherit; font: inherit; }
-#menu .row { display: flex; align-items: center; gap: 8px; }
-#menu .row span { width: 72px; }
-#menu .row button { width: 36px; height: 36px; padding: 0; box-shadow: none; border: 3px solid transparent; }
-#menu .row button[aria-pressed="true"] { border-color: #f5c542; transform: scale(1.15); }
+#menu .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#menu .row span { width: 100%; }
+#menu .row button { font-size: 13px; padding: 7px 10px; box-shadow: none; border: 3px solid transparent; }
+#menu .row button.dot { width: 34px; height: 34px; padding: 0; border-color: rgba(255,255,255,.35); }
+#menu .row button[aria-pressed="true"] { border-color: #f5c542; }
+#menu .row button:not(.dot)[aria-pressed="true"] { background: #f5c542; }
+#fitting { position: fixed; top: 0; bottom: 0; right: 0; left: 440px; touch-action: none; cursor: grab; background: radial-gradient(#56688f, #16254a); }
+@media (max-width: 760px) { #fitting { left: 0; bottom: auto; height: 45vh; } #menu section[data-screen="character"] { margin-top: 46vh; } }
 #menu .kind { display: flex; gap: 8px; }
 #menu .kind button { flex: 1; border: 3px solid transparent; }
 #menu .kind button[aria-pressed="true"] { border-color: #f5c542; background: #f5c542; }
@@ -26,14 +32,21 @@ const CSS = `
 #hud { display: none !important; }
 `;
 
-export function createMenu({ player, onStart }) {
+export function createMenu({ player, characters, onStart }) {
   const look = loadLook();
   let started = false;
   paint(player, look);
   document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
-  const swatches = Object.entries(PARTS).map(([part, [label, colours]]) =>
-    `<div class="row"><span>${label}</span>${colours.map(c => `<button type="button" data-part="${part}" data-colour="${c}" aria-label="${label} ${c}" aria-pressed="${look[part] === c}" style="background:${c}"></button>`).join('')}</div>`).join('');
+  const swatches = Object.entries(PARTS).map(([part, [label, choices]]) => {
+    const colour = Array.isArray(choices);
+    const buttons = Object.entries(choices).map(([key, name]) => {
+      const value = colour ? name : key;
+      const on = (look[part] || (colour ? '' : 'own')) === value;
+      return `<button type="button" data-part="${part}" data-value="${value}" aria-label="${label} ${name}" aria-pressed="${on}"${colour ? ` class="dot" style="background:${value}"` : ''}>${colour ? '' : name}</button>`;
+    }).join('');
+    return `<div class="row"><span>${label}</span>${buttons}</div>`;
+  }).join('');
 
   const kinds = ['female', 'male'].map(kind =>
     `<button type="button" data-character="${kind}" aria-pressed="${loadCharacter() === kind}">${kind === 'female' ? 'Female' : 'Male'}</button>`).join('');
@@ -44,6 +57,7 @@ export function createMenu({ player, onStart }) {
       <section data-screen="main" hidden><h2>Main menu</h2><button type="button" class="go" data-go="play">Play</button><button type="button" data-go="character">Character</button><button type="button" data-go="help">How to play</button></section>
       <section data-screen="character" hidden><h2>Character</h2><input name="name" maxlength="20" placeholder="Your name on campus"><div class="kind">${kinds}</div>${swatches}<input name="key" type="password" placeholder="Owner key (leave empty)"><button type="button" class="go" data-go="main">Save</button></section>
       <section data-screen="help" hidden><h2>How to play</h2><p>Move with W A S D. Shift sprints and Space jumps.</p><p>F opens doors and sits. Hold the right mouse button to look around.</p><p>On the court, R shoots, T passes and V steals. Press Enter to chat.</p><button type="button" data-go="main">Back</button></section>
+      <div id="fitting" hidden></div>
     </div>
     <div id="pause"><button type="button">Menu</button></div>`);
 
@@ -53,11 +67,15 @@ export function createMenu({ player, onStart }) {
   nameBox.value = read('name');
   keyBox.value = read('adminKey');
   menu.addEventListener('keydown', e => e.stopPropagation());
+  const fitting = document.getElementById('fitting');
+  const preview = createPreview(characters[loadCharacter()], fitting, GAME_CONFIG.player.modelHeight[loadCharacter()]);
 
   function show(screen) {
     menu.querySelectorAll('section').forEach(s => { s.hidden = s.dataset.screen !== screen; });
     // Turn round to face the camera while you dress your character
     if (screen === 'character') player.rotation.y = -Math.PI / 2;
+    fitting.hidden = screen !== 'character';
+    preview.show(!fitting.hidden, look);
   }
 
   function play() {
@@ -69,7 +87,7 @@ export function createMenu({ player, onStart }) {
   }
 
   menu.addEventListener('click', e => {
-    const { go, part, colour, character } = e.target.dataset;
+    const { go, part, value, character } = e.target.dataset;
     if (character) {
       const changed = character !== loadCharacter();
       write('character', character);
@@ -81,8 +99,9 @@ export function createMenu({ player, onStart }) {
       }
     }
     if (part) {
-      look[part] = colour;
+      look[part] = value;
       paint(player, look);
+      preview.show(true, look);
       saveLook(look);
       menu.querySelectorAll(`[data-part="${part}"]`).forEach(b => b.setAttribute('aria-pressed', b === e.target));
     }

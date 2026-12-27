@@ -21,7 +21,8 @@ export function buildLawBlock(THREE, kit, data, { dx = 0, dz = 0, sign, lobby, r
         wall: style.wall,
         roof: style.roof,
         doors: [{ id: 'law_door', x: 25, z: 142, width: 3.2, height: 4.2, level: 0, noCanopy: true }],
-        balconies: [BACK_BALCONY, FRONT_BALCONY]
+        balconies: [BACK_BALCONY, FRONT_BALCONY],
+        seeThrough: true
     });
 
     const interior = buildLawInterior(THREE, kit, roomNames);

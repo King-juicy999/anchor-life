@@ -4,6 +4,12 @@ Latest pushed commit on student-characters: 15aa735, realistic students, emotes,
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
+## 27 December
+Branch printers-and-windows (from main), waiting for his test: copiers resized to floor standing office size (about 1.3 m); windows on Blocks A, B and C are real see through glass with holes cut in the wall (seeThrough in world/kit.js). D and E keep painted windows. Printing is not usable yet (later). Next: security AI (guards), then realism and scale.
+
+## Wardrobe (27 December)
+Branch customise (includes the printers and windows work), waiting for his test: fitting room with a 3D preview (ui/preview.js), five tops, four trousers, colours and shoes (ui/skin.js). Clothes are painted over the body texture and baggy legs are widened in code, so there are no skirts, gowns or real collars yet; those need new models. The server accepts the new look keys (core/consumers.py), so Render must redeploy. Security AI waits until this is tested.
+
 ## Next work, in order
 One item at a time, each tested by the owner before the next.
 

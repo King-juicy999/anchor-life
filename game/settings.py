@@ -29,7 +29,16 @@ SECRET_KEY = os.environ.get('SECRET_KEY', 'local-development-only')
 # DEBUG stays on for your computer. Set DEBUG=0 on the server.
 DEBUG = os.environ.get('DEBUG', '1') == '1'
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.onrender.com']
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "ontario-looksmart-utilities-educators.trycloudflare.com",
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    "https://ontario-looksmart-utilities-educators.trycloudflare.com",
+]
 
 # Websites allowed to open a multiplayer connection
 ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS', '*').split(',')

@@ -146,7 +146,7 @@ def position(data):
 def colours(look):
     if not isinstance(look, dict):
         return {}
-    return {str(k)[:30]: v for k, v in list(look.items())[:5] if isinstance(v, str) and re.fullmatch('#[0-9a-fA-F]{6}', v)}
+    return {str(k)[:30]: v for k, v in list(look.items())[:8] if isinstance(v, str) and re.fullmatch('#[0-9a-fA-F]{6}|[a-z]{1,12}', v)}
 
 
 def is_owner(name, key):

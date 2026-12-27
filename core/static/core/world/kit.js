@@ -64,7 +64,7 @@ export function createKit(THREE) {
 
   // Details seen on the real faculty and hostel blocks: white bands at every floor, recessed
   // balconies with railings, white window frames with bars, and water tanks on the roof.
-  function addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ, balconies }) {
+  function addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ, balconies, seeThrough }) {
     const white = material('#f6f5f0');
     const recessColor = material('#2b303b');
     const tankColor = material('#8a8f8c');
@@ -137,7 +137,7 @@ export function createKit(THREE) {
             frames.push({ x: wx, y, z: wz, angle });
             // Every third window on an upper floor of a long outer wall becomes a balcony
             if (ringIndex === 0 && !door && !balcony && f >= 1 && w >= 14 && wi % 3 === 1) {
-              recesses.push({ x: wx + nx * 0.12, y, z: wz + nz * 0.12, angle });
+              if (!seeThrough) recesses.push({ x: wx + nx * 0.12, y, z: wz + nz * 0.12, angle });
               slabs.push({ x: wx + nx * 0.7, y: f * floorHeight + 0.1, z: wz + nz * 0.7, angle });
               rails.push({ x: wx + nx * 1.25, y: f * floorHeight + 1.1, z: wz + nz * 1.25, angle });
               for (const dx of [-1.6, -0.8, 0, 0.8, 1.6]) {
@@ -166,7 +166,14 @@ export function createKit(THREE) {
     };
     const unit = new THREE.BoxGeometry(1, 1, 1);
     place(unit, white, bands, b => [b.x, b.y, b.z, b.length, 0.4, 0.5 + b.thick]);
-    place(unit, white, frames, f => [f.x, f.y, f.z, 2.75, 3.35, 0.28]);
+    // A solid board behind a painted window; a border of four pieces around a real one
+    const along = (f, d) => [f.x + Math.cos(f.angle) * d, f.z - Math.sin(f.angle) * d];
+    if (seeThrough) {
+      for (const dy of [-1.59, 1.59]) place(unit, white, frames, f => [f.x, f.y + dy, f.z, 2.75, 0.18, 0.4]);
+      for (const d of [-1.29, 1.29]) place(unit, white, frames, f => [along(f, d)[0], f.y, along(f, d)[1], 0.18, 3.35, 0.4]);
+    } else {
+      place(unit, white, frames, f => [f.x, f.y, f.z, 2.75, 3.35, 0.28]);
+    }
     place(unit, white, frames, f => [f.x, f.y, f.z, 0.1, 3, 0.47]);
     place(unit, white, frames, f => [f.x, f.y, f.z, 2.4, 0.1, 0.47]);
     place(unit, recessColor, recesses, r => [r.x, r.y, r.z, 3.6, floorHeight - 0.7, 0.46]);
@@ -255,7 +262,7 @@ export function createKit(THREE) {
   }
 
   // points is ONE ring [[x,z],...], holes is a list of rings
-  function addBuilding(group, colliders, { points, holes, floors, floorHeight, wall, roof, doors, balconies }) {
+  function addBuilding(group, colliders, { points, holes, floors, floorHeight, wall, roof, doors, balconies, seeThrough }) {
     if (!points || points.length === 0) return;
     const height = floors * floorHeight;
 
@@ -370,9 +377,10 @@ export function createKit(THREE) {
 
     // Add windows as instanced mesh
     if (windows.length > 0) {
-      const winGeo = new THREE.BoxGeometry(2.4, 3, 0.4);
+      const winGeo = new THREE.BoxGeometry(2.4, 3, seeThrough ? 0.04 : 0.4);
       // Most rooms have their lights on at night, the rest are dark
-      const panes = typeof document === 'undefined' ? [glassColor] : windowMaterials(THREE);
+      const clear = new THREE.MeshLambertMaterial({ color: '#bcd6ee', transparent: true, opacity: 0.18, depthWrite: false });
+      const panes = seeThrough ? [clear] : typeof document === 'undefined' ? [glassColor] : windowMaterials(THREE);
       const up = new THREE.Vector3(0, 1, 0);
       const unit = new THREE.Vector3(1, 1, 1);
       panes.forEach((pane, kind) => {
@@ -382,7 +390,7 @@ export function createKit(THREE) {
           const turn = new THREE.Quaternion().setFromAxisAngle(up, w.rotationY);
           winMesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(w.x, w.y, w.z), turn, unit));
         });
-        winMesh.castShadow = true;
+        winMesh.castShadow = !seeThrough;
         winMesh.instanceMatrix.needsUpdate = true;
         winMesh.computeBoundingSphere();
         group.add(winMesh);
@@ -444,7 +452,7 @@ export function createKit(THREE) {
     }
 
     const doorHandles = customDoors.map(d => addGrandDoor(group, d));
-    if (floors >= 3) addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ, balconies: openings });
+    if (floors >= 3) addFacadeDetails(group, { points, holes, floors, floorHeight, customDoors, doorMidX, doorMidZ, balconies: openings, seeThrough });
 
     // Walls, with an opening cut for each custom door
     const wallSegments = [];
@@ -481,6 +489,8 @@ export function createKit(THREE) {
         seg(door.t - half, door.t + half, door.height - 0.1, height);
       }
     }
+    // Real windows need a hole in the wall behind each one
+    if (seeThrough) wallSegments.splice(0, wallSegments.length, ...cutWindows(wallSegments, windows));
     if (wallSegments.length > 0) {
       const wallGeo = new THREE.BoxGeometry(1, height, 0.3);
       const wallMesh = new THREE.InstancedMesh(wallGeo, material(wall), wallSegments.length);
@@ -528,6 +538,25 @@ export function createKit(THREE) {
     }
     return {
     addDoor: addGrandDoor, doors: doorHandles, roofMesh };
+  }
+
+  // Splits each wall piece into the parts left, right, below and above every window on it
+  function cutWindows(segments, windows) {
+    return windows.reduce((list, win) => list.flatMap(sg => {
+      const [x1, z1] = sg.a;
+      const [x2, z2] = sg.b;
+      const length = Math.hypot(x2 - x1, z2 - z1);
+      const ux = (x2 - x1) / length;
+      const uz = (z2 - z1) / length;
+      const at = (win.x - x1) * ux + (win.z - z1) * uz;
+      const off = Math.abs((win.x - x1) * uz - (win.z - z1) * ux);
+      const from = Math.max(0, at - 1.2), to = Math.min(length, at + 1.2);
+      const low = Math.max(sg.y0, win.y - 1.5), high = Math.min(sg.y1, win.y + 1.5);
+      if (off > 0.01 || from >= to || low >= high) return [sg];
+      const piece = (s, e, y0, y1) => ({ a: [x1 + ux * s, z1 + uz * s], b: [x1 + ux * e, z1 + uz * e], y0, y1, length: e - s });
+      return [piece(0, from, sg.y0, sg.y1), piece(to, length, sg.y0, sg.y1), piece(from, to, sg.y0, low), piece(from, to, high, sg.y1)]
+        .filter(p => p.length > 0.01 && p.y1 - p.y0 > 0.01);
+    }), segments);
   }
 
   function addBox(group, colliders, { x, y, z, width, height, depth, color, rotationY = 0, solid = true }) {
