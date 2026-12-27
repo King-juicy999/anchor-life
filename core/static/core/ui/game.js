@@ -1093,7 +1093,7 @@ const animate = () => {
   }
 
   guards?.update(player.position);
-  multiplayer?.update(delta, player, currentAction);
+  multiplayer?.update(delta, player, currentAction, sportsPlay?.shared());
   poser?.restore();
   if (mixer) mixer.update(delta);
 

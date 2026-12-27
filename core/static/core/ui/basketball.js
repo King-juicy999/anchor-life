@@ -11,9 +11,23 @@ export function createBasketball(sports, player, notify) {
   let cooldown = 0;
   let shown = '';
 
-  const panel = document.createElement('div');
-  panel.style.cssText = 'position:fixed;left:50%;bottom:170px;transform:translateX(-50%);z-index:600;display:none;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:92vw;padding:8px;border-radius:8px;background:rgba(13,27,42,0.85);color:#fff;font-size:13px';
-  document.body.append(panel);
+  // Rules only count once a game has started
+  sports.practice = true;
+
+  const style = document.createElement('style');
+  style.textContent = `
+    #court-menu, #court-board { position: fixed; left: 50%; z-index: 600; display: none; color: #fff; background: rgba(13,27,42,0.94); }
+    #court-menu { top: 50%; translate: -50% -50%; width: min(300px, 90vw); padding: 18px; border-radius: 16px; gap: 8px; flex-direction: column; text-align: center; animation: court-pop .28s cubic-bezier(.2,1.4,.4,1); }
+    #court-board { top: 56px; translate: -50% 0; gap: 10px; align-items: center; padding: 6px 12px; border-radius: 99px; font-size: 13px; white-space: nowrap; }
+    #court-menu button, #court-board button { padding: 9px 12px; border: 0; border-radius: 9px; background: #f8d24e; color: #1a2a4a; font-weight: 600; cursor: pointer; }
+    @keyframes court-pop { from { opacity: 0; scale: .82; } }
+    @media (prefers-reduced-motion: reduce) { #court-menu { animation: none; } }`;
+  const panel = Object.assign(document.createElement('div'), { id: 'court-menu' });
+  const board = Object.assign(document.createElement('div'), { id: 'court-board' });
+  document.body.append(style, panel, board);
+  let open = false;     // the mode picker pops up on arriving at the court, or with M
+  let arrived = false;
+  let drawn = '';
 
   const mine = () => match?.teams.findIndex(team => team.includes(me)) ?? -1;
   const playing = () => match?.live && mine() >= 0;
@@ -42,11 +56,13 @@ export function createBasketball(sports, player, notify) {
       if (!before?.live) notify('Match on! Home attacks the far hoop. Press V to steal');
     } else {
       sports.join(null);
+      if (before?.live) sports.practice = true;
       if (before?.live) notify(`Full time: Home ${before.score[0]}, Away ${before.score[1]}`);
     }
   });
 
   window.addEventListener('keydown', e => {
+    if (e.code === 'KeyM' && sports.here === 'basketball') open = !open;
     if (e.code !== 'KeyV' || !playing() || cooldown > 0 || !ball?.held || match.teams[mine()].includes(match.owner)) return;
     const [x, , z] = ball.p;
     if (Math.hypot(x - player.position.x, z - player.position.z) > STEAL_REACH) return;
@@ -55,8 +71,9 @@ export function createBasketball(sports, player, notify) {
     else notify('Missed the steal');
   });
 
-  panel.addEventListener('click', e => {
+  const choose = e => {
     const { action, team, mode } = e.target.dataset;
+    if (action) open = false;
     if (action === 'join') send({ type: 'court', team: Number(team), mode });
     if (action === 'leave') send({ type: 'quit' });
     if (action === 'solo' || action === 'practice') {
@@ -64,27 +81,34 @@ export function createBasketball(sports, player, notify) {
       sports.practice = action === 'practice';
       sports.score.basketball = 0;
       sports.reset('basketball');
-      notify(solo ? 'Solo: score as much as you can in 2 minutes' : 'Practice: no clock, no out of bounds');
+      notify(solo ? 'Solo: score as much as you can in 2 minutes' : 'Practice: no rules, shoot freely');
     }
-  });
+  };
+  panel.addEventListener('click', choose);
+  board.addEventListener('click', choose);
 
   const button = (label, data) => `<button type="button" ${Object.entries(data).map(([k, v]) => `data-${k}="${v}"`).join(' ')} style="padding:6px 10px;border:0;border-radius:6px;background:#f8d24e;color:#1a2a4a;cursor:pointer">${label}</button>`;
   const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-  function menu() {
+  // The strip at the top: the score of a live match, the solo clock or the team you are waiting in
+  function scoreboard() {
     if (match?.live) {
       return `<b>Home ${match.score[0]} : ${match.score[1]} Away</b><span>${clock(Math.max(0, match.left))}</span>` +
         (playing() ? `<span>You are ${['Home', 'Away'][mine()]}</span>${button('Leave', { action: 'leave' })}` : '');
     }
     if (sports.here !== 'basketball') return '';
-    if (match) {
-      return `<b>${match.size}v${match.size} is filling up</b>` +
-        ['Home', 'Away'].map((name, team) => button(`${name} ${match.teams[team].length}/${match.size}`, { action: 'join', team })).join('') +
-        (mine() >= 0 ? button('Leave', { action: 'leave' }) : '');
-    }
-    return (solo ? `<b>Solo ${clock(solo)}</b>` : '<b>Play:</b>') +
-      button('Solo', { action: 'solo' }) + button('Practice', { action: 'practice' }) +
-      ['1v1', '2v2', '5v5'].map(mode => button(mode, { action: 'join', team: 0, mode })).join('');
+    if (match && mine() >= 0) return `<b>Waiting for ${match.size}v${match.size}</b>${button('Leave', { action: 'leave' })}`;
+    return solo ? `<b>Solo ${clock(solo)}</b>` : '';
+  }
+
+  function picker() {
+    if (!open || match?.live || sports.here !== 'basketball' || (match && mine() >= 0)) return '';
+    const choices = match
+      ? `<b>${match.size}v${match.size} is filling up</b>` + ['Home', 'Away']
+        .map((name, team) => button(`${name} ${match.teams[team].length}/${match.size}`, { action: 'join', team })).join('')
+      : '<b>Pick your game</b>' + button('Solo, 2 minutes', { action: 'solo' }) + button('Practice', { action: 'practice' }) +
+        ['1v1', '2v2', '5v5'].map(mode => button(mode, { action: 'join', team: 0, mode })).join('');
+    return `${choices}<small>M opens and closes this</small>${button('Just play', { action: 'close' })}`;
   }
 
   return {
@@ -93,6 +117,7 @@ export function createBasketball(sports, player, notify) {
       if (match?.live) match.left -= dt;
       if (solo && (solo -= dt) <= 0) {
         solo = null;
+        sports.practice = true;
         notify(`Time! You scored ${sports.score.basketball}`);
       }
       wait += dt;
@@ -101,10 +126,21 @@ export function createBasketball(sports, player, notify) {
         const { pos, held } = sports.balls.basketball;
         send({ type: 'ball', p: [pos.x, pos.y, pos.z].map(v => +v.toFixed(2)), held: !!held });
       }
-      const html = menu();
-      if (html !== shown) {
-        shown = panel.innerHTML = html;
-        panel.style.display = html ? 'flex' : 'none';
+      const here = sports.here === 'basketball';
+      if (here && !arrived) {
+        open = true;
+        document.exitPointerLock?.();
+      }
+      arrived = here;
+      const top = scoreboard();
+      if (top !== shown) {
+        shown = board.innerHTML = top;
+        board.style.display = top ? 'flex' : 'none';
+      }
+      const card = picker();
+      if (card !== drawn) {
+        drawn = panel.innerHTML = card;
+        panel.style.display = card ? 'flex' : 'none';
       }
     }
   };

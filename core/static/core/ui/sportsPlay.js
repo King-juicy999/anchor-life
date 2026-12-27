@@ -65,7 +65,7 @@ const LENGTHS = {
 // The moment in each move, from 0 to 1, when the ball leaves the player
 const RELEASE = { layup: 0.6, dunk: 0.62, chestPass: 0.45, longPass: 0.55, shot: 0.48, pass: 0.45, lofted: 0.5, throwIn: 0.55 };
 
-const makeBall = (THREE, spec) => {
+export const makeBall = (THREE, spec) => {
   const ball = new THREE.Group();
   const skin = new THREE.Mesh(new THREE.SphereGeometry(spec.radius, 16, 12), new THREE.MeshLambertMaterial({ color: spec.color }));
   ball.add(skin);
@@ -93,6 +93,8 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
   let gathered = false;  // the basketball dribble has been picked up
   let hand = 1;          // dribbling hand: 1 right, -1 left
   let clock = 0;
+  let dribble = 0;     // where the dribble is in its bounce
+  let stance = 1;      // how far the knees are bent, eased between standing and moving
   let held = 0;          // seconds of possession, for the shot clock
   let moving = false;
   let sprinting = false;
@@ -257,6 +259,7 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     if (!here || move || charge || !balls[here].held || balls[here].restart) return false;
     const entry = SKILLS[here][number - 1];
     if (!entry) return false;
+    if (practice) gathered = false;
     if (gathered) {
       notify('Double dribble: you have picked the ball up, so shoot or pass');
       return false;
@@ -441,7 +444,8 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     const size = sizeOf(player);
     const floor = r / size;
     const hold = (ahead, across, height) => at(ahead * size, across * size, Math.max(floor, height) * size);
-    const bounce = (phase, high) => floor + Math.abs(Math.cos(phase)) * (high - floor);
+    // The ball hangs a little at the top and comes off the floor sharply
+    const bounce = (phase, high) => floor + (1 - (1 - Math.abs(Math.cos(phase))) ** 2) * (high - floor);
     const side = hand * 0.3;
     if (move?.name === 'dunk') hold(0.35, 0.1, 1.2 + smooth(t / 0.55) * 1.05 + hop);
     else if (move?.name === 'layup') hold(0.35, 0.18, 1.2 + smooth((t - 0.1) / 0.45) * 1.05 + hop);
@@ -455,7 +459,7 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     else if (move?.name === 'hesitation') hold(0.3, side, t < 0.55 ? 1.0 : bounce(t * Math.PI * 3, 0.9));
     else if (charge) hold(0.28, 0, 1.2 + smooth((charge.time - 0.1) / 0.35) * 0.8 + (charge.kind === 'shoot' ? jumpHop(charge.time) : 0));
     else if (gathered) hold(0.3, 0, 1.2);
-    else hold(0.34, side, bounce(clock * (moving ? 8 : 6), moving ? 0.95 : 0.8));
+    else hold(0.34, side, bounce(dribble, 0.95 - 0.15 * stance));
     ball.mesh.rotation.y = player.rotation.y;
   };
 
@@ -475,12 +479,16 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     // Dribbling: one hand on top of the ball, which stops at the waist while the ball goes on down
     const offset = (ball.pos.x - body.position.x) * right.x + (ball.pos.z - body.position.z) * right.z;
     const top = spot(0, r);
-    top.y = Math.max(top.y, body.position.y + 0.85 * size);
+    // The hand rides down with the ball and eases back up, never stopping dead
+    top.y = body.position.y + size * (0.82 + 0.16 * Math.cos(dribble) ** 2);
+    if (move) top.y = Math.max(top.y, ball.pos.y + r);
     return [[offset >= 0 ? 'R' : 'L', top]];
   };
 
   const update = (dt, player, state = {}) => {
     clock += dt;
+    dribble += dt * (moving ? 8.5 : 6.5);
+    stance += ((moving ? 0 : 1) - stance) * Math.min(1, 8 * dt);
     moving = !!state.moving;
     body = player;
     sprinting = !!state.sprinting && moving;
@@ -496,7 +504,8 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
       charge.time += dt;
       // Came down from the jump still holding it
       if (here === 'basketball' && charge.kind === 'shoot' && charge.time > JUMP_TOO_LATE) {
-        violation('basketball', 'Travelling: you landed with the ball');
+        if (practice) { charge = null; gathered = false; }
+        else violation('basketball', 'Travelling: you landed with the ball');
       }
     }
 
@@ -510,6 +519,8 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
       if (move.time >= move.length) {
         if (move.name === 'crossover' || move.name === 'betweenLegs' || move.name === 'behindBack') hand = -move.hand;
         move = null;
+        // In free play a pump fake does not end the dribble
+        if (practice) gathered = false;
       }
     }
 
@@ -603,12 +614,29 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
       if (ball.restart === 'throwIn') hint = 'Throw in: hold R or T, then let go';
       else if (gathered) hint = 'Shoot or pass';
       else hint = `Hold R shoot, T pass, 1 to ${SKILLS[here].length} skills`;
-      if (basket) hint += `  |  clock ${Math.max(0, Math.ceil(24 - held))}`;
+      if (basket && !practice) hint += `  |  clock ${Math.max(0, Math.ceil(24 - held))}`;
     }
     return `${title}  |  ${hint}  |  H for controls and rules`;
   };
 
-  return {
+  // What other players need in order to see your basketball, or null when there is nothing to show
+  const shared = () => {
+    const ball = balls.basketball;
+    if (here !== 'basketball') return null;
+    const pose = view.pose();
+    const loose = !link && (ball.held || ball.vel.lengthSq() > 0.01);
+    if (!pose && !loose) return null;
+    const short = v => +v.toFixed(2);
+    return {
+      w: short(pose?.weight ?? 0), h: short(pose?.hop ?? 0),
+      b: Object.fromEntries(Object.entries(pose?.bones ?? {}).map(([name, turn]) => [name, turn.map(short)])),
+      hands: (pose?.hands ?? []).map(([side, at]) => [side, at.toArray().map(short)]),
+      ball: loose ? ball.pos.toArray().map(short) : null
+    };
+  };
+
+  const view = {
+    shared,
     balls, score, update, press, release, skill, status, reset,
     set practice(on) { practice = on; },
     join(match) { link = match; },
@@ -644,13 +672,15 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
       }
       if (here === 'basketball' && balls.basketball.held) {
         // Standing still the knees are bent; on the move the legs keep walking or running
-        const stance = moving ? {} : crouch(gathered ? 0.25 : 0.45);
-        return { weight: 1, hop: moving ? 0 : gathered ? -0.02 : -0.06, hands, bones: { ...stance, Spine: [gathered ? 0.08 : 0.2, 0] } };
+        const bend = stance * (gathered ? 0.25 : 0.45);
+        const legs = stance > 0.05 ? crouch(bend) : {};
+        return { weight: 1, hop: -0.13 * bend, hands, bones: { ...legs, Spine: [gathered ? 0.08 : 0.2, 0] } };
       }
       if (here === 'football' && balls.football.held && balls.football.restart === 'throwIn') return armsUp(-0.9);
       return null;
     }
   };
+  return view;
 }
 
 // Bent knees: the thighs come forward and the shins fold back under them

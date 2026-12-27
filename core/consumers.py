@@ -12,6 +12,7 @@ from . import bank, match
 
 ROOM = 'campus'
 MAX_PLAYERS = 50
+BONES = ('Spine', 'LeftShoulder', 'RightShoulder', 'LeftHip', 'RightHip', 'LeftKnee', 'RightKnee')
 ANIMATIONS = ('Idle', 'Walk', 'Run', 'Sit', 'PickUp', 'CheckItem', 'OpenDoor', 'Check', 'Wave', 'Talk', 'Clap')
 players = {}  # who is online right now, kept in memory on one server
 seats = {}  # private: each player's connection and device, never sent to anyone
@@ -140,7 +141,29 @@ def position(data):
     spot = {k: data[k] for k in ('x', 'y', 'z', 'r') if isinstance(data.get(k), (int, float)) and math.isfinite(data[k])}
     if data.get('a') in ANIMATIONS:
         spot['a'] = data['a']
+    if 'p' in data:
+        spot['p'] = posture(data['p'])
     return spot
+
+
+def numbers(value, size):
+    return isinstance(value, list) and len(value) == size and all(
+        isinstance(v, (int, float)) and math.isfinite(v) for v in value)
+
+
+# A basketball pose is passed on to everyone, so only the expected shape gets through
+def posture(pose):
+    try:
+        bones = {name: pose['b'][name] for name in BONES if name in pose['b']}
+        hands = [[side, at] for side, at in pose['hands'][:2] if side in ('R', 'L')]
+        ball = pose.get('ball')
+        if not numbers([pose['w'], pose['h']], 2) or not all(numbers(v, 2) for v in bones.values()):
+            return None
+        if not all(numbers(at, 3) for _, at in hands) or not (ball is None or numbers(ball, 3)):
+            return None
+        return {'w': pose['w'], 'h': pose['h'], 'b': bones, 'hands': hands, 'ball': ball}
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 def colours(look):

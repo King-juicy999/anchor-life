@@ -1,3 +1,4 @@
+import { createPoser, makeBall, SPORTS } from './sportsPlay.js';
 // Other students on campus: connects to the server, draws them and runs the chat box.
 import { characterScale } from './config.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -34,8 +35,33 @@ function nameTag(THREE, name) {
   return sprite;
 }
 
+// Another player's basketball, eased from one message to the next so that it moves smoothly
+function showPose(THREE, other, dt) {
+  const next = other.target.p;
+  if (!next) {
+    other.shown = null;
+    other.ball.visible = false;
+    return;
+  }
+  const last = other.shown || next;
+  const k = Math.min(1, dt * 18);
+  const mix = (a, b) => a + (b - a) * k;
+  const along = (a, b) => (a ? b.map((v, i) => mix(a[i], v)) : b);
+  other.shown = {
+    w: mix(last.w, next.w), h: mix(last.h, next.h),
+    b: Object.fromEntries(Object.entries(next.b).map(([name, turn]) => [name, along(last.b[name], turn)])),
+    hands: next.hands.map(([side, at]) => [side, along(last.hands.find(hand => hand[0] === side)?.[1], at)]),
+    ball: next.ball && along(last.ball, next.ball)
+  };
+  const { w, h, b, hands, ball } = other.shown;
+  other.poser.apply({ weight: w, hop: h, bones: b, hands: hands.map(([side, at]) => [side, new THREE.Vector3(...at)]) });
+  other.ball.visible = !!ball;
+  if (ball) other.ball.position.set(...ball);
+}
+
 export function createMultiplayer(THREE, scene, player, characters, url) {
   const name = stored('name');
+  let sport = null;    // your basketball pose, sent along with your position
   const others = new Map();
   let socket;
   let wait = 0;
@@ -52,7 +78,7 @@ export function createMultiplayer(THREE, scene, player, characters, url) {
   const send = data => socket.readyState === WebSocket.OPEN && socket.send(JSON.stringify(data));
   const state = () => {
     const { x, y, z } = player.position;
-    return { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), r: +player.rotation.y.toFixed(2), a: move };
+    return { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), r: +player.rotation.y.toFixed(2), a: move, p: sport };
   };
 
   let look = loadLook();
@@ -76,11 +102,15 @@ export function createMultiplayer(THREE, scene, player, characters, url) {
     scene.add(body);
     const mixer = new THREE.AnimationMixer(body);
     const moves = Object.fromEntries(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
-    others.set(id, { body, mixer, moves, target: info });
+    const ball = makeBall(THREE, SPORTS.basketball);
+    ball.visible = false;
+    scene.add(ball);
+    others.set(id, { body, mixer, moves, target: info, ball, poser: createPoser(THREE, body) });
   }
 
   function remove(id) {
     scene.remove(others.get(id)?.body);
+    scene.remove(others.get(id)?.ball);
     others.delete(id);
   }
 
@@ -149,12 +179,13 @@ export function createMultiplayer(THREE, scene, player, characters, url) {
   connect();
 
   return {
-    update(dt, player, current) {
+    update(dt, player, current, basketball) {
       move = current || 'Idle';
-      // Your position goes out ten times a second, and only when it changes
+      sport = basketball || null;
+      // Your position goes out ten times a second, twenty with a ball, and only when it changes
       wait += dt;
       const now = JSON.stringify(state());
-      if (wait >= 0.1 && now !== sent && send({ type: 'move', ...state() })) {
+      if (wait >= (sport ? 0.05 : 0.1) && now !== sent && send({ type: 'move', ...state() })) {
         sent = now;
         wait = 0;
       }
@@ -170,7 +201,9 @@ export function createMultiplayer(THREE, scene, player, characters, url) {
           moves[name].reset().fadeIn(other.playing ? 0.2 : 0).play();
           other.playing = name;
         }
+        other.poser.restore();
         mixer.update(dt);
+        showPose(THREE, other, dt);
       }
     }
   };
