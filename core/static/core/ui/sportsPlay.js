@@ -620,10 +620,13 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     const ball = balls[here];
     const basket = here === 'basketball';
     const title = basket ? `Basketball  ${score.basketball} points` : `Football  ${score.football} goals`;
-    let hint = 'Walk to the ball to take it';
+    const [shoot, pass] = coach.easy ? ['Space', 'Enter'] : ['R', 'T'];
+    let hint = coach.easy ? 'Use the arrows to walk to the ball' : 'Walk to the ball to take it';
     if (ball.held) {
-      if (ball.restart === 'throwIn') hint = 'Throw in: hold R or T, then let go';
+      if (ball.restart === 'throwIn') hint = `Throw in: hold ${shoot} or ${pass}, then let go`;
+      else if (coach.easy && charge) hint = charge.kind === 'shoot' ? `Let go of Space${basket ? ' on green' : ''}` : 'Let go of Enter to pass';
       else if (gathered) hint = 'Shoot or pass';
+      else if (coach.easy) hint = 'Hold Space to shoot, Enter to pass';
       else hint = `Hold R shoot, T pass, 1 to ${SKILLS[here].length} skills`;
       if (basket && !practice) hint += `  |  clock ${Math.max(0, Math.ceil(24 - held))}`;
     }

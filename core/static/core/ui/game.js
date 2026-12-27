@@ -26,6 +26,7 @@ import { loadCharacter } from './skin.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createBasketball } from './basketball.js';
 import { createSkills } from './skills.js';
+import { createEasy } from './easy.js';
 import { powers, lift } from './admin.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
@@ -75,6 +76,7 @@ const campusDoors = [];
 let sportsPlay = null;
 let basketball = null;
 let skills = null;
+let easy = null;
 let poser = null;
 let sportsBar = null;
 let sportsHelp = null;
@@ -431,8 +433,10 @@ const init = async () => {
   // Balls, scoring and playing poses for the court and the pitch
   sportsPlay = createSportsPlay(THREE, scene, { notify: setMessage });
   poser = createPoser(THREE, player);
-  basketball = createBasketball(sportsPlay, player, setMessage);
-  skills = createSkills(sportsPlay);
+  // Made first, so its keys are read before the menus and the chat
+  easy = createEasy(sportsPlay, player);
+  basketball = createBasketball(sportsPlay, player, setMessage, easy);
+  skills = createSkills(sportsPlay, easy);
   sportsHelp = createSportsHelp();
   sportsBar = document.createElement('div');
   sportsBar.id = 'sports-bar';
@@ -1111,6 +1115,7 @@ const animate = () => {
     seating.update(delta);
     basketball.update(delta);
     skills.update();
+    easy.update();
     // Auto shooting swings the camera round behind the player, facing the hoop
     const hoop = sportsPlay.aim();
     if (hoop) {
@@ -1150,6 +1155,8 @@ const animate = () => {
   const turnRight = keys.KeyE || keys.ArrowRight || (autoRun.running && keys.KeyD);
   if (turnLeft !== turnRight && cameraRig) {
     cameraRig.turn((turnRight ? 1 : -1) * GAME_CONFIG.camera.turnSpeed * Math.PI / 180 * delta);
+    // With Easy controls the player turns too, so a pass goes where the screen looks
+    if (easy?.on && !sportsPlay.busy && !seating.sitting) player.rotation.y = Math.atan2(-Math.cos(cameraRig.yaw), -Math.sin(cameraRig.yaw));
   }
 
   if (cameraRig) {

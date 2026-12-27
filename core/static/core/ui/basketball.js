@@ -2,7 +2,7 @@
 const send = detail => window.dispatchEvent(new CustomEvent('netsend', { detail }));
 const STEAL_REACH = 1.8;
 
-export function createBasketball(sports, player, notify) {
+export function createBasketball(sports, player, notify, easy) {
   let me = null;
   let match = null;
   let ball = null;      // where the match ball is, when someone else controls it
@@ -73,7 +73,8 @@ export function createBasketball(sports, player, notify) {
 
   const choose = e => {
     const { action, team, mode } = e.target.dataset;
-    if (action) open = false;
+    if (action === 'easy') easy.toggle();
+    else if (action) open = false;
     if (action === 'join') send({ type: 'court', team: Number(team), mode });
     if (action === 'leave') send({ type: 'quit' });
     if (action === 'solo' || action === 'practice') {
@@ -108,7 +109,8 @@ export function createBasketball(sports, player, notify) {
         .map((name, team) => button(`${name} ${match.teams[team].length}/${match.size}`, { action: 'join', team })).join('')
       : '<b>Pick your game</b>' + button('Solo, 2 minutes', { action: 'solo' }) + button('Practice', { action: 'practice' }) +
         ['1v1', '2v2', '5v5'].map(mode => button(mode, { action: 'join', team: 0, mode })).join('');
-    return `${choices}<small>M opens and closes this</small>${button('Just play', { action: 'close' })}`;
+    const help = button(`Easy controls (keyboard only): ${easy.on ? 'on' : 'off'}`, { action: 'easy' });
+    return `${help}${choices}<small>Arrows choose, Enter picks. M opens and closes this</small>${button('Just play', { action: 'close' })}`;
   }
 
   return {

@@ -7,7 +7,7 @@ const HOLD = 0.9;                              // seconds the meter covers
 
 const read = () => { try { return JSON.parse(localStorage.getItem('skills')) || {}; } catch { return {}; } };
 
-export function createSkills(sports) {
+export function createSkills(sports, easy) {
   const saved = { points: 0, baskets: 0, auto: false, ...read() };
   const level = () => Math.min(MAX_LEVEL, Math.floor(Math.sqrt(saved.points / 6)));
   const save = () => { try { localStorage.setItem('skills', JSON.stringify(saved)); } catch { /* storage is blocked */ } };
@@ -16,7 +16,8 @@ export function createSkills(sports) {
   // What the sports code asks about the player's ability
   sports.coach = {
     get level() { return level(); },
-    get auto() { return saved.auto; },
+    get auto() { return saved.auto || easy.on; },
+    get easy() { return easy.on; },
     scored(points) {
       saved.points += points;
       saved.baskets += 1;
@@ -59,7 +60,8 @@ export function createSkills(sports) {
       <p><span>Football goals today</span><b>${sports.score.football}</b></p>
       <p><span>Bank balance</span><b>${naira(wallet?.balance)}</b></p>
       <p><span>Cash</span><b>${naira(wallet?.cash)}</b></p>
-      <button type="button" data-do="auto">Auto shooting: ${saved.auto ? 'on' : 'off'}</button>
+      <button type="button" data-do="easy">Easy controls: ${easy.on ? 'on' : 'off'}</button>
+      <button type="button" data-do="auto">Auto shooting: ${saved.auto || easy.on ? 'on' : 'off'}</button>
       <button type="button" data-do="close">Back to the game</button></section>`;
   };
 
@@ -91,6 +93,10 @@ export function createSkills(sports) {
   button.addEventListener('click', () => { button.blur(); show(true); });
   menu.addEventListener('click', e => {
     if (e.target.dataset.do === 'close' || e.target === menu) show(false);
+    if (e.target.dataset.do === 'easy') {
+      easy.toggle();
+      draw();
+    }
     if (e.target.dataset.do === 'auto') {
       saved.auto = !saved.auto;
       save();
