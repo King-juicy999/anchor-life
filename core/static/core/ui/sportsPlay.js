@@ -15,6 +15,9 @@ const BODY = 1.48;                     // used when a player has no scale of its
 const sizeOf = player => player.scale?.y || BODY;
 export const JUMP_PEAK = 0.45;         // seconds from pressing R to the top of a jump shot
 const JUMP_TOO_LATE = 0.9;             // still holding the ball at landing
+const LAYUP_REACH = 1.1;               // metres from the ring where a layup is let go
+const CATCH = 0.18;                    // seconds for a caught ball to settle into the hands
+const PASS_STEPS = 0.9;                // seconds you may run while winding up a pass, about two steps
 
 // The model's bone names are mirrored: the bone called LeftShoulder is the player's right arm
 const R_ARM = 'LeftShoulder';
@@ -59,7 +62,7 @@ export const SKILLS = {
 };
 
 const LENGTHS = {
-  layup: 0.95, dunk: 1.15, chestPass: 0.5, longPass: 0.65, pumpFake: 0.45, shot: 0.75, pass: 0.45,
+  layup: 0.95, dunk: 1.15, chestPass: 0.4, longPass: 0.6, pumpFake: 0.45, shot: 0.75, pass: 0.45,
   lofted: 0.65, throwIn: 0.6, cheer: 1.6, land: 0.5
 };
 // The moment in each move, from 0 to 1, when the ball leaves the player
@@ -100,6 +103,8 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
   let sprinting = false;
   let link = null;     // set during a team match, when the ball is shared
   let body = null;     // the player, kept so the pose can put the hands on the ball
+  let caught = null;   // where the ball was when it was caught, while it settles
+  const speed = { x: 0, z: 0, from: null };   // how fast the player is going
   let practice = false;
 
   let coach = { level: 0, auto: false, scored() {} };
@@ -118,7 +123,7 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
   };
   const reset = name => place(name, SPORTS[name].start.x, SPORTS[name].start.z);
 
-  const begin = (name, extra = {}, length = LENGTHS[name]) => { move = { sport: here, name, time: 0, length, released: false, ...extra }; };
+  const begin = (name, extra = {}, length = LENGTHS[name]) => { move = { sport: here, name, time: 0, length, released: false, running: moving, ...extra }; };
   const facing = player => ({ x: Math.sin(player.rotation.y), z: Math.cos(player.rotation.y) });
   const nearestHoop = p => HOOPS.reduce((best, h) =>
     (Math.hypot(h.x - p.x, h.z - p.z) < Math.hypot(best.x - p.x, best.z - p.z) ? h : best));
@@ -156,7 +161,7 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
       if (attacking && sprinting && distance < 3.4 * S && inFront) { begin('dunk', { hoop }); return true; }
       if (attacking && distance < 3 * S) { begin('layup', { hoop }); return true; }
     }
-    gathered = true;
+    if (kind === 'shoot') gathered = true;
     charge = { kind, time: 0 };
     return true;
   };
@@ -228,12 +233,11 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     const power = move.power;
     if (move.name === 'chestPass' || move.name === 'longPass') {
       const long = move.name === 'longPass';
-      ball.pos.set(p.x + dir.x * 0.6, p.y + (long ? 2 : 1.25) * sizeOf(player), p.z + dir.z * 0.6);
-      const speed = long ? 12 + power * 9 : 12;
-      throwBall(ball, x * speed, long ? 4.5 + power * 3 : 2.2, z * speed);
+      // It leaves from the hands and carries the run with it, so nobody runs into their own pass
+      const fast = long ? 13 + power * 9 : 14;
+      throwBall(ball, x * fast + speed.x, long ? 4.5 + power * 3 : 2, z * fast + speed.z);
     } else if (move.name === 'layup') {
       const { hoop } = move;
-      ball.pos.set(p.x + dir.x * 0.3, p.y + 2.5 * sizeOf(player), p.z + dir.z * 0.3);
       const made = random() < 0.9;
       const tx = hoop.x + (made ? 0 : RIM_R + 0.2);
       const flight = 0.6;
@@ -290,6 +294,17 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
       const [x, z] = move.name === 'stepBack' ? [-dir.x, -dir.z] : [dir.z, -dir.x];
       player.position.x += x * by;
       player.position.z += z * by;
+    } else if (move.name === 'layup') {
+      const { hoop } = move;
+      const towards = Math.atan2(hoop.x - player.position.x, hoop.z - player.position.z);
+      player.rotation.y += angleBetween(towards, player.rotation.y) * Math.min(1, 10 * dt);
+      const gap = Math.hypot(hoop.x - player.position.x, hoop.z - player.position.z);
+      const left = (RELEASE.layup - t) * move.length;
+      if (left > 0 && gap > LAYUP_REACH * S) {
+        const part = (gap - LAYUP_REACH * S) / gap * Math.min(1, dt / left);
+        player.position.x += (hoop.x - player.position.x) * part;
+        player.position.z += (hoop.z - player.position.z) * part;
+      }
     } else if (move.name === 'dunk' && t < 0.62) {
       const spot = { x: move.hoop.x + move.hoop.into * 0.45, z: move.hoop.z };
       const pull = Math.min(1, dt / Math.max(0.02, (0.62 - t) * move.length));
@@ -463,9 +478,15 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     else if (move?.name === 'behindBack') hold(0.2 - Math.sin(t * Math.PI) * 0.5, move.hand * 0.36 * (1 - 2 * smooth(t)), 0.8);
     else if (move?.name === 'spin') hold(0.08, side, bounce(t * Math.PI * 2, 0.95));
     else if (move?.name === 'hesitation') hold(0.3, side, t < 0.55 ? 1.0 : bounce(t * Math.PI * 3, 0.9));
-    else if (charge) hold(0.28, 0, 1.2 + smooth((charge.time - 0.1) / 0.35) * 0.8 + (charge.kind === 'shoot' ? jumpHop(charge.time) : 0));
+    else if (charge?.kind === 'pass') hold(0.3, 0, 1.2 + smooth((charge.time - 0.25) / 0.35) * 0.75);
+    else if (charge) hold(0.28, 0, 1.2 + smooth((charge.time - 0.1) / 0.35) * 0.8 + jumpHop(charge.time));
     else if (gathered) hold(0.3, 0, 1.2);
     else hold(0.34, side, bounce(dribble, 0.95 - 0.15 * stance));
+    if (caught) {
+      caught.time += dt;
+      ball.pos.lerpVectors(caught.from, ball.pos.clone(), smooth(caught.time / CATCH));
+      if (caught.time >= CATCH) caught = null;
+    }
     ball.mesh.rotation.y = player.rotation.y;
   };
 
@@ -497,6 +518,11 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     stance += ((moving ? 0 : 1) - stance) * Math.min(1, 8 * dt);
     moving = !!state.moving;
     body = player;
+    if (speed.from && dt > 0) {
+      speed.x = (player.position.x - speed.from.x) / dt;
+      speed.z = (player.position.z - speed.from.z) / dt;
+    }
+    speed.from = { x: player.position.x, z: player.position.z };
     sprinting = !!state.sprinting && moving;
     const p = player.position;
     here = Object.keys(SPORTS).find(name => inside(SPORTS[name].area, p) && p.y < 1) || null;
@@ -513,8 +539,12 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
         const hoop = nearestHoop(player.position);
         player.rotation.y = Math.atan2(hoop.x - player.position.x, hoop.z - player.position.z);
       }
+      // Running on with a pass held is travelling
+      if (here === 'basketball' && charge.kind === 'pass' && moving && !practice && charge.time > PASS_STEPS) {
+        violation('basketball', 'Travelling: pass before your third step');
+      }
       // Came down from the jump still holding it
-      if (here === 'basketball' && charge.kind === 'shoot' && charge.time > JUMP_TOO_LATE) {
+      if (here === 'basketball' && charge?.kind === 'shoot' && charge.time > JUMP_TOO_LATE) {
         if (practice) { charge = null; gathered = false; }
         else violation('basketball', 'Travelling: you landed with the ball');
       }
@@ -610,7 +640,11 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
         ball.vel.set(0, 0, 0);
         gathered = false;
         held = 0;
-        if (name === 'basketball') ball.restart = null;
+        if (name === 'basketball') {
+          ball.restart = null;
+          caught = { from: ball.pos.clone(), time: 0 };
+          dribble = 0;
+        }
       }
     }
   };
@@ -675,8 +709,8 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
     get here() { return here; },
     // The player stands still while shooting, passing or holding the ball up
     get busy() {
-      if (charge || gathered) return true;
-      return !!move && ['dunk', 'layup', 'chestPass', 'longPass', 'pumpFake', 'land', 'shot', 'pass', 'lofted', 'throwIn', 'spin', 'stepBack', 'dragBack', 'roulette', 'rainbow'].includes(move.name);
+      if (gathered || (charge && here === 'football')) return true;
+      return !!move && ['dunk', 'layup', 'pumpFake', 'land', 'shot', 'pass', 'lofted', 'throwIn', 'spin', 'stepBack', 'dragBack', 'roulette', 'rainbow'].includes(move.name);
     },
     // What the body should be doing right now, or null when the normal walk is enough
     pose() {
@@ -686,6 +720,10 @@ export function createSportsPlay(THREE, scene, { random = Math.random, notify = 
         if (here === 'football') {
           if (balls.football.restart === 'throwIn') return armsUp(-3.0);
           return { weight: Math.min(1, charge.time * 6), hop: 0, bones: { [R_LEG]: [0.3 + Math.min(0.8, charge.time), 0], [L_ARM]: [-0.6, 0.6], Spine: [-0.1, 0] } };
+        }
+        if (charge.kind === 'pass') {
+          const raise = smooth((charge.time - 0.25) / 0.35);
+          return { weight: Math.min(1, charge.time * 8), hop: 0, hands, bones: { [R_ARM]: [-0.7 - raise * 1.8, 0], [L_ARM]: [-0.7 - raise * 1.8, 0] } };
         }
         const bend = Math.sin(clamp(charge.time / 0.25, 0, 1) * Math.PI);
         const lift = -0.8 - smooth((charge.time - 0.1) / 0.35) * 2.0;
@@ -745,8 +783,11 @@ export function poseFor(move) {
       return pose({ ...both(-0.8 - wave(1) * 1.7), Spine: [-wave(1) * 0.12, 0] });
     case 'layup':
       return pose({ [R_ARM]: [track([[0, -0.6], [0.6, -3.05], [1, 0]]), 0], [L_ARM]: [track([[0, -0.6], [0.6, -1.0], [1, 0]]), 0.3],
-        ...legs(track([[0, -0.5], [0.5, -1.4], [1, 0]]), track([[0, 0.3], [0.5, 0.45], [1, 0]])), Spine: [-0.05, 0] },
-        track([[0, 0], [0.18, -0.08], [0.6, 0.6], [0.92, 0], [1, 0]]));
+        ...legs(track([[0, 0.3], [0.2, -0.7], [0.6, -1.4], [0.85, -0.3], [1, 0]]), track([[0, -0.7], [0.2, 0.3], [0.6, 0.35], [0.85, -0.3], [1, 0]])),
+        LeftKnee: [track([[0, 0.4], [0.2, 0.3], [0.6, 1.6], [0.85, 0.6], [1, 0]]), 0],
+        RightKnee: [track([[0, 0.3], [0.2, 0.8], [0.45, 0.1], [0.85, 0.6], [1, 0]]), 0],
+        Spine: [track([[0, 0.2], [0.6, -0.08], [1, 0]]), 0] },
+        track([[0, 0], [0.2, -0.1], [0.6, 0.6], [0.92, 0], [1, 0]]));
     case 'dunk':
       return pose({ ...both(track([[0, -0.7], [0.45, -2.9], [0.62, -2.3], [0.75, -2.9], [1, 0]])),
         ...legs(track([[0, -0.6], [0.45, -1.1], [1, 0]]), track([[0, 0.4], [0.45, -0.7], [1, 0]])),
@@ -754,10 +795,10 @@ export function poseFor(move) {
         track([[0, 0], [0.12, -0.12], [0.55, 1.0], [0.68, 0.95], [0.92, 0], [1, 0]]));
     case 'chestPass':
       return pose({ ...both(track([[0, -0.6], [0.3, -0.35], [0.5, -1.65], [1, -0.4]])),
-        Spine: [track([[0, 0.05], [0.3, -0.05], [0.55, 0.3], [1, 0]]), 0], ...legs(0, track([[0, 0], [0.5, -0.45], [1, 0]])) });
+        Spine: [track([[0, 0.05], [0.3, -0.05], [0.55, 0.3], [1, 0]]), 0], ...(move.running ? {} : legs(0, track([[0, 0], [0.5, -0.45], [1, 0]]))) });
     case 'longPass':
       return pose({ ...both(track([[0, -0.8], [0.45, -3.3], [0.65, -1.3], [1, 0]])),
-        Spine: [track([[0, 0], [0.45, -0.25], [0.65, 0.35], [1, 0]]), 0], ...legs(0, track([[0, 0], [0.55, -0.5], [1, 0]])) });
+        Spine: [track([[0, 0], [0.45, -0.25], [0.65, 0.35], [1, 0]]), 0], ...(move.running ? {} : legs(0, track([[0, 0], [0.55, -0.5], [1, 0]]))) });
     case 'throwIn':
       return pose({ ...both(track([[0, -3.0], [0.4, -3.5], [0.6, -1.5], [1, -0.4]])),
         Spine: [track([[0, 0], [0.4, -0.25], [0.65, 0.3], [1, 0]]), 0] });
