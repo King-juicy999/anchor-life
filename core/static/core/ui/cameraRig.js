@@ -189,7 +189,10 @@ export function createCameraRig(THREE, config) {
       let nearest = desiredDistance;
 
       for (const col of colliders) {
-        if (col.noCamera) continue;
+        // Skip anything too far to be between the player and the camera
+        if (col.noCamera ||
+            Math.abs(col.x - pivotPos.x) > col.width / 2 + padding + desiredDistance ||
+            Math.abs(col.z - pivotPos.z) > col.depth / 2 + padding + desiredDistance) continue;
         const colHeight = col.height || 12;
         const colY = col.y || 0;
         const boxMin = new THREE.Vector3(

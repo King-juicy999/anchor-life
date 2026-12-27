@@ -6,6 +6,7 @@ import { groundHeightAt, levelForHeight, collidersForLevel } from './walkSurface
 import { buildCampus } from '../world/campus.js';
 import { BinaryHeap, isBlocked, buildGrid, pathfindingAStar, findNearestFreeCell, smoothPath, initPathfinding, invalidateGrid } from './pathfinding.js';
 import { createCameraRig } from './cameraRig.js';
+import { createMouseLook } from './mouseLook.js';
 import { createInteractionSystem } from './interactions.js';
 import { createDoor, createDoorMesh, buildDoorCollider } from './doors.js';
 import { createInventory, ITEM_CATALOG, pickUpItem } from './inventory.js';
@@ -301,10 +302,12 @@ const init = async () => {
   renderer = new THREE.WebGLRenderer({ antialias: true });
   window.startupLog('Renderer created');
   renderer.setSize(container.clientWidth, container.clientHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
   // Shadows cost too much on phones
   renderer.shadowMap.enabled = !window.matchMedia('(pointer: coarse)').matches;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // The campus stands still, so its shadows are drawn only when the sun moves
+  renderer.shadowMap.autoUpdate = false;
   container.appendChild(renderer.domElement);
 
   cameraRig = createCameraRig(THREE, GAME_CONFIG.camera);
@@ -350,7 +353,10 @@ const init = async () => {
   // Add ?hour=21 to the address to preview any time of day
   const previewHour = new URLSearchParams(window.location.search).get('hour');
   const sky = createSky(THREE, scene);
-  const updateSky = () => sky.update(powers.hour ?? (previewHour === null ? undefined : Number(previewHour)));
+  const updateSky = () => {
+    sky.update(powers.hour ?? (previewHour === null ? undefined : Number(previewHour)));
+    renderer.shadowMap.needsUpdate = true;
+  };
   window.addEventListener('skychange', updateSky);
   updateSky();
   setInterval(updateSky, 30000);
@@ -659,7 +665,8 @@ const loadPlayerModel = async () => {
   model.traverse((child) => {
     if (!child.isMesh) return;
     child.material = child.material.clone();
-    child.castShadow = true;
+    // Moving things cast no shadow, or it would stay behind on the ground
+    child.castShadow = false;
     child.receiveShadow = true;
   });
 
@@ -694,9 +701,9 @@ const createCapsule = () => {
   return group;
 };
 
-const setupInput = (canvas) => {
-  canvas.style.cursor = 'grab';
+const TOUCH_BOOST = 1.6;
 
+const setupInput = (canvas) => {
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     return false;
@@ -704,41 +711,13 @@ const setupInput = (canvas) => {
 
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-  let isPointerLocked = false;
-  let isRmbDown = false;
   let isTouchDragging = false;
   let touchStartX = 0;
   let touchStartY = 0;
   let initialPinchDistance = 0;
   let initialCameraDistance = 0;
 
-  document.addEventListener('pointerlockchange', () => {
-    isPointerLocked = document.pointerLockElement === canvas;
-  });
-
-  canvas.addEventListener('mousedown', (e) => {
-    if (e.button === 2) {
-      isRmbDown = true;
-      canvas.requestPointerLock?.();
-    }
-  });
-
-  window.addEventListener('mouseup', (e) => {
-    if (e.button === 2) {
-      isRmbDown = false;
-      if (document.pointerLockElement === canvas) {
-        document.exitPointerLock();
-      }
-    }
-  });
-
-  window.addEventListener('mousemove', (e) => {
-    if (isPointerLocked || isRmbDown) {
-      if (cameraRig) {
-        cameraRig.rotate(e.movementX, e.movementY);
-      }
-    }
-  });
+  createMouseLook(canvas, cameraRig);
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -771,7 +750,8 @@ const setupInput = (canvas) => {
       touchStartX = touchX;
       touchStartY = touchY;
 
-      cameraRig.rotate(dx, dy);
+      // A finger travels far less than a mouse, so it turns a little faster
+      cameraRig.rotate(dx * TOUCH_BOOST, dy * TOUCH_BOOST);
     } else if (e.targetTouches.length === 2 && initialPinchDistance > 0 && cameraRig) {
       const dx = e.targetTouches[0].clientX - e.targetTouches[1].clientX;
       const dy = e.targetTouches[0].clientY - e.targetTouches[1].clientY;
@@ -861,18 +841,6 @@ const setupInput = (canvas) => {
   window.addEventListener('blur', () => {
     isSprinting = false;
     sportsPlay?.cancel();
-  });
-
-  canvas.addEventListener('dblclick', () => {
-    if (document.pointerLockElement !== canvas) {
-      canvas.requestPointerLock?.();
-    }
-  });
-
-  canvas.addEventListener('mousedown', (e) => {
-    if (e.button === 0) {
-      canvas.requestPointerLock?.();
-    }
   });
 };
 

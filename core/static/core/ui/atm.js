@@ -170,7 +170,6 @@ export function createAtm() {
       bank = id;
       title.textContent = BANKS[id].title;
       root.style.setProperty('--bank', BANKS[id].colour);
-      document.exitPointerLock?.();
       root.hidden = false;
       pin = '';
       show('Please insert your card', [['Insert card', insert], ['Cancel', close]]);

@@ -27,7 +27,7 @@ export const GAME_CONFIG = {
 
   // Camera
   camera: {
-    sensitivity: 0.0025,
+    sensitivity: 0.0015,
     invertY: false,
     minDistance: 3,
     maxDistance: 24,

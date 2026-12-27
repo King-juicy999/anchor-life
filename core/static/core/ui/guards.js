@@ -26,7 +26,7 @@ export function createGuards(THREE, scene, notify) {
   const add = (parent, geometry, material, x, y, z) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
-    mesh.castShadow = true;
+    mesh.castShadow = false;
     parent.add(mesh);
     return mesh;
   };

@@ -65,7 +65,6 @@ const RELEASE = { layup: 0.6, dunk: 0.62, chestPass: 0.45, longPass: 0.55, shot:
 const makeBall = (THREE, spec) => {
   const ball = new THREE.Group();
   const skin = new THREE.Mesh(new THREE.SphereGeometry(spec.radius, 16, 12), new THREE.MeshLambertMaterial({ color: spec.color }));
-  skin.castShadow = true;
   ball.add(skin);
   const seam = new THREE.MeshBasicMaterial({ color: spec.seam });
   for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) {

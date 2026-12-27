@@ -4,6 +4,15 @@ Latest pushed commit on student-characters: 15aa735, realistic students, emotes,
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
+## Camera and speed (27 December)
+Branch camera-and-speed (from main), waiting for his test. Main already holds the wardrobe and printer work, so printers-and-windows can be deleted.
+
+Mouse look (ui/mouseLook.js): click once to wake it, it sleeps after 3 seconds without mouse movement. No pointer lock. Look speed is lower (0.0015) with a slider in the main menu.
+
+Lag: shadows are now drawn only when the sun changes, so about 2,300 draw calls a frame fell to about 300 at the spawn point. Players, guards and balls cast no shadow. The camera skips far colliders.
+
+Not changed: walking speed (moveSpeed 10 is about 6.7 m/s on this map). Ask him before changing it.
+
 ## 27 December
 Branch printers-and-windows (from main), waiting for his test: copiers resized to floor standing office size (about 1.3 m); windows on Blocks A, B and C are real see through glass with holes cut in the wall (seeThrough in world/kit.js). D and E keep painted windows. Printing is not usable yet (later). Next: security AI (guards), then realism and scale.
 
