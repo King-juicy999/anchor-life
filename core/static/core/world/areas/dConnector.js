@@ -46,7 +46,7 @@ export function buildDConnector(THREE, kit, data) {
   const width = maxZ - minZ;
   const midX = (minX + maxX) / 2;
   const midZ = (minZ + maxZ) / 2;
-  box(midX, 0, midZ, depth, 0.06, width, '#d9d3c4');
+  box(midX, 0, midZ, depth, 0.06, width, '#d9d3c4').userData.mirror = true;
   box(midX, floorHeight - 0.1, midZ, depth, 0.1, width, '#f7f5ee');
   wall(midX, minZ + WALL / 2, depth, WALL);
   wall(midX, maxZ - WALL / 2, depth, WALL);

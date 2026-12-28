@@ -11,7 +11,9 @@ Step 1, branch realism-1-instancing made from d-true-scale, waiting for his test
 
 Step 2, PBR, same branch (he wants the realism steps kept on realism-1-instancing). surfaces.js swaps flat materials for physically based ones by colour, with textures generated in code and placed by world position. Phones keep the light materials; ?quality=high or low overrides. 
 
-Step 3, clear coats, same branch, waiting for his test: a glossy layer on floor tiles, door parts and copiers (mesh.userData.coat). Next is step 4, planar reflection.
+Step 3, clear coats, same branch, waiting for his test: a glossy layer on floor tiles, door parts and copiers (mesh.userData.coat). 
+
+Step 4, planar reflection, same branch, waiting for his test: world/mirror.js, one Reflector that moves to the faculty or D Block floor under the player (off on phones). Next is step 5, immersive bloom.
 
 Before steps 3 to 7: many phones play this game, so give each heavy effect a low quality switch.
 

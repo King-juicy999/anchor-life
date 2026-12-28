@@ -25,6 +25,17 @@ report(detailed.some(m => m.userData.surface === 'glass' && m.color.getHexString
 const coated = detailed.filter(m => m.clearcoat > 0);
 report(['tile', 'wood', 'plaster'].every(k => coated.some(m => m.userData.surface === k)), 'Floor tiles, doors and copiers get a clear coat');
 
+const scene = new THREE.Scene();
+const campus = buildCampus(THREE, scene);
+const mirror = scene.children.find(node => node.isReflector);
+const floor = new THREE.Box3();
+scene.traverse(node => { if (node.userData.mirror && floor.isEmpty()) floor.setFromObject(node); });
+const above = floor.getCenter(new THREE.Vector3()).setY(floor.max.y + 0.8);
+campus.reflect(above);
+report(mirror.visible && Math.abs(mirror.position.y - floor.max.y) < 0.1, 'The mirror moves to the floor under the player');
+campus.reflect(new THREE.Vector3(500, 1, 500));
+report(!mirror.visible, 'No mirror outdoors');
+
 const light = materials({ detailed: false });
 report(light.every(m => !m.isMeshStandardMaterial), 'The light quality used on phones has no heavy materials');
 

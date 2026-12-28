@@ -1,6 +1,7 @@
 // Campus builder - data-driven from campusData.js
 import { createKit } from './kit.js';
 import { pavingMaterial } from './paving.js';
+import { createMirror } from './mirror.js';
 import { batch } from './batch.js';
 import { applySurfaces, surfaceOf } from './surfaces.js';
 import { buildFaculty } from './areas/faculty.js';
@@ -71,11 +72,13 @@ export function buildCampus(THREE, scene, { detailed = true } = {}) {
     height: d.height * WORLD_SCALE
   });
 
+  const mirror = detailed ? createMirror(THREE, scene, world) : null;
   batch(THREE, world, surfaceOf);
   if (detailed) applySurfaces(THREE, world);
 
   return {
     spawnPoint, colliders: scaledColliders, landmarks: scaledLandmarks,
+    reflect: position => mirror?.update(position),
     moveLights: z => faculty.moveLights?.(z / WORLD_SCALE),
     doors: [...(faculty.doors || []).map(scaleDoor), ...sports.doors.map(scaleDoor), ...hostels.doors.map(scaleDoor), ...backYard.doors.map(scaleDoor)],
     // Where ceilings are, so the camera stays below them while the player is indoors

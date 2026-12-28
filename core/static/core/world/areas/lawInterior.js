@@ -109,6 +109,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat);
     mesh.position.set(cx, y, cz);
     mesh.userData.coat = true;   // polished floor tiles
+    mesh.userData.mirror = true;
     mesh.receiveShadow = true;
     group.add(mesh);
   };

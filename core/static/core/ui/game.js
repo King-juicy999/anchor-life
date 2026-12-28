@@ -1259,6 +1259,7 @@ const animate = () => {
       }
       cameraRig.ceilingHeight = ceiling;
       campus.moveLights?.(player.position.z);
+      campus.reflect?.(player.position);
       cameraRig.floorHeight = groundY;
     }
   }
