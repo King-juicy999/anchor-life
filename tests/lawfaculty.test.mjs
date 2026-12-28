@@ -90,11 +90,14 @@ report(reaches(inD(30, 142), inD(-13, 142), openObstacles), 'The Block D corrido
 const d1 = campus.doors.find(d => d.id === 'd1_door');
 report(!!d1, 'D Block 1 has its own door');
 const d1Closed = [...openObstacles, { x: d1.x, z: d1.z, width: DOOR_THICKNESS, depth: d1.width, height: d1.height }];
-const porch = [-2 * WORLD_SCALE, 45.75 * WORLD_SCALE];
+const porch = [-2 * WORLD_SCALE, 46.6 * WORLD_SCALE];
 const spotIn = (x, z) => [x * WORLD_SCALE, z * WORLD_SCALE];
-report(reaches(porch, spotIn(-12, 45.75), openObstacles), 'The printing office can be entered');
-report(reaches(porch, spotIn(-19.5, 45.75), openObstacles), 'The stair space behind the office can be reached');
-report(!reaches(porch, spotIn(-12, 45.75), d1Closed), 'D Block 1 is shut with its door closed');
+const officeSeats = campus.seats.filter(s => s.x < -6 * WORLD_SCALE && s.x > -20 * WORLD_SCALE && s.z > 31 * WORLD_SCALE && s.z < 51 * WORLD_SCALE);
+report(reaches(porch, spotIn(-12, 46.6), openObstacles), 'The printing office can be entered');
+report(reaches(porch, spotIn(-18, 43), openObstacles), 'The foot of the stairs can be reached');
+report(isBlocked(new THREE.Vector3(-18 * WORLD_SCALE, 0, 36 * WORLD_SCALE), openObstacles), 'The stairs cannot be walked through');
+report(!reaches(porch, spotIn(-12, 46.6), d1Closed), 'D Block 1 is shut with its door closed');
+report(officeSeats.length === 3 && officeSeats.every(s => s.x > -9 * WORLD_SCALE), 'Three attendants sit behind the bench at the window');
 
 // The printing place in Block C, with its storage room behind a door
 const storeDoor = campus.doors.find(d => d.id === 'c_store_door');
