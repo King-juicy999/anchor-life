@@ -341,7 +341,8 @@ const init = async () => {
   let campusResult;
   try {
     // ?quality=low, medium or high in the address overrides the choice
-    const quality = pickQuality(window.location.search, window.matchMedia('(pointer: coarse)').matches);
+    const quality = pickQuality(window.location.search, window.matchMedia('(pointer: coarse)').matches, localStorage.getItem('quality'));
+    document.body.dataset.quality = quality;
     sharpen = createSharpness(renderer.getPixelRatio());
     campusResult = buildCampus(THREE, scene, { quality });
     campus = campusResult;

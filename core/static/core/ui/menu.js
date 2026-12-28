@@ -90,7 +90,8 @@ export function createMenu({ player, characters, onStart }) {
   }
 
   function play() {
-    if (!nameBox.value.trim() || !read('character')) { show('character'); return nameBox.focus(); }
+    if (!nameBox.value.trim()) { show('character'); return nameBox.focus(); }
+    write('character', loadCharacter());
     menu.hidden = true;
     document.body.classList.add('playing');
     if (!started) onStart();

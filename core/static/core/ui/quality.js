@@ -1,9 +1,11 @@
 // How much the graphics card is asked to do.
 // high: every effect. medium (computers): textured surfaces and light beams. low (phones): flat surfaces.
-export function pickQuality(search, touch) {
+// The address wins, then the choice made in Settings, then what suits the device.
+const LEVELS = ['low', 'medium', 'high'];
+
+export function pickQuality(search, touch, saved) {
   const asked = new URLSearchParams(search).get('quality');
-  if (['low', 'medium', 'high'].includes(asked)) return asked;
-  return touch ? 'low' : 'medium';
+  return [asked, saved].find(level => LEVELS.includes(level)) || (touch ? 'low' : 'medium');
 }
 
 // Lowers the drawing sharpness in small steps while the game is slow. It never raises it again,
