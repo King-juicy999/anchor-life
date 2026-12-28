@@ -111,7 +111,7 @@ export function buildFaculty(THREE, kit, data) {
         doors: [...blocks.flatMap(block => block.doors), ...printShop.doors, ...dOne.doors],
         seats: [...printShop.seats, ...dOne.seats],
         zones: [...blocks.flatMap(block => block.zones), ...dOne.zones],
-        surfaces: blocks.flatMap(block => block.surfaces),
+        surfaces: [...blocks.flatMap(block => block.surfaces), ...dOne.surfaces],
         moveLights(z) {
             const nearest = z < 74.5 ? BLOCK_D : z < 101.5 ? BLOCK_C : z < 128.5 ? BLOCK_B : { dx: 0, dz: 0 };
             lights.position.set(nearest.dx, 0, nearest.dz);

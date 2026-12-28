@@ -1,18 +1,19 @@
-// D Block 1, the connector between Blocks D and E: the door opens onto a clear floor, the printing bench
-// leans on the front window to the right, and the stairs run up against the back wall. Unscaled campus metres.
+// D Block 1, the connector between Blocks D and E: a cyber cafe by the front window on the right,
+// and the stairs close behind it on the back wall. Unscaled campus metres, sized against a 1.76 m student.
 import { printer as copier } from './printShop.js';
 import { addRail } from './lawHalls.js';
 
-export const D_ONE = { minX: -20, maxX: -6, minZ: 31, maxZ: 51 };
+export const D_ONE = { minX: -15, maxX: -6, minZ: 39, maxZ: 51 };
 
 const { minX, maxX, minZ, maxZ } = D_ONE;
 const WALL = 0.3;
-const STAIR = { steps: 12, going: 0.5, width: 1.7, landing: 3 };
-const DOOR = { z: 46.6, width: 3.2, height: 4.2 };
-const BENCH = { from: 33, to: 41, depth: 0.8 };
-const WINDOW = { z: (BENCH.from + BENCH.to) / 2, width: 3.6 };      // one window, over the middle of the bench
-const SEAT = 0.3;
-const TABLE = 0.55;                     // top of the work tables
+const STAIR = { steps: 12, going: 0.36, width: 1.7, landing: 2 };
+const DOOR = { z: 46.6, width: 2.4, height: 3.4 };     // 2.1 m leaves under the top light
+const WINDOW = { z: 42.3, width: 3, sill: 1, top: 2.4 };
+const BENCH = { from: 40.1, to: 44.6, depth: 0.7 };
+const SEAT = 0.47;                      // matches the sitting pose of the character
+const TABLE = 0.76;                     // top of the work tables
+const COPIER = 1.3;                     // office copiers stand a little over a metre
 
 export function buildDConnector(THREE, kit, data) {
   const { floorHeight } = data;
@@ -20,6 +21,7 @@ export function buildDConnector(THREE, kit, data) {
   const group = new THREE.Group();
   const colliders = [];
   const seats = [];
+  const surfaces = [];
 
   // y is the underside, so things can be stacked by their heights
   const box = (x, y, z, width, height, depth, color) =>
@@ -55,12 +57,13 @@ export function buildDConnector(THREE, kit, data) {
   const glass = new THREE.MeshBasicMaterial({ color: '#9cc4e4', transparent: true, opacity: 0.22, depthWrite: false });
   const from = WINDOW.z - WINDOW.width / 2;
   const to = WINDOW.z + WINDOW.width / 2;
-  box(front, 0, WINDOW.z, WALL, 0.9, WINDOW.width, style.wall);                              // sill
-  box(front, 3.2, WINDOW.z, WALL, floorHeight - 3.2, WINDOW.width, style.wall);               // above the window
-  for (const y of [0.9, 3.12]) box(front, y, WINDOW.z, 0.12, 0.08, WINDOW.width, '#f6f5f0');
-  for (const at of [from + 0.04, WINDOW.z, to - 0.04]) box(front, 0.9, at, 0.12, 2.3, 0.08, '#f6f5f0');
-  const pane = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.3, WINDOW.width), glass);
-  pane.position.set(front, 2.05, WINDOW.z);
+  const tall = WINDOW.top - WINDOW.sill;
+  box(front, 0, WINDOW.z, WALL, WINDOW.sill, WINDOW.width, style.wall);
+  box(front, WINDOW.top, WINDOW.z, WALL, floorHeight - WINDOW.top, WINDOW.width, style.wall);
+  for (const y of [WINDOW.sill, WINDOW.top - 0.06]) box(front, y, WINDOW.z, 0.12, 0.06, WINDOW.width, '#f6f5f0');
+  for (const at of [from + 0.03, WINDOW.z, to - 0.03]) box(front, WINDOW.sill, at, 0.12, tall, 0.06, '#f6f5f0');
+  const pane = new THREE.Mesh(new THREE.BoxGeometry(0.04, tall, WINDOW.width), glass);
+  pane.position.set(front, WINDOW.sill + tall / 2, WINDOW.z);
   group.add(pane);
   block(front, WINDOW.z, WALL, WINDOW.width, floorHeight);
   wall(front, (minZ + from) / 2, WALL, from - minZ);
@@ -74,7 +77,7 @@ export function buildDConnector(THREE, kit, data) {
   });
   kit.addSign(group, { text: 'D BLOCK 1  PRINTING', x: maxX + 0.1, y: floorHeight + 0.2, z: DOOR.z, faces: '+x', width: 5.6 });
 
-  // ---- Stairs against the back wall: up to a half landing, then back the other way. Not climbable yet ----
+  // ---- Stairs against the back wall. The first flight climbs to the half landing ----
   const stone = '#c9c0a8';
   const half = floorHeight / 2;
   const rise = half / STAIR.steps;
@@ -95,7 +98,14 @@ export function buildDConnector(THREE, kit, data) {
     addRail(THREE, kit, group, point(x, 0, foot), point(x, half, head));
   }
   addRail(THREE, kit, group, point(middle, half, head), point(middle, floorHeight, foot));
-  block((inner + outer) / 2, (minZ + foot) / 2, outer - inner, foot - minZ, floorHeight);
+  surfaces.push(
+    { minX: middle, maxX: outer, minZ: head, maxZ: foot, axis: 'z', x0: foot, y0: 0, x1: head, y1: half },
+    { minX: inner, maxX: outer, minZ: minZ + WALL, maxZ: head, y: half }
+  );
+  // The open side is fenced, and the second flight is closed until there is a floor above to reach
+  block(outer - 0.05, (minZ + foot) / 2, 0.1, foot - minZ, floorHeight);
+  block(middle, (head + foot) / 2, 0.1, foot - head, floorHeight);
+  block((inner + middle) / 2, (head + foot) / 2, STAIR.width, foot - head, floorHeight);
 
   // ---- Furniture, all on the right as you walk in ----
   // A table with legs at its corners
@@ -132,29 +142,67 @@ export function buildDConnector(THREE, kit, data) {
   // A chair with its back behind the sitter. facing is the way the sitter looks, as for any seat
   const chair = (x, z, facing) => {
     const ahead = { x: Math.sin(facing), z: Math.cos(facing) };
-    box(x, SEAT - 0.06, z, 0.42, 0.06, 0.42, '#1f5fa8');
-    box(x, 0, z, 0.08, SEAT - 0.06, 0.08, '#2b2d31');
-    box(x - ahead.x * 0.2, SEAT, z - ahead.z * 0.2, Math.abs(ahead.z) > 0.5 ? 0.42 : 0.05, 0.42,
-      Math.abs(ahead.x) > 0.5 ? 0.42 : 0.05, '#1f5fa8');
+    box(x, SEAT - 0.06, z, 0.46, 0.06, 0.46, '#1f5fa8');
+    for (const dx of [-0.18, 0.18]) for (const dz of [-0.18, 0.18]) box(x + dx, 0, z + dz, 0.05, SEAT - 0.06, 0.05, '#2b2d31');
+    box(x - ahead.x * 0.22, SEAT, z - ahead.z * 0.22, Math.abs(ahead.z) > 0.5 ? 0.46 : 0.05, 0.45,
+      Math.abs(ahead.x) > 0.5 ? 0.46 : 0.05, '#1f5fa8');
     seats.push({ x, y: 0, z, facing, back: true });
   };
 
-  // The long bench leaning on the window, the attendants behind it facing out
+  // The bench under the window, two attendants behind it facing out
   const benchX = maxX - WALL - BENCH.depth / 2;
-  const length = BENCH.to - BENCH.from;
-  table(benchX, (BENCH.from + BENCH.to) / 2, BENCH.depth, length);
-  for (const z of [BENCH.from + 0.6, BENCH.to - 0.6]) printer(benchX, z, -Math.PI / 2);
-  for (const z of [34.8, 37, 39.2]) {
+  table(benchX, (BENCH.from + BENCH.to) / 2, BENCH.depth, BENCH.to - BENCH.from);
+  for (const z of [BENCH.from + 0.45, BENCH.to - 0.45]) printer(benchX, z, -Math.PI / 2);
+  for (const z of [41.6, 43.1]) {
     laptop(benchX, z, -Math.PI / 2);
     chair(benchX - 0.8, z, Math.PI / 2);
   }
 
-  // The two big copiers against the right wall at the end of the bench: black and white, then colour
-  const copierZ = minZ + WALL + 0.27;
-  for (const [x, colour] of [[-7.2, false], [-8.1, true]]) {
-    copier(turned(x, copierZ, -Math.PI / 2), 0, 0, 1, colour);
-    block(x, copierZ, 0.6, 0.47, 0.85);
+  // ---- Behind the attendants, what a cyber cafe keeps within reach ----
+  const shelfX = -9.3;
+  const shelfFrom = 40.2;
+  const shelfTo = 44.2;
+  const shelfZ = (shelfFrom + shelfTo) / 2;
+  for (const z of [shelfFrom, shelfZ, shelfTo]) box(shelfX, 0, z, 0.5, 1.5, 0.05, '#6b4a2f');
+  for (const y of [0.05, 0.55, 1.05, 1.47]) box(shelfX, y, shelfZ, 0.5, 0.03, shelfTo - shelfFrom, '#8b5a2b');
+  block(shelfX, shelfZ, 0.5, shelfTo - shelfFrom, 1.5);
+
+  // Reams of paper on the bottom shelf
+  for (let i = 0; i < 9; i++) {
+    const z = shelfFrom + 0.3 + i * 0.42;
+    for (let stack = 0; stack < 1 + (i % 3); stack++) {
+      box(shelfX, 0.08 + stack * 0.09, z, 0.3, 0.08, 0.22, '#f4f4ee');
+      box(shelfX + 0.151, 0.1 + stack * 0.09, z, 0.004, 0.04, 0.22, '#2f6fb3');
+    }
   }
+  // Box files in the middle
+  const files = ['#b33a3a', '#1f5fa8', '#2f7d4f', '#d9a62e'];
+  for (let i = 0; i < 30; i++) {
+    const z = shelfFrom + 0.16 + i * 0.125;
+    if (Math.abs(z - shelfZ) > 0.08) box(shelfX, 0.58, z, 0.3, 0.34, 0.1, files[i % files.length]);
+  }
+  // Ink bottles, then a laminator and a binding machine on the upper shelf and top
+  for (const [i, ink] of ['#111111', '#00a3e0', '#e5007d', '#ffd200'].entries()) {
+    box(shelfX, 1.08, shelfFrom + 0.35 + i * 0.22, 0.12, 0.2, 0.12, ink);
+  }
+  box(shelfX, 1.08, shelfZ + 1.1, 0.26, 0.12, 0.5, '#d4d4ce');
+  box(shelfX, 1.5, shelfFrom + 0.8, 0.36, 0.22, 0.5, '#3a3d42');
+  box(shelfX + 0.1, 1.72, shelfFrom + 0.8, 0.05, 0.05, 0.56, '#c3c8ce');
+  box(shelfX, 1.5, shelfTo - 0.8, 0.3, 0.14, 0.45, '#5d6168');
+
+  // The two big copiers against the right wall: black and white, then colour
+  const copierZ = minZ + WALL + 0.31;
+  for (const [x, colour] of [[-7.5, false], [-8.5, true]]) {
+    const part = new THREE.Group();
+    part.position.set(x, 0, copierZ);
+    part.rotation.y = -Math.PI / 2;
+    part.scale.setScalar(COPIER);
+    group.add(part);
+    copier((dx, y, dz, width, height, depth, color) =>
+      kit.addBox(part, null, { x: dx, y: y + height / 2, z: dz, width, height, depth, color, solid: false }), 0, 0, 1, colour);
+    block(x, copierZ, 0.6 * COPIER, 0.47 * COPIER, 0.85 * COPIER);
+  }
+  kit.addSign(group, { text: 'PRINT  COPY  SCAN  BIND', x: -8, y: 2.2, z: minZ + WALL + 0.02, faces: '+z', width: 3.2 });
 
   // The office lights itself, so it is bright at night without slowing the game with more lamps
   const lit = new Map();
@@ -167,14 +215,14 @@ export function buildDConnector(THREE, kit, data) {
     }
     mesh.material = lit.get(mesh.material);
   });
-  for (const [x, z] of [[-9, 36], [-9, 46], [-15, 36], [-15, 46]]) {
+  for (const [x, z] of [[-8, 42], [-8, 48], [-12.5, 42], [-12.5, 48]]) {
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 2.4), new THREE.MeshBasicMaterial({ color: '#fff8dc' }));
     panel.position.set(x, floorHeight - 0.13, z);
     group.add(panel);
   }
 
   return {
-    group, colliders, seats, doors: [door],
+    group, colliders, seats, surfaces, doors: [door],
     zones: [{ level: 0, bounds: D_ONE, ceilingY: floorHeight - 0.1 }],
     landmarks: [{ name: 'D Block 1 Printing', x: maxX + 3, z: DOOR.z }]
   };
