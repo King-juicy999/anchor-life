@@ -335,7 +335,10 @@ const init = async () => {
 
   let campusResult;
   try {
-    campusResult = buildCampus(THREE, scene);
+    // Phones keep the lighter surfaces. ?quality=high or ?quality=low overrides it
+    const quality = new URLSearchParams(window.location.search).get('quality');
+    const detailed = quality ? quality === 'high' : !window.matchMedia('(pointer: coarse)').matches;
+    campusResult = buildCampus(THREE, scene, { detailed });
     campus = campusResult;
   } catch (e) {
     console.error('Failed to build campus:', e);

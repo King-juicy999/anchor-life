@@ -35,6 +35,8 @@ export function createPlants(THREE) {
   const foliage = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
   const bark = new THREE.MeshLambertMaterial({ color: '#5c4230' });
   const core = new THREE.MeshLambertMaterial({ color: '#24491f' });
+  foliage.userData.plain = true;          // thousands of leaves, so they skip the heavier surfaces
+  core.userData.plain = true;
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0);

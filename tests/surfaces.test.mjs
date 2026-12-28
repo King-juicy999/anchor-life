@@ -1,0 +1,29 @@
+import { buildCampus } from '../core/static/core/world/campus.js';
+import * as THREE from 'three';
+
+let passed = 0;
+let failed = 0;
+const report = (ok, name) => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}: ${name}`);
+  ok ? passed++ : failed++;
+};
+
+const materials = options => {
+  const scene = new THREE.Scene();
+  buildCampus(THREE, scene, options);
+  const found = new Set();
+  scene.traverse(node => { if (node.isMesh) found.add(node.material); });
+  return [...found];
+};
+
+const detailed = materials();
+const kinds = new Set(detailed.map(m => m.userData.surface));
+report(['plaster', 'concrete', 'tile', 'wood', 'metal', 'glass'].every(k => kinds.has(k)), 'Walls, floors, wood, metal and glass each get a surface');
+report(detailed.filter(m => m.userData.surface === 'metal').every(m => m.metalness > 0.5 && m.envMap), 'Metal reflects the sky');
+report(detailed.some(m => m.userData.surface === 'glass' && m.color.getHexString() === '35506b'), 'Window glass can still be lit at night');
+
+const light = materials({ detailed: false });
+report(light.every(m => !m.isMeshStandardMaterial), 'The light quality used on phones has no heavy materials');
+
+console.log(`Results: ${passed}/${passed + failed} tests passed`);
+if (failed) process.exit(1);

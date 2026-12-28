@@ -4,7 +4,7 @@
 const GLASS = '35506b';          // sky.js lights this material up at night, so it must stay its own
 const CELL = 60;                 // boxes are grouped by area, so what is behind the camera can be skipped
 
-export function batch(THREE, root) {
+export function batch(THREE, root, kindOf = () => '') {
   const unit = new THREE.BoxGeometry(1, 1, 1);
   const shared = new Map();
   const groups = [];
@@ -28,7 +28,7 @@ export function batch(THREE, root) {
       const { material } = mesh;
       if (Array.isArray(material) || material.map || material.transparent) continue;
       const colour = material.color.getHexString();
-      const look = [material.type, material.emissive?.getHexString(), material.side, colour === GLASS ? colour : ''].join(' ');
+      const look = [material.type, material.emissive?.getHexString(), material.side, kindOf(colour), colour === GLASS ? colour : ''].join(' ');
       const cell = `${Math.floor(mesh.position.x / CELL)} ${Math.floor(mesh.position.z / CELL)}`;
       const key = `${look} ${mesh.castShadow} ${mesh.receiveShadow} ${cell}`;
       if (!sets.has(key)) sets.set(key, { look, meshes: [] });

@@ -2,6 +2,7 @@
 import { createKit } from './kit.js';
 import { pavingMaterial } from './paving.js';
 import { batch } from './batch.js';
+import { applySurfaces, surfaceOf } from './surfaces.js';
 import { buildFaculty } from './areas/faculty.js';
 import { buildHostels } from './areas/hostels.js';
 import { buildGate } from './areas/gate.js';
@@ -11,7 +12,8 @@ import { buildBackYard } from './areas/backYard.js';
 import { CAMPUS_DATA } from '../data/campusData.js';
 import { CAMPUS_WIDTH, WORLD_SCALE } from '../ui/config.js';
 
-export function buildCampus(THREE, scene) {
+// detailed: physically based surfaces, left off on phones
+export function buildCampus(THREE, scene, { detailed = true } = {}) {
   const kit = createKit(THREE);
   const colliders = [];
 
@@ -69,7 +71,8 @@ export function buildCampus(THREE, scene) {
     height: d.height * WORLD_SCALE
   });
 
-  batch(THREE, world);
+  batch(THREE, world, surfaceOf);
+  if (detailed) applySurfaces(THREE, world);
 
   return {
     spawnPoint, colliders: scaledColliders, landmarks: scaledLandmarks,
