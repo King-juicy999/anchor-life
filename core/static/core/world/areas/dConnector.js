@@ -64,6 +64,7 @@ export function buildDConnector(THREE, kit, data) {
   for (const at of [from + 0.03, WINDOW.z, to - 0.03]) box(front, WINDOW.sill, at, 0.12, tall, 0.06, '#f6f5f0');
   const pane = new THREE.Mesh(new THREE.BoxGeometry(0.04, tall, WINDOW.width), glass);
   pane.position.set(front, WINDOW.sill + tall / 2, WINDOW.z);
+  pane.userData.sunshaft = { into: [-1, 0], reach: 6 };
   group.add(pane);
   block(front, WINDOW.z, WALL, WINDOW.width, floorHeight);
   wall(front, (minZ + from) / 2, WALL, from - minZ);
@@ -218,6 +219,7 @@ export function buildDConnector(THREE, kit, data) {
   for (const [x, z] of [[-8, 42], [-8, 48], [-12.5, 42], [-12.5, 48]]) {
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 2.4), new THREE.MeshBasicMaterial({ color: '#fff8dc' }));
     panel.material.userData.glow = 2.4;
+    panel.userData.shaft = floorHeight - 0.2;
     panel.position.set(x, floorHeight - 0.13, z);
     group.add(panel);
   }

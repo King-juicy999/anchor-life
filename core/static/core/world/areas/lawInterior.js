@@ -278,6 +278,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
   // ---------- Lamps and lights ----------
   const addLamp = (x, y, z, w = 1.6, d = 0.5) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), lampMat);
+    mesh.userData.shaft = 4.2;
     mesh.position.set(x, y, z);
     group.add(mesh);
   };

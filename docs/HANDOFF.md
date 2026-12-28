@@ -15,7 +15,9 @@ Step 3, clear coats, same branch, waiting for his test: a glossy layer on floor 
 
 Step 4, planar reflection, same branch, waiting for his test: world/mirror.js, one Reflector that moves to the faculty or D Block floor under the player (off on phones). 
 
-Step 5, immersive bloom, same branch, waiting for his test: world/bloom.js (off on phones; materials glow with userData.glow). Next is step 6, volumetric lighting.
+Step 5, immersive bloom, same branch, waiting for his test: world/bloom.js (off on phones; materials glow with userData.glow). 
+
+Step 6, volumetric lighting, same branch, waiting for his test: world/shafts.js, cones under lamps (userData.shaft) and daytime beams at windows (userData.sunshaft, so far only the D Block 1 window). Off on phones. Next is step 7, colour grading.
 
 Before steps 3 to 7: many phones play this game, so give each heavy effect a low quality switch.
 
