@@ -1,16 +1,16 @@
-// D Block 1, the connector between Blocks D and E: a printing corner on the left of the ground floor
-// and the stairs at the back. Unscaled campus metres.
+// D Block 1, the connector between Blocks D and E: the door opens onto a clear floor, the printing bench
+// leans on the front window to the right, and the stairs run up against the back wall. Unscaled campus metres.
 import { printer as copier } from './printShop.js';
+import { addRail } from './lawHalls.js';
 
-export const D_ONE = { minX: -22, maxX: -6, minZ: 40.5, maxZ: 51 };
+export const D_ONE = { minX: -20, maxX: -6, minZ: 31, maxZ: 51 };
 
 const { minX, maxX, minZ, maxZ } = D_ONE;
-const MID = (minZ + maxZ) / 2;
 const WALL = 0.3;
-const BACK = -17;                       // the wall between the office and the stairs
-const OPENING = 6;                      // wide enough to see the stairs from the front door
-const STAIR = { steps: 12, going: 0.36, width: 1.7, foot: 48.6, lowerX: -19.15, upperX: -20.85 };
-const DOOR = { width: 3.2, height: 4.2 };
+const STAIR = { steps: 12, going: 0.5, width: 1.7, landing: 3 };
+const DOOR = { z: 46.6, width: 3.2, height: 4.2 };
+const BENCH = { from: 33, to: 41, depth: 0.8 };
+const WINDOW = { z: (BENCH.from + BENCH.to) / 2, width: 3.6 };      // one window, over the middle of the bench
 const SEAT = 0.3;
 const TABLE = 0.55;                     // top of the work tables
 
@@ -42,65 +42,62 @@ export function buildDConnector(THREE, kit, data) {
   // ---- Floor, ceiling and walls ----
   const depth = maxX - minX;
   const width = maxZ - minZ;
-  box((minX + maxX) / 2, 0, MID, depth, 0.06, width, '#d9d3c4');
-  box((minX + maxX) / 2, floorHeight - 0.1, MID, depth, 0.1, width, '#f7f5ee');
-  wall((minX + maxX) / 2, minZ + WALL / 2, depth, WALL);
-  wall((minX + maxX) / 2, maxZ - WALL / 2, depth, WALL);
-  wall(minX + WALL / 2, MID, WALL, width);
+  const midX = (minX + maxX) / 2;
+  const midZ = (minZ + maxZ) / 2;
+  box(midX, 0, midZ, depth, 0.06, width, '#d9d3c4');
+  box(midX, floorHeight - 0.1, midZ, depth, 0.1, width, '#f7f5ee');
+  wall(midX, minZ + WALL / 2, depth, WALL);
+  wall(midX, maxZ - WALL / 2, depth, WALL);
+  wall(minX + WALL / 2, midZ, WALL, width);
 
-  // Front: the door in the middle with a wide glass window on each side
+  // Front: one window on the right, then the door. The rest is solid wall
   const front = maxX - WALL / 2;
-  const side = (width - DOOR.width) / 2;
   const glass = new THREE.MeshBasicMaterial({ color: '#9cc4e4', transparent: true, opacity: 0.22, depthWrite: false });
-  for (const [from, to] of [[minZ, minZ + side], [maxZ - side, maxZ]]) {
-    const z = (from + to) / 2;
-    box(front, 0, z, WALL, 0.9, to - from, style.wall);                              // sill
-    box(front, 3.2, z, WALL, floorHeight - 3.2, to - from, style.wall);               // above the window
-    for (const end of [from + 0.25, to - 0.25]) box(front, 0.9, end, WALL, 2.3, 0.5, style.wall);
-    for (const y of [0.9, 3.12]) box(front, y, z, 0.12, 0.08, to - from - 1, '#f6f5f0');
-    for (const at of [from + 0.54, z, to - 0.54]) box(front, 0.9, at, 0.12, 2.3, 0.08, '#f6f5f0');
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.3, to - from - 1), glass);
-    pane.position.set(front, 2.05, z);
-    group.add(pane);
-    block(front, z, WALL, to - from, floorHeight);
-  }
-  box(front, DOOR.height, MID, WALL, floorHeight - DOOR.height, DOOR.width, style.wall);
+  const from = WINDOW.z - WINDOW.width / 2;
+  const to = WINDOW.z + WINDOW.width / 2;
+  box(front, 0, WINDOW.z, WALL, 0.9, WINDOW.width, style.wall);                              // sill
+  box(front, 3.2, WINDOW.z, WALL, floorHeight - 3.2, WINDOW.width, style.wall);               // above the window
+  for (const y of [0.9, 3.12]) box(front, y, WINDOW.z, 0.12, 0.08, WINDOW.width, '#f6f5f0');
+  for (const at of [from + 0.04, WINDOW.z, to - 0.04]) box(front, 0.9, at, 0.12, 2.3, 0.08, '#f6f5f0');
+  const pane = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.3, WINDOW.width), glass);
+  pane.position.set(front, 2.05, WINDOW.z);
+  group.add(pane);
+  block(front, WINDOW.z, WALL, WINDOW.width, floorHeight);
+  wall(front, (minZ + from) / 2, WALL, from - minZ);
+
+  const doorEdges = [DOOR.z - DOOR.width / 2, DOOR.z + DOOR.width / 2];
+  for (const [start, end] of [[to, doorEdges[0]], [doorEdges[1], maxZ]]) wall(front, (start + end) / 2, WALL, end - start);
+  box(front, DOOR.height, DOOR.z, WALL, floorHeight - DOOR.height, DOOR.width, style.wall);
   const door = kit.addDoor(group, {
-    id: 'd1_door', x: front, z: MID, nx: 1, nz: 0, angle: Math.PI / 2,
+    id: 'd1_door', x: front, z: DOOR.z, nx: 1, nz: 0, angle: Math.PI / 2,
     width: DOOR.width, height: DOOR.height, level: 0, glass: true, noCanopy: true
   });
-  kit.addSign(group, { text: 'D BLOCK 1  PRINTING', x: maxX + 0.1, y: floorHeight + 0.2, z: MID, faces: '+x', width: 5.6 });
+  kit.addSign(group, { text: 'D BLOCK 1  PRINTING', x: maxX + 0.1, y: floorHeight + 0.2, z: DOOR.z, faces: '+x', width: 5.6 });
 
-  // Wall to the stairs, open across the middle
-  for (const [from, to] of [[minZ, MID - OPENING / 2], [MID + OPENING / 2, maxZ]]) {
-    wall(BACK, (from + to) / 2, 0.2, to - from, '#f3efe4');
-  }
-  box(BACK, 3.4, MID, 0.2, floorHeight - 3.4, OPENING, '#f3efe4');
-
-  // ---- Stairs: up to a half landing, then back the other way. Not climbable yet ----
-  const rise = floorHeight / 2 / STAIR.steps;
-  const run = STAIR.steps * STAIR.going;
-  const head = STAIR.foot - run;                                    // where the half landing starts
+  // ---- Stairs against the back wall: up to a half landing, then back the other way. Not climbable yet ----
+  const stone = '#c9c0a8';
+  const half = floorHeight / 2;
+  const rise = half / STAIR.steps;
+  const head = minZ + WALL + STAIR.landing;                         // where the half landing ends
+  const foot = head + STAIR.steps * STAIR.going;
+  const inner = minX + WALL;                                        // face of the back wall
+  const middle = inner + STAIR.width;                                // between the two flights
+  const outer = middle + STAIR.width;                               // the side facing the room
   for (let i = 0; i < STAIR.steps; i++) {
     const height = (i + 1) * rise;
     const offset = (i + 0.5) * STAIR.going;
-    box(STAIR.lowerX, 0, STAIR.foot - offset, STAIR.width, height, STAIR.going, '#b9b6ae');
-    box(STAIR.upperX, floorHeight / 2 + height - 0.25, head + offset, STAIR.width, 0.25, STAIR.going, '#b9b6ae');
+    box(middle + STAIR.width / 2, 0, foot - offset, STAIR.width, height, STAIR.going, stone);
+    box(inner + STAIR.width / 2, half + height - 0.5, head + offset, STAIR.width, 0.5, STAIR.going, stone);
   }
-  const landing = { minX: STAIR.upperX - STAIR.width / 2, maxX: STAIR.lowerX + STAIR.width / 2 };
-  box((landing.minX + landing.maxX) / 2, floorHeight / 2 - 0.2, (minZ + head) / 2 + WALL / 2,
-    landing.maxX - landing.minX, 0.2, head - minZ - WALL, '#b9b6ae');
-
-  // Handrail on the open side of the lower flight
-  const railX = landing.maxX - 0.06;
-  for (let i = 1; i < STAIR.steps; i += 2) {
-    box(railX, (i + 1) * rise, STAIR.foot - (i + 0.5) * STAIR.going, 0.06, 0.6, 0.06, '#2b2d31');
+  box((inner + outer) / 2, 0, head - STAIR.landing / 2, outer - inner, half, STAIR.landing, stone);
+  const point = (x, y, z) => new THREE.Vector3(x, y, z);
+  for (const x of [outer - 0.06, middle]) {
+    addRail(THREE, kit, group, point(x, 0, foot), point(x, half, head));
   }
-  const rail = box(railX, floorHeight / 4 + 0.6, STAIR.foot - run / 2, 0.08, 0.08, Math.hypot(run, floorHeight / 2), '#5a3a22');
-  rail.rotation.x = Math.atan2(floorHeight / 2, run);
-  block((landing.minX + landing.maxX) / 2, (minZ + STAIR.foot) / 2, landing.maxX - landing.minX, STAIR.foot - minZ, floorHeight);
+  addRail(THREE, kit, group, point(middle, half, head), point(middle, floorHeight, foot));
+  block((inner + outer) / 2, (minZ + foot) / 2, outer - inner, foot - minZ, floorHeight);
 
-  // ---- Furniture, all in the left corner as you walk in ----
+  // ---- Furniture, all on the right as you walk in ----
   // A table with legs at its corners
   const table = (x, z, length, breadth) => {
     box(x, TABLE - 0.05, z, length, 0.05, breadth, '#8b5a2b');
@@ -142,33 +139,22 @@ export function buildDConnector(THREE, kit, data) {
     seats.push({ x, y: 0, z, facing, back: true });
   };
 
-  const leftWall = maxZ - WALL;
-
-  // Work table along the left wall, printers at both ends and laptops between them
-  const tableZ = leftWall - 0.45;
-  table(-9.5, tableZ, 4.2, 0.8);
-  for (const x of [-11.2, -7.8]) printer(x, tableZ, Math.PI);
-  for (const x of [-10.1, -8.9]) {
-    laptop(x, tableZ, Math.PI);
-    chair(x, tableZ - 0.8, 0);
+  // The long bench leaning on the window, the attendants behind it facing out
+  const benchX = maxX - WALL - BENCH.depth / 2;
+  const length = BENCH.to - BENCH.from;
+  table(benchX, (BENCH.from + BENCH.to) / 2, BENCH.depth, length);
+  for (const z of [BENCH.from + 0.6, BENCH.to - 0.6]) printer(benchX, z, -Math.PI / 2);
+  for (const z of [34.8, 37, 39.2]) {
+    laptop(benchX, z, -Math.PI / 2);
+    chair(benchX - 0.8, z, Math.PI / 2);
   }
 
-  // The two big copiers, side by side on the same wall: black and white, then colour
-  for (const [x, colour] of [[-12.35, false], [-13.15, true]]) {
-    copier(turned(x, leftWall - 0.27, Math.PI / 2), 0, 0, 1, colour);
-    block(x, leftWall - 0.27, 0.6, 0.47, 0.85);
+  // The two big copiers against the right wall at the end of the bench: black and white, then colour
+  const copierZ = minZ + WALL + 0.27;
+  for (const [x, colour] of [[-7.2, false], [-8.1, true]]) {
+    copier(turned(x, copierZ, -Math.PI / 2), 0, 0, 1, colour);
+    block(x, copierZ, 0.6, 0.47, 0.85);
   }
-
-  // The attendants' counter across the end of the corner, their chairs backing onto the stairs
-  table(-14.2, leftWall - 1.65, 0.7, 3.3);
-  printer(-14.2, leftWall - 0.5, -Math.PI / 2);
-  for (const z of [leftWall - 2.6, leftWall - 1.4]) {
-    laptop(-14.2, z, -Math.PI / 2);
-    chair(-14.95, z, Math.PI / 2);
-  }
-
-  // Waiting chairs under the front window, facing into the room
-  for (const z of [maxZ - 1.1, maxZ - 1.9, maxZ - 2.7]) chair(maxX - 0.9, z, -Math.PI / 2);
 
   // The office lights itself, so it is bright at night without slowing the game with more lamps
   const lit = new Map();
@@ -181,15 +167,15 @@ export function buildDConnector(THREE, kit, data) {
     }
     mesh.material = lit.get(mesh.material);
   });
-  for (const x of [-9, -13, -19.5]) {
+  for (const [x, z] of [[-9, 36], [-9, 46], [-15, 36], [-15, 46]]) {
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 2.4), new THREE.MeshBasicMaterial({ color: '#fff8dc' }));
-    panel.position.set(x, floorHeight - 0.13, MID);
+    panel.position.set(x, floorHeight - 0.13, z);
     group.add(panel);
   }
 
   return {
     group, colliders, seats, doors: [door],
     zones: [{ level: 0, bounds: D_ONE, ceilingY: floorHeight - 0.1 }],
-    landmarks: [{ name: 'D Block 1 Printing', x: maxX + 3, z: MID }]
+    landmarks: [{ name: 'D Block 1 Printing', x: maxX + 3, z: DOOR.z }]
   };
 }

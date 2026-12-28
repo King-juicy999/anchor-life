@@ -15,6 +15,23 @@ const LANDING = 2.1;
 const BOTTOM = 6.3;
 const STEPS = 20;
 
+// The white handrail used on every staircase. start and end are points on the floor or steps
+export function addRail(THREE, kit, group, start, end) {
+  const silver = '#c3c8ce';
+  const from = start.clone().setY(start.y + 1.05);
+  const to = end.clone().setY(end.y + 1.05);
+  const along = to.clone().sub(from);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(along.length(), 0.1, 0.12), kit.material(silver));
+  bar.position.copy(from).addScaledVector(along, 0.5);
+  bar.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), along.normalize());
+  group.add(bar);
+  const posts = Math.max(1, Math.round(from.distanceTo(to) / 0.7));
+  for (let i = 0; i <= posts; i++) {
+    const p = from.clone().lerp(to, i / posts);
+    kit.addBox(group, null, { x: p.x, y: p.y - 0.525, z: p.z, width: 0.08, height: 1.05, depth: 0.08, color: silver, solid: false });
+  }
+}
+
 export function buildHall(THREE, kit, group, hall, plan) {
   const colliders = [];
   const surfaces = [];
@@ -37,26 +54,13 @@ export function buildHall(THREE, kit, group, hall, plan) {
   });
 
   const stone = '#c9c0a8';
-  const silver = '#c3c8ce';
   const slab = '#b4ae9c';
   // Where the stairwell ends. A hall wider than the two flights has floor beyond it.
   const well = Math.min(innerU, FLIGHT2[1] + 0.1);
 
   // A handrail with posts between two points given as [u, v, floor height]
-  const rail = (a, b) => {
-    const from = new THREE.Vector3(X(a[0]), a[2] + 1.05, Z(a[1]));
-    const to = new THREE.Vector3(X(b[0]), b[2] + 1.05, Z(b[1]));
-    const along = to.clone().sub(from);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(along.length(), 0.1, 0.12), kit.material(silver));
-    bar.position.copy(from).addScaledVector(along, 0.5);
-    bar.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), along.normalize());
-    group.add(bar);
-    const posts = Math.max(1, Math.round(from.distanceTo(to) / 0.7));
-    for (let i = 0; i <= posts; i++) {
-      const p = from.clone().lerp(to, i / posts);
-      kit.addBox(group, null, { x: p.x, y: p.y - 0.525, z: p.z, width: 0.08, height: 1.05, depth: 0.08, color: silver, solid: false });
-    }
-  };
+  const rail = (a, b) => addRail(THREE, kit, group,
+    new THREE.Vector3(X(a[0]), a[2], Z(a[1])), new THREE.Vector3(X(b[0]), b[2], Z(b[1])));
 
   const mid = (FLIGHT1[1] + FLIGHT2[0]) / 2;
   block(rect(mid - 0.05, mid + 0.05, LANDING, BOTTOM), 'all');
