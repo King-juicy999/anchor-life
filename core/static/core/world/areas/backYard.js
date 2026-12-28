@@ -154,7 +154,7 @@ export function buildBackYard(THREE, kit) {
   box(x, SEAT - 0.05, middle, 0.6, 0.1, to - from - 0.6, '#8d96a3');
   box(x - 0.45, 0.8, middle, 0.1, 0.5, to - from - 0.6, '#8d96a3');
   for (let z = from + 0.5; z <= to; z += 3) box(x, SEAT / 2 - 0.05, z, 0.12, SEAT - 0.1, 0.5, '#4a4f57');
-  for (let z = from + 0.9; z <= to - 0.6; z += 1.2) seats.push({ x, y: 0, z, facing: Math.PI / 2 });
+  for (let z = from + 0.9; z <= to - 0.6; z += 1.2) seats.push({ x, y: 0, z, facing: Math.PI / 2, back: true });
   for (const z of [from, to]) {
     box(x + 1.6, 1.5, z, 0.16, 3, 0.16, '#4a4f57');
     block(x + 1.6, z, 0.2, 0.2, 3);

@@ -27,6 +27,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createBasketball } from './basketball.js';
 import { createSkills } from './skills.js';
 import { createEasy } from './easy.js';
+import { createVault } from './vault.js';
 import { powers, lift } from './admin.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
@@ -78,6 +79,7 @@ let basketball = null;
 let skills = null;
 let lastDraw = 0;
 let easy = null;
+let vault = null;
 let poser = null;
 let sportsBar = null;
 let sportsHelp = null;
@@ -494,6 +496,9 @@ const init = async () => {
     });
   };
 
+  // Space jumps over any of them, and over the plain benches by the gate
+  vault = createVault([...(campusResult.seats || []), ...(campusResult.vaults || [])], spot => !isBlocked(spot, obstacles));
+
   // Benches: walk up to one and press F to sit
   (campusResult.seats || []).forEach((seat, i) => {
     interactionSystem.registerInteractable(`seat_${i}`, {
@@ -796,7 +801,11 @@ const setupInput = (canvas) => {
     }
     if (!e.repeat && document.body.classList.contains('playing')) autoRun.press(e.code);
     if (e.code === 'Space') {
-      if (isOnGround) {
+      // Over the bench ahead if there is one, otherwise an ordinary jump
+      const free = isOnGround && !e.repeat && !seating.sitting && !powers.flying && !sportsPlay?.busy &&
+        !Object.values(sportsPlay?.balls || {}).some(ball => ball.held);
+      if (free && vault?.start(player)) isOnGround = false;
+      if (isOnGround && !vault?.active) {
         verticalVelocity = Math.sqrt(2 * GAME_CONFIG.jumpHeight * GAME_CONFIG.gravity);
         isOnGround = false;
       }
@@ -1100,8 +1109,15 @@ const animate = () => {
     playAnimation(seating.sitting && actions.Sit ? 'Sit' : 'Idle');
   }
 
+  if (vault?.update(delta, player)) verticalVelocity = 0;
+  const vaulting = vault?.pose();
+  // Others see the vault the same way they see basketball moves
+  const shared = vaulting
+    ? { w: vaulting.weight, h: 0, b: vaulting.bones, hands: [['R', vaulting.at]], ball: null }
+    : sportsPlay?.shared();
+
   guards?.update(player.position);
-  multiplayer?.update(delta, player, currentAction, sportsPlay?.shared());
+  multiplayer?.update(delta, player, currentAction, shared);
   poser?.restore();
   if (mixer) mixer.update(delta);
 
@@ -1124,7 +1140,8 @@ const animate = () => {
       const gap = Math.atan2(Math.sin(behind - cameraRig.yaw), Math.cos(behind - cameraRig.yaw));
       cameraRig.turn(gap * Math.min(1, 7 * delta));
     }
-    poser.apply((!isOnGround && !powers.flying && AIRBORNE) || (!actions.Sit && seating.pose()) || sportsPlay.pose());
+    const overBench = vaulting && { ...vaulting, hands: [['R', new THREE.Vector3(...vaulting.at)]] };
+    poser.apply(overBench || (!isOnGround && !powers.flying && AIRBORNE) || (!actions.Sit && seating.pose()) || sportsPlay.pose());
     const status = sportsPlay.status();
     sportsBar.style.display = status ? 'block' : 'none';
     sportsBar.textContent = status;

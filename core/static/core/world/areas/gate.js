@@ -276,7 +276,9 @@ export function buildGate(THREE, kit, data) {
   landmarks.push({ name: 'Main Gate', x: 44.4, z: 176 });
   landmarks.push({ name: 'Law Faculty', x: 25, z: 142 });
 
-  return { seats, zones, 
+  const benches = [benchMesh1, benchMesh2].map(({ position }) => ({ x: position.x, y: 0, z: position.z, facing: 0 }));
+
+  return { seats, benches, zones, 
     group,
     colliders,
     landmarks
