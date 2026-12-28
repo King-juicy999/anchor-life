@@ -13,7 +13,9 @@ Step 2, PBR, same branch (he wants the realism steps kept on realism-1-instancin
 
 Step 3, clear coats, same branch, waiting for his test: a glossy layer on floor tiles, door parts and copiers (mesh.userData.coat). 
 
-Step 4, planar reflection, same branch, waiting for his test: world/mirror.js, one Reflector that moves to the faculty or D Block floor under the player (off on phones). Next is step 5, immersive bloom.
+Step 4, planar reflection, same branch, waiting for his test: world/mirror.js, one Reflector that moves to the faculty or D Block floor under the player (off on phones). 
+
+Step 5, immersive bloom, same branch, waiting for his test: world/bloom.js (off on phones; materials glow with userData.glow). Next is step 6, volumetric lighting.
 
 Before steps 3 to 7: many phones play this game, so give each heavy effect a low quality switch.
 

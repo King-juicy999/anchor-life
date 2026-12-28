@@ -217,6 +217,7 @@ export function buildDConnector(THREE, kit, data) {
   });
   for (const [x, z] of [[-8, 42], [-8, 48], [-12.5, 42], [-12.5, 48]]) {
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 2.4), new THREE.MeshBasicMaterial({ color: '#fff8dc' }));
+    panel.material.userData.glow = 2.4;
     panel.position.set(x, floorHeight - 0.13, z);
     group.add(panel);
   }

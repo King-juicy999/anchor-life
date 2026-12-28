@@ -29,6 +29,7 @@ import { createSkills } from './skills.js';
 import { createEasy } from './easy.js';
 import { createVault } from './vault.js';
 import { powers, lift } from './admin.js';
+import { createBloom } from '../world/bloom.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
@@ -43,6 +44,7 @@ let scene = null;
 let campus = null;
 let camera = null;
 let renderer = null;
+let bloom = null;
 let clock = new THREE.Clock();
 let targetPosition = null;
 let targetPath = [];
@@ -340,6 +342,7 @@ const init = async () => {
     const detailed = quality ? quality === 'high' : !window.matchMedia('(pointer: coarse)').matches;
     campusResult = buildCampus(THREE, scene, { detailed });
     campus = campusResult;
+    if (detailed) bloom = createBloom(THREE, renderer, scene, camera);
   } catch (e) {
     console.error('Failed to build campus:', e);
     const errorDiv = document.createElement('div');
@@ -1270,7 +1273,8 @@ const animate = () => {
   try {
     if (scene.background && due) {
       lastDraw = now;
-      renderer.render(scene, camera);
+      if (bloom) bloom.render();
+      else renderer.render(scene, camera);
     }
   } catch (e) {
     showErrorBox(e);

@@ -56,6 +56,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
   const T = 0.35;
   const wallColor = '#f3efe4';
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff2c9 });
+  lampMat.userData.glow = 2.4;
   const midZ = (P.minZ + P.maxZ) / 2;
   const depthZ = P.maxZ - P.minZ;
   const roomsEast = P.lobbyWestX;

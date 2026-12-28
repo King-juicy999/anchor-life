@@ -2,6 +2,7 @@
 import { createKit } from './kit.js';
 import { pavingMaterial } from './paving.js';
 import { createMirror } from './mirror.js';
+import { brighten } from './bloom.js';
 import { batch } from './batch.js';
 import { applySurfaces, surfaceOf } from './surfaces.js';
 import { buildFaculty } from './areas/faculty.js';
@@ -72,6 +73,7 @@ export function buildCampus(THREE, scene, { detailed = true } = {}) {
     height: d.height * WORLD_SCALE
   });
 
+  if (detailed) brighten(world);
   const mirror = detailed ? createMirror(THREE, scene, world) : null;
   batch(THREE, world, surfaceOf);
   if (detailed) applySurfaces(THREE, world);
