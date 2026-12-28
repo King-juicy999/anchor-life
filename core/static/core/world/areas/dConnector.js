@@ -1,11 +1,15 @@
-// D Block 1, the connector between Blocks D and E: a printing office on the ground floor, with room
-// behind it where the stairs will start. Unscaled campus metres.
+// D Block 1, the connector between Blocks D and E: a printing corner on the left of the ground floor
+// and the stairs at the back. Unscaled campus metres.
+import { printer as copier } from './printShop.js';
+
 export const D_ONE = { minX: -22, maxX: -6, minZ: 40.5, maxZ: 51 };
 
 const { minX, maxX, minZ, maxZ } = D_ONE;
 const MID = (minZ + maxZ) / 2;
 const WALL = 0.3;
-const BACK = -17;                       // the wall between the office and the stair space
+const BACK = -17;                       // the wall between the office and the stairs
+const OPENING = 6;                      // wide enough to see the stairs from the front door
+const STAIR = { steps: 12, going: 0.36, width: 1.7, foot: 48.6, lowerX: -19.15, upperX: -20.85 };
 const DOOR = { width: 3.2, height: 4.2 };
 const SEAT = 0.3;
 const TABLE = 0.55;                     // top of the work tables
@@ -67,15 +71,37 @@ export function buildDConnector(THREE, kit, data) {
   });
   kit.addSign(group, { text: 'D BLOCK 1  PRINTING', x: maxX + 0.1, y: floorHeight + 0.2, z: MID, faces: '+x', width: 5.6 });
 
-  // Wall to the stair space, with an open way through
-  const gap = 2.6;
-  for (const [from, to] of [[minZ, MID - gap / 2], [MID + gap / 2, maxZ]]) {
+  // Wall to the stairs, open across the middle
+  for (const [from, to] of [[minZ, MID - OPENING / 2], [MID + OPENING / 2, maxZ]]) {
     wall(BACK, (from + to) / 2, 0.2, to - from, '#f3efe4');
   }
-  box(BACK, 3.4, MID, 0.2, floorHeight - 3.4, gap, '#f3efe4');
+  box(BACK, 3.4, MID, 0.2, floorHeight - 3.4, OPENING, '#f3efe4');
 
-  // ---- Furniture ----
-  // A table running along x, with legs at its corners
+  // ---- Stairs: up to a half landing, then back the other way. Not climbable yet ----
+  const rise = floorHeight / 2 / STAIR.steps;
+  const run = STAIR.steps * STAIR.going;
+  const head = STAIR.foot - run;                                    // where the half landing starts
+  for (let i = 0; i < STAIR.steps; i++) {
+    const height = (i + 1) * rise;
+    const offset = (i + 0.5) * STAIR.going;
+    box(STAIR.lowerX, 0, STAIR.foot - offset, STAIR.width, height, STAIR.going, '#b9b6ae');
+    box(STAIR.upperX, floorHeight / 2 + height - 0.25, head + offset, STAIR.width, 0.25, STAIR.going, '#b9b6ae');
+  }
+  const landing = { minX: STAIR.upperX - STAIR.width / 2, maxX: STAIR.lowerX + STAIR.width / 2 };
+  box((landing.minX + landing.maxX) / 2, floorHeight / 2 - 0.2, (minZ + head) / 2 + WALL / 2,
+    landing.maxX - landing.minX, 0.2, head - minZ - WALL, '#b9b6ae');
+
+  // Handrail on the open side of the lower flight
+  const railX = landing.maxX - 0.06;
+  for (let i = 1; i < STAIR.steps; i += 2) {
+    box(railX, (i + 1) * rise, STAIR.foot - (i + 0.5) * STAIR.going, 0.06, 0.6, 0.06, '#2b2d31');
+  }
+  const rail = box(railX, floorHeight / 4 + 0.6, STAIR.foot - run / 2, 0.08, 0.08, Math.hypot(run, floorHeight / 2), '#5a3a22');
+  rail.rotation.x = Math.atan2(floorHeight / 2, run);
+  block((landing.minX + landing.maxX) / 2, (minZ + STAIR.foot) / 2, landing.maxX - landing.minX, STAIR.foot - minZ, floorHeight);
+
+  // ---- Furniture, all in the left corner as you walk in ----
+  // A table with legs at its corners
   const table = (x, z, length, breadth) => {
     box(x, TABLE - 0.05, z, length, 0.05, breadth, '#8b5a2b');
     for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
@@ -83,41 +109,64 @@ export function buildDConnector(THREE, kit, data) {
     }
     block(x, z, length, breadth, TABLE);
   };
-  // A desktop printer, its paper tray towards facing (1 or -1 along z)
-  const printer = (x, z, facing) => {
-    box(x, TABLE, z, 0.55, 0.22, 0.42, '#e8e8e4');
-    box(x, TABLE + 0.22, z - facing * 0.04, 0.5, 0.06, 0.32, '#3a3d42');
-    box(x, TABLE + 0.04, z + facing * 0.24, 0.34, 0.02, 0.14, '#fdfdfa');
-    box(x + 0.16, TABLE + 0.17, z + facing * 0.215, 0.12, 0.04, 0.01, '#4d8fd6');
+  // Draws something around its own centre and turns it to face the given way, as for a seat
+  const turned = (x, z, facing) => {
+    const part = new THREE.Group();
+    part.position.set(x, 0, z);
+    part.rotation.y = facing;
+    group.add(part);
+    return (dx, y, dz, width, height, depth, color) =>
+      kit.addBox(part, null, { x: dx, y: y + height / 2, z: dz, width, height, depth, color, solid: false });
   };
-  // An open laptop, the person using it on the facing side
+  const printer = (x, z, facing) => {
+    const draw = turned(x, z, facing);
+    draw(0, TABLE, 0, 0.55, 0.22, 0.42, '#e8e8e4');
+    draw(0, TABLE + 0.22, -0.04, 0.5, 0.06, 0.32, '#3a3d42');
+    draw(0, TABLE + 0.04, 0.24, 0.34, 0.02, 0.14, '#fdfdfa');
+    draw(0.16, TABLE + 0.17, 0.215, 0.12, 0.04, 0.01, '#4d8fd6');
+  };
+  // An open laptop, facing whoever is using it
   const laptop = (x, z, facing) => {
-    box(x, TABLE, z + facing * 0.08, 0.36, 0.02, 0.25, '#4a4f57');
-    box(x, TABLE + 0.02, z - facing * 0.06, 0.36, 0.24, 0.02, '#2b2d31');
-    box(x, TABLE + 0.035, z - facing * 0.048, 0.32, 0.2, 0.005, '#4d8fd6');
+    const draw = turned(x, z, facing);
+    draw(0, TABLE, 0.08, 0.36, 0.02, 0.25, '#4a4f57');
+    draw(0, TABLE + 0.02, -0.06, 0.36, 0.24, 0.02, '#2b2d31');
+    draw(0, TABLE + 0.035, -0.048, 0.32, 0.2, 0.005, '#4d8fd6');
   };
   // A chair with its back behind the sitter. facing is the way the sitter looks, as for any seat
   const chair = (x, z, facing) => {
     const ahead = { x: Math.sin(facing), z: Math.cos(facing) };
     box(x, SEAT - 0.06, z, 0.42, 0.06, 0.42, '#1f5fa8');
     box(x, 0, z, 0.08, SEAT - 0.06, 0.08, '#2b2d31');
-    box(x - ahead.x * 0.2, SEAT, z - ahead.z * 0.2, ahead.z ? 0.42 : 0.05, 0.42, ahead.x ? 0.42 : 0.05, '#1f5fa8');
+    box(x - ahead.x * 0.2, SEAT, z - ahead.z * 0.2, Math.abs(ahead.z) > 0.5 ? 0.42 : 0.05, 0.42,
+      Math.abs(ahead.x) > 0.5 ? 0.42 : 0.05, '#1f5fa8');
     seats.push({ x, y: 0, z, facing, back: true });
   };
 
-  // Printers in a neat row along the left wall as you walk in
-  table(-11.5, maxZ - WALL - 0.45, 7, 0.8);
-  for (const x of [-14.2, -13, -11.8, -10.6, -9.4]) printer(x, maxZ - WALL - 0.45, -1);
-  // Laptops with chairs along the right wall
-  table(-11.5, minZ + WALL + 0.45, 7, 0.8);
-  for (const x of [-14, -12.3, -10.6, -8.9]) {
-    laptop(x, minZ + WALL + 0.45, 1);
-    chair(x, minZ + WALL + 1.25, Math.PI);
+  const leftWall = maxZ - WALL;
+
+  // Work table along the left wall, printers at both ends and laptops between them
+  const tableZ = leftWall - 0.45;
+  table(-9.5, tableZ, 4.2, 0.8);
+  for (const x of [-11.2, -7.8]) printer(x, tableZ, Math.PI);
+  for (const x of [-10.1, -8.9]) {
+    laptop(x, tableZ, Math.PI);
+    chair(x, tableZ - 0.8, 0);
   }
-  // The attendant's table in front of the back wall, to the left of the way through
-  table(BACK + 1.6, MID + 3, 0.9, 2.6);
-  printer(BACK + 1.6, MID + 3.7, -1);
-  laptop(BACK + 1.6, MID + 2.5, 1);
+
+  // The two big copiers, side by side on the same wall: black and white, then colour
+  for (const [x, colour] of [[-12.35, false], [-13.15, true]]) {
+    copier(turned(x, leftWall - 0.27, Math.PI / 2), 0, 0, 1, colour);
+    block(x, leftWall - 0.27, 0.6, 0.47, 0.85);
+  }
+
+  // The attendants' counter across the end of the corner, their chairs backing onto the stairs
+  table(-14.2, leftWall - 1.65, 0.7, 3.3);
+  printer(-14.2, leftWall - 0.5, -Math.PI / 2);
+  for (const z of [leftWall - 2.6, leftWall - 1.4]) {
+    laptop(-14.2, z, -Math.PI / 2);
+    chair(-14.95, z, Math.PI / 2);
+  }
+
   // Waiting chairs under the front window, facing into the room
   for (const z of [maxZ - 1.1, maxZ - 1.9, maxZ - 2.7]) chair(maxX - 0.9, z, -Math.PI / 2);
 

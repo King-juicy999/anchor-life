@@ -93,7 +93,9 @@ const d1Closed = [...openObstacles, { x: d1.x, z: d1.z, width: DOOR_THICKNESS, d
 const porch = [-2 * WORLD_SCALE, 45.75 * WORLD_SCALE];
 const spotIn = (x, z) => [x * WORLD_SCALE, z * WORLD_SCALE];
 report(reaches(porch, spotIn(-12, 45.75), openObstacles), 'The printing office can be entered');
-report(reaches(porch, spotIn(-19.5, 45.75), openObstacles), 'The stair space behind the office can be reached');
+report(reaches(porch, spotIn(-19.15, 49.5), openObstacles), 'The foot of the stairs can be reached through the office');
+report(isBlocked(new THREE.Vector3(-20 * WORLD_SCALE, 0, 45 * WORLD_SCALE), openObstacles), 'The stairs cannot be walked through');
+report(campus.seats.filter(s => s.x < -6 * WORLD_SCALE && s.x > -16 * WORLD_SCALE && s.z > 40.5 * WORLD_SCALE && s.z < 51 * WORLD_SCALE).every(s => s.z > 45.75 * WORLD_SCALE), 'Every printing office seat is on the left side');
 report(!reaches(porch, spotIn(-12, 45.75), d1Closed), 'D Block 1 is shut with its door closed');
 
 // The printing place in Block C, with its storage room behind a door

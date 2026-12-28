@@ -4,6 +4,11 @@ Latest pushed commit on student-characters: 15aa735, realistic students, emotes,
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
+## D Block 1 printing corner (28 December)
+Branch d-printing-corner, made from main, waiting for his test. Frontend only. His correction: the printing place takes one corner only, on the left as you walk in, with everything there, including the two big copiers. Nothing on the right. The stairs are at the back, behind the chairs, going to the 1st, 2nd and 3rd floor. All the connectors have stairs like this but only this one has a printing place.
+
+Built: corner furniture, the two copiers (shared with printShop.js), a wider opening in the back wall and the first stair flight with its half landing. The stairs cannot be climbed yet and the upper floors are not built. He will screenshot the real place when back at school; adjust from that. Ask whether the Block C printing place should stay.
+
 ## D Block 1 printing office (28 December)
 Waiting for his test. D Block 1 is the connector between Blocks D and E, the one with two window columns and D's balconies on the left (world/areas/dConnector.js, x -22 to -6, z 40.5 to 51). Its ground floor is open: standard door (d1_door), two glass windows, printers, laptops, seats, and an empty space behind the back wall (x -17) where the stairs will start from inside. Block E is now cut at z 40.5. Upper floors are not enterable. He will take photos of the real printing office at school; furnish from those when they come.
 

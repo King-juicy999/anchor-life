@@ -12,6 +12,26 @@ const GAP = 1.9;               // the way in, between the counter and the rooms 
 const STORE_Z = 149.4;
 const STORE_DOOR = { x: (WEST + EAST) / 2, width: 2, height: 3.2 };
 
+// A floor standing office copier, about 1.3 m tall in the world. facing is 1 or -1 along x
+export function printer(box, x, z, facing, colour) {
+  const width = 0.6;          // along the wall
+  const depth = 0.47;         // out from the wall
+  const front = x + facing * (depth / 2 + 0.005);
+  const body = colour ? '#e8e8e4' : '#d4d4ce';
+  box(x, 0, z, depth, 0.52, width, body);
+  for (const y of [0.1, 0.24, 0.38]) box(front, y, z, 0.01, 0.02, width * 0.7, '#3a3d42');   // paper drawers
+  box(x, 0.52, z, depth - 0.14, 0.1, width - 0.1, '#3a3d42');                                  // output tray gap
+  box(x + facing * 0.04, 0.53, z, depth - 0.1, 0.012, width * 0.45, '#fdfdfa');
+  box(x, 0.62, z, depth, 0.14, width, body);                                                   // scanner
+  box(x - facing * 0.03, 0.76, z, depth - 0.08, 0.09, width - 0.08, '#5d6168');                // feeder lid
+  box(front + facing * 0.04, 0.72, z - width * 0.2, 0.09, 0.03, width * 0.35, '#1c1c1c');     // control panel
+  if (colour) {
+    for (const [i, ink] of ['#00a3e0', '#e5007d', '#ffd200'].entries()) {
+      box(front, 0.67, z + 0.06 + i * 0.07, 0.01, 0.04, 0.05, ink);
+    }
+  }
+}
+
 export function buildPrintShop(THREE, kit, { dx = 0, dz = 0 }) {
   const group = new THREE.Group();
   group.position.set(dx, 0, dz);
@@ -48,28 +68,13 @@ export function buildPrintShop(THREE, kit, { dx = 0, dz = 0 }) {
     box(x, 0.58, COUNTER_Z + 0.14, 0.3, 0.02, 0.11, '#2b2d31');
   }
 
-  // ---- Floor standing office copiers, about 1.3 m tall in the world: colour by the front wall ----
-  const printer = (x, z, facing, colour) => {
-    const width = 0.6;          // along the wall
-    const depth = 0.47;         // out from the wall
-    const front = x + facing * (depth / 2 + 0.005);
-    const body = colour ? '#e8e8e4' : '#d4d4ce';
-    box(x, 0, z, depth, 0.52, width, body);
-    for (const y of [0.1, 0.24, 0.38]) box(front, y, z, 0.01, 0.02, width * 0.7, '#3a3d42');   // paper drawers
-    box(x, 0.52, z, depth - 0.14, 0.1, width - 0.1, '#3a3d42');                                  // output tray gap
-    box(x + facing * 0.04, 0.53, z, depth - 0.1, 0.012, width * 0.45, '#fdfdfa');
-    box(x, 0.62, z, depth, 0.14, width, body);                                                   // scanner
-    box(x - facing * 0.03, 0.76, z, depth - 0.08, 0.09, width - 0.08, '#5d6168');                // feeder lid
-    box(front + facing * 0.04, 0.72, z - width * 0.2, 0.09, 0.03, width * 0.35, '#1c1c1c');     // control panel
-    if (colour) {
-      for (const [i, ink] of ['#00a3e0', '#e5007d', '#ffd200'].entries()) {
-        box(front, 0.67, z + 0.06 + i * 0.07, 0.01, 0.04, 0.05, ink);
-      }
-    }
-    block(x, z, depth, width, 0.85);
+  // ---- Copiers along both side walls: colour on the east, black and white on the west ----
+  const copier = (x, z, facing, colour) => {
+    printer(box, x, z, facing, colour);
+    block(x, z, 0.47, 0.6, 0.85);
   };
-  for (const z of [147.7, 148.8]) printer(EAST - 0.27, z, -1, true);
-  for (const z of [147.6, 148.3, 149]) printer(WEST + 0.25, z, 1, false);
+  for (const z of [147.7, 148.8]) copier(EAST - 0.27, z, -1, true);
+  for (const z of [147.6, 148.3, 149]) copier(WEST + 0.25, z, 1, false);
 
   // ---- Storage room ----
   const wall = '#f3efe4';
