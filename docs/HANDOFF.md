@@ -4,6 +4,16 @@ Latest pushed commit on student-characters: 15aa735, realistic students, emotes,
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
+## D Block 1 printing office (28 December)
+Waiting for his test. D Block 1 is the connector between Blocks D and E, the one with two window columns and D's balconies on the left (world/areas/dConnector.js, x -22 to -6, z 40.5 to 51). Its ground floor is open: standard door (d1_door), two glass windows, printers, laptops, seats, and an empty space behind the back wall (x -17) where the stairs will start from inside. Block E is now cut at z 40.5. Upper floors are not enterable. He will take photos of the real printing office at school; furnish from those when they come.
+
+Next, one at a time: the D Block connectors. He says they are real buildings with their own entrances and are very important, and only D Block 1 is used. Stairs start inside D Block 1, at the back of the printing office, with a door there that he mentioned; ask before building them.
+
+## Block D (28 December)
+Branch d-block, made from main, waiting for his test. Frontend only. Same building as B and C at dx -15, dz -81 (BLOCK_D in faculty.js), door ids d_, linked to C, and to E through D Block 1. E is still solid. He says D is different inside; he has not yet said how, so the ground floor is the standard one until he does. Ask him before changing it.
+
+He is not happy with how vaulting feels but will use it for now; improve it later.
+
 ## Vaulting (27 December)
 Branch vaulting, made from main, waiting for his test. Frontend only. Face a bench and press Space (ui/vault.js). It uses the bench seats, plus the two plain benches by the gate (gate.benches, campus.vaults). The metal bench in the back yard has a backrest and is left out. Others see the vault through the same shared pose as basketball. No vault while holding a ball. Faculties come next.
 
@@ -13,7 +23,7 @@ Branch menu-speed, waiting for his test. Frontend only. The campus behind the me
 ## Smoother layup and pass (27 December)
 Branch smooth-moves, made from easy-controls (pushed, not merged), waiting for his test. Frontend only. Layup drives to the ring with knees bending, passes can be made while running, a catch settles into the hands, and running with a pass held for over 0.9 s is travelling.
 
-His queue, one at a time: the faculties, after he has tested vaulting. The skills system is a future project, written down in docs/SKILLS.md; do not build it yet.
+His queue, one at a time: the faculties, starting with Block D. The skills system is a future project, written down in docs/SKILLS.md; do not build it yet.
 
 ## Easy controls, keyboard only (27 December)
 Branch easy-controls, waiting for his test. Frontend only, so Render does not need a redeploy. For players with no mouse (laptops assumed, he has not confirmed). Switch is at the top of the court menu and in the Tab menu, saved in the browser. On: Space shoots (hold and let go), Enter passes, the player turns with the arrows, auto shooting is on. Arrows and Enter work in the court, Tab, ATM and main menus (ui/easy.js). Phones are not covered. Smoother layup and pass, then vaulting, come after this.
