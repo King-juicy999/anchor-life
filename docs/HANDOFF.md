@@ -4,7 +4,10 @@ Latest pushed commit on student-characters: 15aa735, realistic students, emotes,
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
-## D Block 1, final correction (28 December)
+## D Block 1 at true scale (28 December)
+Branch d-true-scale, made from main after pull request #1 was merged. His words: room not too wide, stairs and printing place closer, cyber cafe stock behind the attendants, everything sized to the character. The character was right (1.76 m); the furniture was too small. Now tables 0.76, seats 0.47, door leaves 2.1. The first flight climbs to the half landing. Second flight and upper floor are not built. Benches elsewhere still use 0.3 and look low.
+
+## D Block 1, final correction (28 December, sizes above are replaced)
 Branch d-printing-corner, waiting for his test. The back wall stays and the stairs run against it (the "no back wall" note below was a misunderstanding). The front has one normal window only, with the long bench leaning on it. Everything else is as in the approved top view.
 
 ## D Block 1, approved layout (28 December, back wall and window replaced)

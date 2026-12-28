@@ -1,3 +1,4 @@
+import { groundHeightAt } from '../core/static/core/ui/walkSurfaces.js';
 import * as THREE from '../node_modules/three/build/three.module.js';
 import { CAMPUS_WIDTH, CAMPUS_PERIMETER, WORLD_SCALE } from '../core/static/core/ui/config.js';
 import { buildCampus } from '../core/static/core/world/campus.js';
@@ -92,12 +93,19 @@ report(!!d1, 'D Block 1 has its own door');
 const d1Closed = [...openObstacles, { x: d1.x, z: d1.z, width: DOOR_THICKNESS, depth: d1.width, height: d1.height }];
 const porch = [-2 * WORLD_SCALE, 46.6 * WORLD_SCALE];
 const spotIn = (x, z) => [x * WORLD_SCALE, z * WORLD_SCALE];
-const officeSeats = campus.seats.filter(s => s.x < -6 * WORLD_SCALE && s.x > -20 * WORLD_SCALE && s.z > 31 * WORLD_SCALE && s.z < 51 * WORLD_SCALE);
-report(reaches(porch, spotIn(-12, 46.6), openObstacles), 'The printing office can be entered');
-report(reaches(porch, spotIn(-18, 43), openObstacles), 'The foot of the stairs can be reached');
-report(isBlocked(new THREE.Vector3(-18 * WORLD_SCALE, 0, 36 * WORLD_SCALE), openObstacles), 'The stairs cannot be walked through');
-report(!reaches(porch, spotIn(-12, 46.6), d1Closed), 'D Block 1 is shut with its door closed');
-report(officeSeats.length === 3 && officeSeats.every(s => s.x > -9 * WORLD_SCALE), 'Three attendants sit behind the bench at the window');
+const officeSeats = campus.seats.filter(s => s.x < -6 * WORLD_SCALE && s.x > -15 * WORLD_SCALE && s.z > 39 * WORLD_SCALE && s.z < 51 * WORLD_SCALE);
+report(reaches(porch, spotIn(-10.4, 48), openObstacles), 'The printing office can be entered');
+report(reaches(porch, spotIn(-12.2, 46.5), openObstacles), 'The foot of the stairs can be reached');
+report(isBlocked(new THREE.Vector3(-13.8 * WORLD_SCALE, 0, 43 * WORLD_SCALE), openObstacles), 'The second flight is closed off');
+report(!reaches(porch, spotIn(-10.4, 48), d1Closed), 'D Block 1 is shut with its door closed');
+report(officeSeats.length === 2 && officeSeats.every(s => s.x > -9 * WORLD_SCALE), 'Two attendants sit behind the bench at the window');
+
+// Walk up the first flight a step at a time, the way the game picks the ground under the player
+let height = 0;
+for (let z = 46.2; z > 40; z -= 0.1) {
+  height = groundHeightAt(campus.walkSurfaces, -12.2 * WORLD_SCALE, z * WORLD_SCALE, height, 0.6 * WORLD_SCALE);
+}
+report(Math.abs(height - 2.25 * WORLD_SCALE) < 0.01, 'The first flight climbs to the half landing');
 
 // The printing place in Block C, with its storage room behind a door
 const storeDoor = campus.doors.find(d => d.id === 'c_store_door');
