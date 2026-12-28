@@ -56,6 +56,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
   const T = 0.35;
   const wallColor = '#f3efe4';
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff2c9 });
+  lampMat.userData.glow = 2.4;
   const midZ = (P.minZ + P.maxZ) / 2;
   const depthZ = P.maxZ - P.minZ;
   const roomsEast = P.lobbyWestX;
@@ -108,6 +109,8 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
     }
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat);
     mesh.position.set(cx, y, cz);
+    mesh.userData.coat = true;   // polished floor tiles
+    mesh.userData.mirror = true;
     mesh.receiveShadow = true;
     group.add(mesh);
   };
@@ -275,6 +278,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
   // ---------- Lamps and lights ----------
   const addLamp = (x, y, z, w = 1.6, d = 0.5) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), lampMat);
+    mesh.userData.shaft = 4.2;
     mesh.position.set(x, y, z);
     group.add(mesh);
   };

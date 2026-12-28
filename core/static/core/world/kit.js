@@ -229,6 +229,7 @@ export function createKit(THREE) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), color);
       mesh.position.set(along, up, s * out);
       mesh.castShadow = true;
+      mesh.userData.coat = !color.transparent;   // painted and varnished door parts, not the panes
       parent.add(mesh);
       return mesh;
     };

@@ -1,3 +1,4 @@
+import { createPlants } from '../plants.js';
 import { pavingMaterial } from '../paving.js';
 
 export function buildGate(THREE, kit, data) {
@@ -36,7 +37,6 @@ export function buildGate(THREE, kit, data) {
     kit.addBox(group, colliders, { x, y: y * tall, z, width, height: height * tall, depth, color, solid });
 
   const stoneColor = kit.material('#d4c0a1');
-  const hedgeColor = kit.material('#3a5a2e');
   const benchColor = kit.material('#8b4513');
   const flagpoleColor = kit.material('#8b4513');
 
@@ -62,32 +62,15 @@ export function buildGate(THREE, kit, data) {
   group.add(pathMesh);
 
   // Low hedges along the north and south edges of the plaza (visual only)
-  for (const z of [plazaZMin - 0.15, plazaZMax + 0.15]) {
-    const hedge = new THREE.Mesh(new THREE.BoxGeometry(plazaWidth, 0.7, 0.4), hedgeColor);
-    hedge.position.set((plazaXMin + plazaXMax) / 2, 0.35, z);
-    group.add(hedge);
+  const plants = createPlants(THREE);
+  for (const [i, z] of [plazaZMin - 0.15, plazaZMax + 0.15].entries()) {
+    plants.hedge(group, { x: (plazaXMin + plazaXMax) / 2, z, length: plazaWidth, seed: 40 + i * 2 });
   }
 
   const treeHeight = 3;
   const trunkDiameter = 0.3;
-  const foliageRadius = 1.2;
-  const treeTrunkColor = kit.material('#8b4513');
-  const treeFoliageColor = kit.material('#228b22');
   const addTree = (x, z, scale = 1) => {
-    const treeGroup = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(trunkDiameter / 2, trunkDiameter / 2, treeHeight, 6), treeTrunkColor);
-    trunk.castShadow = true;
-    trunk.position.set(0, treeHeight / 2, 0);
-    treeGroup.add(trunk);
-    const foliageGeo = new THREE.SphereGeometry(foliageRadius, 12, 12);
-    foliageGeo.scale(1, 1.5, 1);
-    const foliage = new THREE.Mesh(foliageGeo, treeFoliageColor);
-    foliage.castShadow = true;
-    foliage.position.set(0, treeHeight + 1, 0);
-    treeGroup.add(foliage);
-    treeGroup.position.set(x, 0, z);
-    treeGroup.scale.setScalar(scale);
-    group.add(treeGroup);
+    plants.tree(group, { x, z, scale, seed: Math.round(x * 31 + z) });
     colliders.push({ x, z, width: trunkDiameter * 2 * scale, depth: trunkDiameter * 2 * scale, height: treeHeight * scale });
   };
 
@@ -244,34 +227,16 @@ export function buildGate(THREE, kit, data) {
   median.receiveShadow = true;
   group.add(median);
 
-  const treeHeightOld = 3;
-  const trunkDiameterOld = 0.5;
-  const foliageRadiusOld = 1.8;
-  const treeTrunkColorOld = kit.material('#8b4513');
-  const treeFoliageColorOld = kit.material('#228b22');
-
   for (let z = 65; z <= 125; z += 8) {
-    const x = medianX(z);
-
-    const treeGroup = new THREE.Group();
-
-    const trunkGeo = new THREE.CylinderGeometry(trunkDiameterOld / 2, trunkDiameterOld / 2, treeHeightOld, 6);
-    const trunkMesh = new THREE.Mesh(trunkGeo, treeTrunkColorOld);
-    trunkMesh.castShadow = true;
-    trunkMesh.position.set(0, treeHeightOld / 2, 0);
-    treeGroup.add(trunkMesh);
-
-    const foliageGeo = new THREE.SphereGeometry(foliageRadiusOld, 12, 12);
-    foliageGeo.scale(1, 1.5, 1);
-    const foliageMesh = new THREE.Mesh(foliageGeo, treeFoliageColorOld);
-    foliageMesh.castShadow = true;
-    foliageMesh.position.set(0, treeHeightOld + 1, 0);
-    treeGroup.add(foliageMesh);
-
-    treeGroup.position.set(x, 0, z);
-    treeGroup.scale.setScalar(2);
-    group.add(treeGroup);
+    plants.tree(group, { x: medianX(z), z, scale: 1.9, seed: 100 + z, leaves: 340, leafSize: 0.8 });
   }
+  plants.grass(group, {
+    count: 1600, seed: 7,
+    spot: random => {
+      const z = 61 + random() * 68;
+      return [medianX(z) + (random() - 0.5) * 3, z];
+    }
+  });
 
   landmarks.push({ name: 'Main Gate', x: 44.4, z: 176 });
   landmarks.push({ name: 'Law Faculty', x: 25, z: 142 });

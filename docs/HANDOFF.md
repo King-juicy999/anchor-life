@@ -4,6 +4,25 @@ Latest pushed commit on student-characters: 15aa735, realistic students, emotes,
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
+## Realism, seven steps (started 28 December)
+He wants the game to look and feel real, done one step at a time, before the connectors continue: 1 procedural instancing, 2 PBR textures, 3 clear coats, 4 planar reflection, 5 immersive bloom, 6 volumetric light, 7 colour grading.
+
+Step 1, branch realism-1-instancing made from d-true-scale, waiting for his test. batch.js draws look-alike boxes in one call with per instance colour (window glass excluded for the night glow). plants.js replaces every ball tree and hedge with instanced leaves, grass and fallen leaves from a seeded random number. Draw calls on the wide campus view went from 2,799 to about 1,290. tests/instancing.test.mjs guards it.
+
+Step 2, PBR, same branch (he wants the realism steps kept on realism-1-instancing). surfaces.js swaps flat materials for physically based ones by colour, with textures generated in code and placed by world position. Phones keep the light materials; ?quality=high or low overrides. 
+
+Step 3, clear coats, same branch, waiting for his test: a glossy layer on floor tiles, door parts and copiers (mesh.userData.coat). 
+
+Step 4, planar reflection, same branch, waiting for his test: world/mirror.js, one Reflector that moves to the faculty or D Block floor under the player (off on phones). 
+
+Step 5, immersive bloom, same branch, waiting for his test: world/bloom.js (off on phones; materials glow with userData.glow). 
+
+Step 6, volumetric lighting, same branch, waiting for his test: world/shafts.js, cones under lamps (userData.shaft) and daytime beams at windows (userData.sunshaft, so far only the D Block 1 window). Off on phones. 
+
+Step 7, colour grading, same branch, waiting for his test: the GRADE pass at the end of world/bloom.js (off on phones). This completes the realism list.
+
+Before steps 3 to 7: many phones play this game, so give each heavy effect a low quality switch.
+
 ## D Block 1 at true scale (28 December)
 Branch d-true-scale, made from main after pull request #1 was merged. His words: room not too wide, stairs and printing place closer, cyber cafe stock behind the attendants, everything sized to the character. The character was right (1.76 m); the furniture was too small. Now tables 0.76, seats 0.47, door leaves 2.1. The first flight climbs to the half landing. Second flight and upper floor are not built. Benches elsewhere still use 0.3 and look low.
 

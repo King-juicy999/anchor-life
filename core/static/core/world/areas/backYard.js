@@ -1,6 +1,8 @@
 // Back of Fac: the FCMB and Zenith banks with their ATMs, the generator, the tiled tables, the
 // metal bench, the blue gate in the main wall, a low dividing wall and the wall with the brown gate.
 // Unscaled campus metres. The gate side wall is at +z, the west wall at x = -93.
+import { createPlants } from '../plants.js';
+
 export const BANKS = [
   { id: 'zenith', sign: 'ZENITH BANK', colour: '#b3202a', minX: -88, maxX: -78, atms: [-86.3, -83.3], vault: 3 },
   { id: 'fcmb', sign: 'FCMB', colour: '#4b2a83', minX: -78, maxX: -68, atms: [-75, -71] }
@@ -123,22 +125,13 @@ export function buildBackYard(THREE, kit) {
     }
   };
 
-  const trunk = new THREE.CylinderGeometry(0.18, 0.24, 3.4, 8);
-  const leaves = new THREE.SphereGeometry(2.3, 12, 10);
-  leaves.scale(1, 0.65, 1);
-  const addMesh = (geometry, color, x, y, z) => {
-    const mesh = new THREE.Mesh(geometry, kit.material(color));
-    mesh.castShadow = true;
-    mesh.position.set(x, y, z);
-    group.add(mesh);
-  };
+  const plants = createPlants(THREE);
 
   for (const [x, z] of TABLES) {
     tiles(x, 0.62, z, 2, 2);
     box(x, 0.2, z, 1.6, 0.4, 1.6, '#2b2d31');
     block(x, z, 2, 2, 0.62);
-    addMesh(trunk, '#8b4513', x, 2.1, z);
-    addMesh(leaves, '#228b22', x, 4.4, z);
+    plants.tree(group, { x, z, scale: 1.25, seed: Math.round(x * 13 + z), bare: true });
     // Each bench faces the table and sits two people
     for (const [dx, dz, facing] of [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]]) {
       const bx = x + dx * 1.75;

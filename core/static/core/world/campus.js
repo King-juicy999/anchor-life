@@ -1,7 +1,11 @@
 // Campus builder - data-driven from campusData.js
 import { createKit } from './kit.js';
 import { pavingMaterial } from './paving.js';
+import { createMirror } from './mirror.js';
+import { brighten } from './bloom.js';
+import { createShafts } from './shafts.js';
 import { batch } from './batch.js';
+import { applySurfaces, surfaceOf } from './surfaces.js';
 import { buildFaculty } from './areas/faculty.js';
 import { buildHostels } from './areas/hostels.js';
 import { buildGate } from './areas/gate.js';
@@ -11,7 +15,8 @@ import { buildBackYard } from './areas/backYard.js';
 import { CAMPUS_DATA } from '../data/campusData.js';
 import { CAMPUS_WIDTH, WORLD_SCALE } from '../ui/config.js';
 
-export function buildCampus(THREE, scene) {
+// detailed: physically based surfaces, left off on phones
+export function buildCampus(THREE, scene, { detailed = true } = {}) {
   const kit = createKit(THREE);
   const colliders = [];
 
@@ -69,10 +74,15 @@ export function buildCampus(THREE, scene) {
     height: d.height * WORLD_SCALE
   });
 
-  batch(THREE, world);
+  if (detailed) brighten(world);
+  if (detailed) createShafts(THREE, scene, world);
+  const mirror = detailed ? createMirror(THREE, scene, world) : null;
+  batch(THREE, world, surfaceOf);
+  if (detailed) applySurfaces(THREE, world);
 
   return {
     spawnPoint, colliders: scaledColliders, landmarks: scaledLandmarks,
+    reflect: position => mirror?.update(position),
     moveLights: z => faculty.moveLights?.(z / WORLD_SCALE),
     doors: [...(faculty.doors || []).map(scaleDoor), ...sports.doors.map(scaleDoor), ...hostels.doors.map(scaleDoor), ...backYard.doors.map(scaleDoor)],
     // Where ceilings are, so the camera stays below them while the player is indoors

@@ -13,7 +13,8 @@ const STORE_Z = 149.4;
 const STORE_DOOR = { x: (WEST + EAST) / 2, width: 2, height: 3.2 };
 
 // A floor standing office copier, about 1.3 m tall in the world. facing is 1 or -1 along x
-export function printer(box, x, z, facing, colour) {
+export function printer(place, x, z, facing, colour) {
+  const box = (...part) => { place(...part).userData.coat = true; };
   const width = 0.6;          // along the wall
   const depth = 0.47;         // out from the wall
   const front = x + facing * (depth / 2 + 0.005);
