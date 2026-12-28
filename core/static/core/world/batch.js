@@ -1,29 +1,52 @@
-// Draws identical still boxes (wall pieces, window bars, trims) together, which is far cheaper than one by one.
+// Procedural instancing: still boxes that look alike are drawn in one call, whatever their colour.
+// Each box keeps its own colour through the instance, which is far cheaper than a material per colour.
+
+const GLASS = '35506b';          // sky.js lights this material up at night, so it must stay its own
+const CELL = 60;                 // boxes are grouped by area, so what is behind the camera can be skipped
+
 export function batch(THREE, root) {
   const unit = new THREE.BoxGeometry(1, 1, 1);
+  const shared = new Map();
   const groups = [];
   root.traverse(node => { if (node.isGroup) groups.push(node); });
+
+  // One white material for every look, tinted per instance
+  const tinted = (material, key) => {
+    if (!shared.has(key)) {
+      const copy = material.clone();
+      copy.color.set('#ffffff');
+      shared.set(key, copy);
+    }
+    return shared.get(key);
+  };
 
   for (const group of groups) {
     const sets = new Map();
     for (const mesh of group.children) {
-      // Flat slabs, textured surfaces and anything with parts of its own stay as they are
+      // Textured, see-through and anything with parts of its own stay as they are
       if (!mesh.isMesh || mesh.isInstancedMesh || mesh.children.length || mesh.geometry.type !== 'BoxGeometry') continue;
-      if (Array.isArray(mesh.material) || mesh.material.map || mesh.material.transparent || mesh.geometry.parameters.height <= 0.2) continue;
-      const key = `${mesh.material.uuid} ${mesh.castShadow} ${mesh.receiveShadow}`;
-      sets.set(key, [...(sets.get(key) || []), mesh]);
+      const { material } = mesh;
+      if (Array.isArray(material) || material.map || material.transparent) continue;
+      const colour = material.color.getHexString();
+      const look = [material.type, material.emissive?.getHexString(), material.side, colour === GLASS ? colour : ''].join(' ');
+      const cell = `${Math.floor(mesh.position.x / CELL)} ${Math.floor(mesh.position.z / CELL)}`;
+      const key = `${look} ${mesh.castShadow} ${mesh.receiveShadow} ${cell}`;
+      if (!sets.has(key)) sets.set(key, { look, meshes: [] });
+      sets.get(key).meshes.push(mesh);
     }
 
-    for (const meshes of sets.values()) {
-      if (meshes.length < 8) continue;
+    for (const { look, meshes } of sets.values()) {
+      if (meshes.length < 2) continue;
       const [first] = meshes;
-      const all = new THREE.InstancedMesh(unit, first.material, meshes.length);
+      const glass = first.material.color.getHexString() === GLASS;
+      const all = new THREE.InstancedMesh(unit, glass ? first.material : tinted(first.material, look), meshes.length);
       all.castShadow = first.castShadow;
       all.receiveShadow = first.receiveShadow;
       meshes.forEach((mesh, i) => {
         const { width, height, depth } = mesh.geometry.parameters;
         mesh.updateMatrix();
         all.setMatrixAt(i, mesh.matrix.clone().scale(new THREE.Vector3(width, height, depth)));
+        if (!glass) all.setColorAt(i, mesh.material.color);
         group.remove(mesh);
         mesh.geometry.dispose();
       });
