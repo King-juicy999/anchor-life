@@ -8,7 +8,7 @@ const SIZE = 128;                  // texture pixels along each side
 const KINDS = {
   plaster: { span: 3, tone: 0.1, bump: 0.5, roughness: 0.92, metalness: 0 },
   concrete: { span: 3, tone: 0.24, bump: 0.8, roughness: 0.88, metalness: 0 },
-  tile: { span: 1.8, tone: 0.22, bump: 1.2, roughness: 0.32, metalness: 0 },
+  tile: { span: 1.8, tone: 0.22, bump: 1.2, roughness: 0.32, metalness: 0, coat: true },
   wood: { span: 1.5, tone: 0.55, bump: 0.6, roughness: 0.55, metalness: 0 },
   metal: { span: 1, tone: 0.14, bump: 0.15, roughness: 0.34, metalness: 0.75 },
   roof: { span: 1.2, tone: 0.3, bump: 2, roughness: 0.7, metalness: 0.15 },
@@ -179,14 +179,22 @@ export function applySurfaces(THREE, root) {
   const swapped = new Map();
   const reflection = surroundings(THREE);
 
-  const physical = (old, colour) => {
+  const physical = (old, colour, coated) => {
     const name = surfaceOf(colour);
     const kind = KINDS[name];
-    const material = new THREE.MeshStandardMaterial({
+    const coat = coated || kind.coat;
+    // A clear coat is a second, glossy layer over the surface
+    const Material = coat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+    const material = new Material({
       color: old.color, map: old.map, side: old.side, transparent: old.transparent, opacity: old.opacity,
       depthWrite: old.depthWrite, emissive: old.emissive, roughness: kind.roughness, metalness: kind.metalness
     });
-    if (kind.metalness > 0) material.envMap = reflection;
+    if (coat) {
+      material.clearcoat = 1;
+      material.clearcoatRoughness = 0.08;
+      material.envMapIntensity = 0.4;
+    }
+    if (coat || kind.metalness > 0) material.envMap = reflection;
     if (old.map) {
       // The paving stones place their own picture, so the relief follows the same joints
       material.bumpMap = old.map;
@@ -211,8 +219,9 @@ export function applySurfaces(THREE, root) {
     // Instanced boxes share a white material and carry their colours themselves
     const tint = mesh.instanceColor ? new THREE.Color().fromArray(mesh.instanceColor.array) : old.color;
     const colour = tint.getHexString();
-    const key = `${old.uuid} ${surfaceOf(colour)}`;
-    if (!swapped.has(key)) swapped.set(key, physical(old, colour));
+    const coated = !!mesh.userData.coat;
+    const key = `${old.uuid} ${surfaceOf(colour)} ${coated}`;
+    if (!swapped.has(key)) swapped.set(key, physical(old, colour, coated));
     mesh.material = swapped.get(key);
   });
 }

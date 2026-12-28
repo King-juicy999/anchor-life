@@ -28,7 +28,7 @@ export function batch(THREE, root, kindOf = () => '') {
       const { material } = mesh;
       if (Array.isArray(material) || material.map || material.transparent) continue;
       const colour = material.color.getHexString();
-      const look = [material.type, material.emissive?.getHexString(), material.side, kindOf(colour), colour === GLASS ? colour : ''].join(' ');
+      const look = [material.type, material.emissive?.getHexString(), material.side, kindOf(colour), colour === GLASS ? colour : '', !!mesh.userData.coat].join(' ');
       const cell = `${Math.floor(mesh.position.x / CELL)} ${Math.floor(mesh.position.z / CELL)}`;
       const key = `${look} ${mesh.castShadow} ${mesh.receiveShadow} ${cell}`;
       if (!sets.has(key)) sets.set(key, { look, meshes: [] });
@@ -40,6 +40,7 @@ export function batch(THREE, root, kindOf = () => '') {
       const [first] = meshes;
       const glass = first.material.color.getHexString() === GLASS;
       const all = new THREE.InstancedMesh(unit, glass ? first.material : tinted(first.material, look), meshes.length);
+      all.userData.coat = first.userData.coat;
       all.castShadow = first.castShadow;
       all.receiveShadow = first.receiveShadow;
       meshes.forEach((mesh, i) => {

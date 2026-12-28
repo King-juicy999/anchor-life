@@ -22,6 +22,9 @@ report(['plaster', 'concrete', 'tile', 'wood', 'metal', 'glass'].every(k => kind
 report(detailed.filter(m => m.userData.surface === 'metal').every(m => m.metalness > 0.5 && m.envMap), 'Metal reflects the sky');
 report(detailed.some(m => m.userData.surface === 'glass' && m.color.getHexString() === '35506b'), 'Window glass can still be lit at night');
 
+const coated = detailed.filter(m => m.clearcoat > 0);
+report(['tile', 'wood', 'plaster'].every(k => coated.some(m => m.userData.surface === k)), 'Floor tiles, doors and copiers get a clear coat');
+
 const light = materials({ detailed: false });
 report(light.every(m => !m.isMeshStandardMaterial), 'The light quality used on phones has no heavy materials');
 

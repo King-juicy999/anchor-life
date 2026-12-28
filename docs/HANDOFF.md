@@ -9,7 +9,9 @@ He wants the game to look and feel real, done one step at a time, before the con
 
 Step 1, branch realism-1-instancing made from d-true-scale, waiting for his test. batch.js draws look-alike boxes in one call with per instance colour (window glass excluded for the night glow). plants.js replaces every ball tree and hedge with instanced leaves, grass and fallen leaves from a seeded random number. Draw calls on the wide campus view went from 2,799 to about 1,290. tests/instancing.test.mjs guards it.
 
-Step 2, PBR, same branch (he wants the realism steps kept on realism-1-instancing). surfaces.js swaps flat materials for physically based ones by colour, with textures generated in code and placed by world position. Phones keep the light materials; ?quality=high or low overrides. Next is step 3, clear coats.
+Step 2, PBR, same branch (he wants the realism steps kept on realism-1-instancing). surfaces.js swaps flat materials for physically based ones by colour, with textures generated in code and placed by world position. Phones keep the light materials; ?quality=high or low overrides. 
+
+Step 3, clear coats, same branch, waiting for his test: a glossy layer on floor tiles, door parts and copiers (mesh.userData.coat). Next is step 4, planar reflection.
 
 Before steps 3 to 7: many phones play this game, so give each heavy effect a low quality switch.
 
