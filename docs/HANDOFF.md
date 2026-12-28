@@ -4,6 +4,9 @@ Latest pushed commit on student-characters: 15aa735, realistic students, emotes,
 
 Three.js campus game with a Django Channels server. Game on Vercel (anchor-life-nine.vercel.app), server on Render (anchor-life-server, free plan, Frankfurt).
 
+## Optimisation (29 December)
+Waiting for his test. Frontend only. Three quality levels (ui/quality.js): high has every effect, medium (now the default on computers) keeps textured surfaces and light beams without bloom, floor reflection, colour grading or clear coats, low (phones) is flat. ?quality=high, medium or low overrides. Drawing sharpness steps down while the game runs under 40 frames a second. Buildings come next.
+
 ## Realism, seven steps (started 28 December)
 He wants the game to look and feel real, done one step at a time, before the connectors continue: 1 procedural instancing, 2 PBR textures, 3 clear coats, 4 planar reflection, 5 immersive bloom, 6 volumetric light, 7 colour grading.
 

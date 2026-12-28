@@ -174,7 +174,7 @@ const byColour = new Map(Object.entries(COLOURS).flatMap(([name, list]) => list.
 // The kind of surface a colour stands for
 export const surfaceOf = colour => byColour.get(colour) || 'plaster';
 
-export function applySurfaces(THREE, root) {
+export function applySurfaces(THREE, root, { coats = true } = {}) {
   const textures = {};
   const swapped = new Map();
   const reflection = surroundings(THREE);
@@ -182,7 +182,7 @@ export function applySurfaces(THREE, root) {
   const physical = (old, colour, coated) => {
     const name = surfaceOf(colour);
     const kind = KINDS[name];
-    const coat = coated || kind.coat;
+    const coat = coats && (coated || kind.coat);
     // A clear coat is a second, glossy layer over the surface
     const Material = coat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     const material = new Material({

@@ -15,8 +15,10 @@ import { buildBackYard } from './areas/backYard.js';
 import { CAMPUS_DATA } from '../data/campusData.js';
 import { CAMPUS_WIDTH, WORLD_SCALE } from '../ui/config.js';
 
-// detailed: physically based surfaces, left off on phones
-export function buildCampus(THREE, scene, { detailed = true } = {}) {
+// quality: low, medium or high (see ui/quality.js)
+export function buildCampus(THREE, scene, { quality = 'high' } = {}) {
+  const detailed = quality !== 'low';
+  const high = quality === 'high';
   const kit = createKit(THREE);
   const colliders = [];
 
@@ -74,11 +76,13 @@ export function buildCampus(THREE, scene, { detailed = true } = {}) {
     height: d.height * WORLD_SCALE
   });
 
-  if (detailed) brighten(world);
+  // Colours pushed past white only make sense with bloom
+  if (high) brighten(world);
   if (detailed) createShafts(THREE, scene, world);
-  const mirror = detailed ? createMirror(THREE, scene, world) : null;
+  // The mirror draws the campus a second time, so it is for strong computers only
+  const mirror = high ? createMirror(THREE, scene, world) : null;
   batch(THREE, world, surfaceOf);
-  if (detailed) applySurfaces(THREE, world);
+  if (detailed) applySurfaces(THREE, world, { coats: high });
 
   return {
     spawnPoint, colliders: scaledColliders, landmarks: scaledLandmarks,

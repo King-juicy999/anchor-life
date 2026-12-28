@@ -30,6 +30,7 @@ import { createEasy } from './easy.js';
 import { createVault } from './vault.js';
 import { powers, lift } from './admin.js';
 import { createBloom } from '../world/bloom.js';
+import { pickQuality, createSharpness } from './quality.js';
 
 const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
@@ -45,6 +46,8 @@ let campus = null;
 let camera = null;
 let renderer = null;
 let bloom = null;
+let sharpen = null;
+let lastFrame = 0;
 let clock = new THREE.Clock();
 let targetPosition = null;
 let targetPath = [];
@@ -337,12 +340,12 @@ const init = async () => {
 
   let campusResult;
   try {
-    // Phones keep the lighter surfaces. ?quality=high or ?quality=low overrides it
-    const quality = new URLSearchParams(window.location.search).get('quality');
-    const detailed = quality ? quality === 'high' : !window.matchMedia('(pointer: coarse)').matches;
-    campusResult = buildCampus(THREE, scene, { detailed });
+    // ?quality=low, medium or high in the address overrides the choice
+    const quality = pickQuality(window.location.search, window.matchMedia('(pointer: coarse)').matches);
+    sharpen = createSharpness(renderer.getPixelRatio());
+    campusResult = buildCampus(THREE, scene, { quality });
     campus = campusResult;
-    if (detailed) bloom = createBloom(THREE, renderer, scene, camera);
+    if (quality === 'high') bloom = createBloom(THREE, renderer, scene, camera);
   } catch (e) {
     console.error('Failed to build campus:', e);
     const errorDiv = document.createElement('div');
@@ -1269,7 +1272,11 @@ const animate = () => {
 
   // Behind the menu the campus is drawn a few times a second, so buttons answer at once
   const now = performance.now();
-  const due = document.body.classList.contains('playing') || now - lastDraw > 1000;
+  const playing = document.body.classList.contains('playing');
+  const due = playing || now - lastDraw > 1000;
+  const ratio = playing && lastFrame ? sharpen((now - lastFrame) / 1000) : null;
+  lastFrame = playing ? now : 0;
+  if (ratio) renderer.setPixelRatio(ratio);
   try {
     if (scene.background && due) {
       lastDraw = now;

@@ -36,8 +36,10 @@ report(mirror.visible && Math.abs(mirror.position.y - floor.max.y) < 0.1, 'The m
 campus.reflect(new THREE.Vector3(500, 1, 500));
 report(!mirror.visible, 'No mirror outdoors');
 
-const light = materials({ detailed: false });
+const light = materials({ quality: 'low' });
 report(light.every(m => !m.isMeshStandardMaterial), 'The light quality used on phones has no heavy materials');
+
+report(materials({ quality: 'medium' }).every(m => !(m.clearcoat > 0)), 'Medium quality has textured surfaces without clear coats');
 
 console.log(`Results: ${passed}/${passed + failed} tests passed`);
 if (failed) process.exit(1);
