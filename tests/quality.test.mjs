@@ -1,5 +1,7 @@
 import assert from 'node:assert';
-import { pickQuality, createSharpness } from '../core/static/core/ui/quality.js';
+import { pickQuality, createSharpness, LEVELS } from '../core/static/core/ui/quality.js';
+
+assert.deepEqual(LEVELS, ['low', 'medium', 'high'], 'LEVELS should be low, medium, high');
 
 assert.equal(pickQuality('', false), 'medium');
 assert.equal(pickQuality('', true), 'low');

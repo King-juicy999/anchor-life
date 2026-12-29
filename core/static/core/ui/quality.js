@@ -1,7 +1,7 @@
 // How much the graphics card is asked to do.
 // high: every effect. medium (computers): textured surfaces and light beams. low (phones): flat surfaces.
 // The address wins, then the choice made in Settings, then what suits the device.
-const LEVELS = ['low', 'medium', 'high'];
+export const LEVELS = ['low', 'medium', 'high'];
 
 export function pickQuality(search, touch, saved) {
   const asked = new URLSearchParams(search).get('quality');

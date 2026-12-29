@@ -69,7 +69,7 @@ export function createSkills(sports, easy) {
   document.body.append(style, menu, button, meter, counter);
   const [zone, needle] = meter.children;
   const [title, nav, body] = menu.querySelector('section').children;
-  let open = false;
+  let skillsOpen = false;
   let tab = 'profile';
   let chosen = null;
 
@@ -141,34 +141,42 @@ export function createSkills(sports, easy) {
   };
 
   // Only your own game steps back. Everyone else carries on
-  const show = value => {
-    open = value;
-    menu.style.display = open ? 'grid' : 'none';
-    if (!open) return;
+  const showSkills = value => {
+    skillsOpen = value;
+    menu.style.display = skillsOpen ? 'grid' : 'none';
+    if (!skillsOpen) return;
     document.exitPointerLock?.();
-    window.dispatchEvent(new Event('blur'));    // lets go of any key still held, and stops a run
+    window.dispatchEvent(new Event('blur'));
     window.dispatchEvent(new CustomEvent('netsend', { detail: { type: 'bank', action: 'wallet' } }));
     draw();
+  };
+
+  const openTab = (targetTab) => {
+    if (targetTab === 'settings') {
+      showSkills(true);
+      tab = 'settings';
+      draw();
+    }
   };
 
   window.addEventListener('bank', ({ detail }) => {
     if (!detail.wallet) return;
     wallet = detail;
-    if (open && tab === 'profile') draw();
+    if (skillsOpen && tab === 'profile') draw();
   });
   window.addEventListener('keydown', e => {
     if (!document.body.classList.contains('playing')) return;
-    if (e.code === 'Tab' || (open && e.code === 'Escape')) {
+    if (e.code === 'Tab' || (skillsOpen && e.code === 'Escape')) {
       e.preventDefault();
-      if (!e.repeat) show(!open);
+      if (!e.repeat) showSkills(!skillsOpen);
     }
     // Keys pressed over the menu do not move the player
-    if (open) e.stopImmediatePropagation();
+    if (skillsOpen) e.stopImmediatePropagation();
   }, true);
-  button.addEventListener('click', () => { button.blur(); show(true); });
+  button.addEventListener('click', () => { button.blur(); showSkills(true); });
   menu.addEventListener('click', e => {
     const action = e.target.dataset.do;
-    if (action === 'close' || e.target === menu) return show(false);
+    if (action === 'close' || e.target === menu) return showSkills(false);
     if (!action) return;
     if (action === 'tab') tab = e.target.dataset.value;
     if (action === 'quality') chosen = e.target.dataset.value;
@@ -209,6 +217,7 @@ export function createSkills(sports, easy) {
       zone.style.left = `${(JUMP_PEAK - spare) / HOLD * 100}%`;
       zone.style.width = `${spare * 2 / HOLD * 100}%`;
       needle.style.left = `${Math.min(1, charge.time / HOLD) * 100}%`;
-    }
+    },
+    open: openTab
   };
 }

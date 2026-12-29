@@ -449,7 +449,7 @@ const init = async () => {
   // Made first, so its keys are read before the menus and the chat
   easy = createEasy(sportsPlay, player);
   basketball = createBasketball(sportsPlay, player, setMessage, easy);
-  skills = createSkills(sportsPlay, easy);
+  ({ open } = createSkills(sportsPlay, easy));
   sportsHelp = createSportsHelp();
   sportsBar = document.createElement('div');
   sportsBar.id = 'sports-bar';
@@ -622,7 +622,7 @@ const init = async () => {
 
   renderer.compile(scene, camera);
   animate();
-  createMenu({ player, characters, onStart: () => { multiplayer = createMultiplayer(THREE, scene, player, characters, GAME_CONFIG.multiplayerUrl); } });
+  createMenu({ player, characters, onStart: () => { multiplayer = createMultiplayer(THREE, scene, player, characters, GAME_CONFIG.multiplayerUrl); }, open });
 };
 
 const loadPlayerData = async () => {

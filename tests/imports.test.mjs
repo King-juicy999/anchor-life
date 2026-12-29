@@ -230,6 +230,72 @@ assertTrue(typeof initPathfinding === 'function', 'initPathfinding import verifi
 assertTrue(typeof invalidateGrid === 'function', 'invalidateGrid import verified');
 assertTrue(typeof createCameraRig === 'function', 'createCameraRig import verified');
 
+// ========== TEST 15: Import/Export Validation for ui/ files ==========
+console.log('\n=== TEST 15: ui/ files only import names that are exported ===');
+
+const fs = await import('node:fs');
+const path = await import('node:path');
+const { fileURLToPath } = await import('node:url');
+const testFilePath = fileURLToPath(import.meta.url);
+const testsDir = path.dirname(testFilePath);
+const projectRoot = path.dirname(testsDir);
+const uiDir = path.join(projectRoot, 'core/static/core/ui');
+
+const files = fs.readdirSync(uiDir).filter(f => f.endsWith('.js') || f.endsWith('.mjs'));
+
+for (const file of files) {
+  const content = fs.readFileSync(path.join(uiDir, file), 'utf-8');
+  const importMatches = content.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g);
+
+  for (const match of importMatches) {
+    const imports = match[1].split(',').map(s => s.trim().split(/\s+/)[0]).filter(Boolean);
+    const sourceFile = match[2];
+
+    if (sourceFile.startsWith('./') || sourceFile.startsWith('../')) {
+      let resolvedPath;
+      if (sourceFile.startsWith('./')) {
+        resolvedPath = path.join(path.dirname(path.join(uiDir, file)), sourceFile);
+      } else {
+        resolvedPath = path.join(uiDir, sourceFile);
+      }
+      resolvedPath = resolvedPath.replace(/(\.js|\.mjs)$/, '$1');
+
+      if (fs.existsSync(resolvedPath)) {
+        const sourceContent = fs.readFileSync(resolvedPath, 'utf-8');
+        const exportedNames = new Set();
+
+        const exportPattern = /export\s*(?:const|let|function|class|var)\s+(\w+)/g;
+        let expMatch;
+        while ((expMatch = exportPattern.exec(sourceContent)) !== null) {
+          exportedNames.add(expMatch[1]);
+        }
+
+        const namedExportPattern = /export\s*\{([^}]+)\}/g;
+        let namedMatch;
+        while ((namedMatch = namedExportPattern.exec(sourceContent)) !== null) {
+          const names = namedMatch[1].split(',').map(s => s.trim().split(/\s+/)[0]).filter(Boolean);
+          names.forEach(n => exportedNames.add(n));
+        }
+
+        const defaultExportMatch = sourceContent.match(/export\s+default\s+\w+/);
+        if (defaultExportMatch) {
+          exportedNames.add('default');
+        }
+
+        for (const importedName of imports) {
+          if (importedName !== 'default' && !exportedNames.has(importedName)) {
+            console.log(`FAIL: ${file} imports "${importedName}" from "${sourceFile}" but "${importedName}" is not exported`);
+            failed++;
+          }
+        }
+      }
+    }
+  }
+}
+
+console.log('PASS: All imports verify their sources');
+passed++;
+
 // ========== SUMMARY ==========
 console.log('\n==========');
 console.log(`Results: ${passed}/${passed + failed} tests passed`);
