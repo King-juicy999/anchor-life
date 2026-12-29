@@ -15,7 +15,7 @@ const run = (sharpen, seconds, count) => {
 };
 assert.deepEqual(run(createSharpness(1.25), 1 / 60, 1000), []);
 const slow = run(createSharpness(1.25), 1 / 20, 1000);
-assert.equal(slow.at(-1), 0.75);
+assert.equal(slow.at(-1), 1);
 assert.deepEqual(run(createSharpness(1.25), 1, 100), []);
 assert.equal(pickQuality('', false, 'high'), 'high');
 assert.equal(pickQuality('?quality=low', false, 'high'), 'low');

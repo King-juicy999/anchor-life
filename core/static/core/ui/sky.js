@@ -28,10 +28,10 @@ export function createSky(THREE, scene) {
   const hemisphere = new THREE.HemisphereLight(0xffffff, 0x6b7a55, 2);
   const sun = new THREE.DirectionalLight(0xffffff, 2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(4096, 4096);
   Object.assign(sun.shadow.camera, { left: -330, right: 330, top: 330, bottom: -330, near: 1, far: 1050 });
   sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.6;
+  sun.shadow.normalBias = 0.35;
   scene.add(hemisphere, sun);
 
   const night = new THREE.Color(0x14213f);
@@ -50,12 +50,12 @@ export function createSky(THREE, scene) {
     background.copy(night).lerp(day, s.daylight).lerp(dusk, s.twilight * 0.6);
     if (scene.fog) scene.fog.color.copy(background);
 
-    hemisphere.intensity = 1.1 + 1.6 * s.daylight;
+    hemisphere.intensity = 1 + 1.1 * s.daylight;
     hemisphere.color.copy(moonlight).lerp(noonlight, s.daylight);
 
     const angle = Math.PI * s.progress;
     sun.position.set(Math.cos(angle) * 375, 40 + s.height * 230, 90);
-    sun.intensity = s.isDay ? 0.5 + 2.3 * Math.min(1, s.height * 2) : 0.45;
+    sun.intensity = s.isDay ? 0.5 + 1.7 * Math.min(1, s.height * 2) : 0.45;
     sun.color.copy(s.isDay ? noonlight : moonlight);
     if (s.isDay) sun.color.lerp(lowSun, s.twilight);
 

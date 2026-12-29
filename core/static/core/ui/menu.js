@@ -15,7 +15,6 @@ const CSS = `
 #menu section { display: flex; flex-direction: column; gap: 12px; width: min(400px, 92vw); margin: 8px auto; }
 @media (min-width: 761px) { #menu section[data-screen="character"] { align-self: flex-start; margin-left: calc(20px - 6vw); } }
 @media (max-width: 760px) { #fitting { left: 0; bottom: auto; height: 45vh; } #menu section[data-screen="character"] { margin-top: 46vh; } }
-#menu section[data-screen="character"] { flex-direction: row; align-items: flex-start; gap: 12px; margin: 8px 0 8px 24px; }
 #menu section[data-screen="character"] .character-form { flex: 1; }
 #menu section[data-screen="character"] .preview-form { flex: none; }
 #menu h1 { font: 48px/1.2 Bungee, sans-serif; color: #f5c542; text-shadow: 0 5px 0 #0a1128; letter-spacing: 2px; }

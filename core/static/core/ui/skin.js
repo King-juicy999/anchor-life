@@ -128,6 +128,7 @@ function texture(mesh, image, names, look) {
   const map = new THREE.CanvasTexture(base.canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.flipY = false;
+  map.anisotropy = 8;
   return map;
 }
 

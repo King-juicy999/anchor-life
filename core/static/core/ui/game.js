@@ -19,6 +19,7 @@ import { createSportsHelp } from './sportsHelp.js';
 import { createSeating } from './seating.js';
 import { createAtm } from './atm.js';
 import { createGuards } from './guards.js';
+import { createFootShadow } from './footShadow.js';
 import { startDemo } from './demo.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createMenu } from './menu.js';
@@ -38,6 +39,7 @@ let player = null;
 let multiplayer = null;
 let guards = null;
 let mixer = null;
+let footShadow = null;
 let actions = {};
 let characters = null;
 let idleTime = 0;
@@ -428,6 +430,7 @@ const init = async () => {
   window.startupLog(`Player model loaded: ${isRealModel ? 'GLB' : 'Capsule'}`);
   player = playerModel.model;
   mixer = playerModel.mixer;
+  footShadow = createFootShadow(THREE, scene);
   actions = playerModel.actions;
 
   const jumpVelocity = Math.sqrt(2 * GAME_CONFIG.jumpHeight * GAME_CONFIG.gravity);
@@ -440,7 +443,7 @@ const init = async () => {
   }
 
   scene.add(player);
-  guards = createGuards(THREE, scene, setMessage);
+  guards = createGuards(THREE, scene, setMessage, characters);
   window.startupLog('Player added to scene');
 
   // Balls, scoring and playing poses for the court and the pitch
@@ -694,6 +697,8 @@ const loadPlayerModel = async () => {
     // Moving things cast no shadow, or it would stay behind on the ground
     child.castShadow = false;
     child.receiveShadow = true;
+    // Keeps clothes and faces clear when seen from further off
+    if (child.material.map) child.material.map.anisotropy = 8;
   });
 
   const mixer = new THREE.AnimationMixer(model);
@@ -908,7 +913,7 @@ const playAnimation = (name) => {
     actions[currentAction].fadeOut(0.2);
   }
 
-  actions[name].reset().play();
+  actions[name].reset().fadeIn(0.2).play();
   currentAction = name;
 };
 
@@ -1130,6 +1135,8 @@ const animate = () => {
   multiplayer?.update(delta, player, currentAction, shared);
   poser?.restore();
   if (mixer) mixer.update(delta);
+  footShadow.position.set(player.position.x, groundY + 0.03, player.position.z);
+  footShadow.visible = !powers.flying;
 
   if (sportsPlay) {
     const steer = getMoveDirection();

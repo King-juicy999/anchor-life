@@ -27,6 +27,7 @@ function room(THREE, lit) {
 
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
   // Basic material, so lit rooms keep glowing at night
   const material = new THREE.MeshBasicMaterial({ map });
   if (lit) material.userData.glow = 1.5;

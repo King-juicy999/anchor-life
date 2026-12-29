@@ -213,3 +213,6 @@ Heat and thirst for students, Park of Life (not yet described), third faculty fl
 
 ### Sports area (owner chose this to match the real school)
 The court, seats and pitch sit 4 m further from the main wall (pitch z 79 to 147, net z 150 to 174). The sports store (building 51, x 74 to 87.5) stands between the court and the wall. The pitch cannot move further without crowding the Boys' Hostel walk.
+
+### Graphics pass, 29 Dec
+The colour grading pass is removed and bloom is softer. Sunlight is gentler and static shadows are 4096. Sharpness never drops below 1. Animations blend in. ui/footShadow.js grounds the player and guards. The guards use the student models in a blue and purple uniform. Frame rate was not measured on real hardware.

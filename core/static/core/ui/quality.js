@@ -10,7 +10,7 @@ export function pickQuality(search, touch, saved) {
 
 // Lowers the drawing sharpness in small steps while the game is slow. It never raises it again,
 // so the picture does not keep changing while you play.
-export function createSharpness(start, lowest = 0.75) {
+export function createSharpness(start, lowest = 1) {
   let ratio = start, total = 0, frames = 0;
   return seconds => {
     // Very long gaps are a hidden tab or a one time freeze, not a slow card
