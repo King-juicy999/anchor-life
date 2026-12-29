@@ -14,7 +14,7 @@ const CSS = `
 #menu[hidden], #menu section[hidden], body:not(.playing) :is(#chat, #pause) { display: none !important; }
 #menu section { display: flex; flex-direction: column; gap: 12px; width: min(400px, 92vw); margin: 8px auto; }
 @media (min-width: 761px) { #menu section[data-screen="character"] { align-self: flex-start; margin-left: calc(20px - 6vw); } }
-@media (max-width: 760px) { #fitting { left: 0; bottom: auto; height: 45vh; } #menu section[data-screen="character"] { margin-top: 46vh; } }
+@media (max-width: 760px) { #menu section[data-screen="character"] { margin-top: 46vh; } }
 #menu section[data-screen="character"] .character-form { flex: 1; }
 #menu section[data-screen="character"] .preview-form { flex: none; }
 #menu h1 { font: 48px/1.2 Bungee, sans-serif; color: #f5c542; text-shadow: 0 5px 0 #0a1128; letter-spacing: 2px; }
@@ -38,6 +38,7 @@ const CSS = `
 #menu .row button[aria-pressed="true"] { border-color: #f5c542; }
 #menu .row button[aria-pressed="true"]:not(.dot) { background: #f5c542; color: #16254a; }
 #fitting { position: fixed; top: 0; bottom: 0; right: 0; left: 440px; touch-action: none; cursor: grab; background: radial-gradient(#56688f, #16254a); z-index: 800; }
+@media (max-width: 760px) { #fitting { left: 0; bottom: auto; height: 45vh; } }
 #menu .kind { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 #menu .kind button { flex: 1; min-width: 100px; border: 3px solid transparent; }
 #menu .kind button[aria-pressed="true"] { border-color: #f5c542; background: #f5c542; }
@@ -51,6 +52,9 @@ const CSS = `
 #menu .switch[aria-checked="true"] { background: #f5c542; }
 #menu .switch[aria-checked="true"]::after { transform: translateX(20px); }
 #menu .wide { width: 100%; margin-top: 12px; }
+#pause button { border: 0; border-radius: 10px; background: #fdfaf0; color: #16254a; font: 800 16px Nunito, sans-serif; padding: 12px 18px; box-shadow: 0 5px 0 #0a1128; cursor: pointer; }
+#menu input[type=range] { display: block; width: 100%; accent-color: #f5c542; }
+#menu input:not([type=range]) { padding: 11px; border: 2px solid #f5c542; border-radius: 10px; background: #0a1128; color: inherit; font: inherit; }
 #pause { position: fixed; top: 12px; left: 12px; z-index: 600; }
 #hud { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
