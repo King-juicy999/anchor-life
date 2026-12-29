@@ -1,6 +1,6 @@
-const { PARTS, loadCharacter, loadLook, saveLook, paint } = await import('./skin.js');
-const { createPreview } = await import('./preview.js');
-const { GAME_CONFIG } = await import('./config.js');
+import { PARTS, loadCharacter, loadLook, saveLook, paint } from './skin.js';
+import { createPreview } from './preview.js';
+import { GAME_CONFIG } from './config.js';
 
 const read = key => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
 const write = (key, value) => { try { localStorage.setItem(key, value); } catch { } };
@@ -13,7 +13,9 @@ const CSS = `
 #menu { position: fixed; inset: 0; z-index: 1500; display: flex; flex-direction: column; align-items: center; padding: 32px 6vw 24px; overflow: auto; color: #fdfaf0; font: 500 14px Nunito, sans-serif; background: #0d1b2a; }
 #menu[hidden], #menu section[hidden], body:not(.playing) :is(#chat, #pause) { display: none !important; }
 #menu section { display: flex; flex-direction: column; gap: 12px; width: min(400px, 92vw); margin: 8px auto; }
-@media (min-width: 761px) { #menu section[data-screen="character"] { flex-direction: row; align-items: flex-start; gap: 12px; margin: 8px 0 8px 24px; } }
+@media (min-width: 761px) { #menu section[data-screen="character"] { align-self: flex-start; margin-left: calc(20px - 6vw); } }
+@media (max-width: 760px) { #fitting { left: 0; bottom: auto; height: 45vh; } #menu section[data-screen="character"] { margin-top: 46vh; } }
+#menu section[data-screen="character"] { flex-direction: row; align-items: flex-start; gap: 12px; margin: 8px 0 8px 24px; }
 #menu section[data-screen="character"] .character-form { flex: 1; }
 #menu section[data-screen="character"] .preview-form { flex: none; }
 #menu h1 { font: 48px/1.2 Bungee, sans-serif; color: #f5c542; text-shadow: 0 5px 0 #0a1128; letter-spacing: 2px; }
@@ -28,7 +30,7 @@ const CSS = `
 #menu .card.locked { opacity: .7; pointer-events: none; }
 #menu .card .label { font: 16px Bungee, sans-serif; color: #f5c542; margin-bottom: 8px; display: block; }
 #menu .card .subtitle { font: 12px Nunito, sans-serif; color: #8899aa; margin-bottom: 16px; }
-#menu .card .desc { font: 13px Nunito, sans-serif; color: #c5d0e0; line-height: 1.5; }
+#menu .card .desc { font: 13px Nunito, sans-serif; color: #c5d0e0; line-height: 1.5; display: block; }
 #menu .card.go { transform: scale(1.02); }
 #menu .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 #menu .row span { font: 11px Nunito, sans-serif; color: #8899aa; white-space: nowrap; }
@@ -81,9 +83,11 @@ export function createMenu({ player, characters, onStart, open }) {
       <section data-screen="title"><h1>Anchor<br>Life</h1><p>Your campus. Your people.</p><button type="button" class="go" data-go="modes">Start</button></section>
       <section data-screen="modes" hidden>
         <h2>Select Mode</h2>
-        <div class="card go" data-go="save">Character</div>
-        <div class="card go" data-go="play">Play</div>
-        <div class="card go" data-go="help">How to play</div>
+        <button type="button" class="card" data-go="play"><span class="label">Multiplayer</span><span class="desc">Join other students on campus</span></button>
+        <button type="button" class="card locked" disabled><span class="label">Single player</span><span class="desc">Coming soon</span></button>
+        <button type="button" data-go="character">Character</button>
+        <button type="button" data-go="help">How to play</button>
+        <button type="button" data-go="settings">Settings</button>
       </section>
       <section data-screen="character" hidden>
         <div class="character-form">
@@ -98,8 +102,8 @@ export function createMenu({ player, characters, onStart, open }) {
           <button type="button" class="go" data-go="save">Save</button>
         </div>
       </section>
-      <section data-screen="main" hidden><h2>Main menu</h2><button type="button" class="go" data-go="play">Play</button><button type="button" data-go="save">Character</button><button type="button" data-go="help">How to play</button></section>
-      <section data-screen="help" hidden><h2>How to play</h2><p>Move with W A S D and jump with Space. Tap W twice to run, then let go. Turn with the arrow keys or your mouse, and tap W or S to stop.</p><p>No mouse? Walk to the basketball court and choose Easy controls. The arrows walk and turn, Space shoots, Enter passes, and Enter picks in menus.</p><p>Face a bench and press Space to vault over it.</p><p>F opens doors and sits. Click once to look around with the mouse. Esc frees it.</p><p>On the court, R shoots, T passes and V steals. Press Enter to chat.</p><button type="button" class="go" data-go="main">Back</button></section>
+      <section data-screen="main" hidden><h2>Main menu</h2><button type="button" class="go" data-go="play">Play</button><button type="button" data-go="character">Character</button><button type="button" data-go="help">How to play</button><button type="button" data-go="settings">Settings</button><label for="look-input">Look speed</label><input id="look-input" name="look" type="range" min="0.4" max="2" step="0.1"></section>
+      <section data-screen="help" hidden><h2>How to play</h2><p>Move with W A S D and jump with Space. Tap W twice to run, then let go. Turn with the arrow keys or your mouse, and tap W or S to stop.</p><p>No mouse? Walk to the basketball court and choose Easy controls. The arrows walk and turn, Space shoots, Enter passes, and Enter picks in menus.</p><p>Face a bench and press Space to vault over it.</p><p>F opens doors and sits. Click once to look around with the mouse. Esc frees it.</p><p>On the court, R shoots, T passes and V steals. Press Enter to chat.</p><button type="button" class="go" data-go="back">Back</button></section>
       <div id="fitting" hidden></div>
     </div>
     <div id="pause"><button type="button">Menu</button></div>`);
@@ -166,6 +170,7 @@ export function createMenu({ player, characters, onStart, open }) {
       if (started) show('main');
       else show('modes');
     }
+    else if (go === 'settings') open('settings');
     else if (go) {
       show(go);
     }
