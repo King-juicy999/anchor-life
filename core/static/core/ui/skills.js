@@ -27,7 +27,7 @@ export function createSkills(sports, easy) {
 
   const style = document.createElement('style');
   style.textContent = `
-    #skills { position: fixed; inset: 0; z-index: 800; display: none; place-items: center; background: rgba(8,14,32,.6); font: 600 14px Nunito, sans-serif; animation: skills-fade .18s ease-out; }
+    #skills { position: fixed; inset: 0; z-index: 1600; display: none; place-items: center; background: rgba(8,14,32,.6); font: 600 14px Nunito, sans-serif; animation: skills-fade .18s ease-out; }
     #skills section { box-sizing: border-box; width: min(420px, 94vw); height: min(540px, 92vh); display: flex; flex-direction: column; gap: 16px; padding: 22px; border-radius: 22px; background: #16254a; color: #fdfaf0; box-shadow: 0 8px 0 #0a1128; animation: skills-in .24s cubic-bezier(.2,.9,.3,1); }
     #skills h2 { margin: 0; font: 22px Bungee, sans-serif; color: #f5c542; overflow-wrap: anywhere; }
     #skills nav, #skills .choice { position: relative; display: flex; padding: 4px; border-radius: 12px; background: #0a1128; }
@@ -62,7 +62,7 @@ export function createSkills(sports, easy) {
   menu.innerHTML = `<section role="dialog" aria-label="Profile and settings"><h2></h2>
     <nav role="tablist"><i></i><button type="button" role="tab" data-do="tab" data-value="profile">Profile</button><button type="button" role="tab" data-do="tab" data-value="settings">Settings</button></nav>
     <div class="body"></div>
-    <button type="button" class="wide" data-do="close">Back to the game</button></section>`;
+    <button type="button" class="wide" data-do="close">Back</button></section>`;
   const button = Object.assign(document.createElement('button'), { id: 'skills-open', type: 'button', textContent: 'Profile (Tab)' });
   const meter = Object.assign(document.createElement('div'), { id: 'shot-meter', innerHTML: '<b></b><i></i>' });
   const counter = Object.assign(document.createElement('div'), { id: 'fps' });
@@ -165,6 +165,10 @@ export function createSkills(sports, easy) {
     if (skillsOpen && tab === 'profile') draw();
   });
   window.addEventListener('keydown', e => {
+    if (skillsOpen && e.code === 'Escape') {
+      e.preventDefault();
+      if (!e.repeat) showSkills(false);
+    }
     if (!document.body.classList.contains('playing')) return;
     if (e.code === 'Tab' || (skillsOpen && e.code === 'Escape')) {
       e.preventDefault();
