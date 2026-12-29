@@ -23,6 +23,7 @@ import { createFootShadow } from './footShadow.js';
 import { startDemo } from './demo.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createMenu } from './menu.js';
+import { createMenuScenes } from './menuScenes.js';
 import { loadCharacter } from './skin.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createBasketball } from './basketball.js';
@@ -624,6 +625,8 @@ const init = async () => {
   window._firstRenderTime = null;
 
   renderer.compile(scene, camera);
+
+  const menuScenes = createMenuScenes(THREE, scene, camera, characters);
   animate();
   createMenu({ player, characters, onStart: () => { multiplayer = createMultiplayer(THREE, scene, player, characters, GAME_CONFIG.multiplayerUrl); }, open: skills.open });
 };
@@ -1278,10 +1281,12 @@ const animate = () => {
     }
   }
 
+  const gap = menuScenes.update(performance.now());
+
   // Behind the menu the campus is drawn a few times a second, so buttons answer at once
   const now = performance.now();
   const playing = document.body.classList.contains('playing');
-  const due = playing || now - lastDraw > 1000;
+  const due = playing || now - lastDraw > (gap > 0 ? gap : 1000);
   const ratio = playing && lastFrame ? sharpen((now - lastFrame) / 1000) : null;
   lastFrame = playing ? now : 0;
   if (ratio) renderer.setPixelRatio(ratio);
