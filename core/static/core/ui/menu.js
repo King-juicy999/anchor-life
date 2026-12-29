@@ -57,8 +57,11 @@ const CSS = `
 #menu input:not([type=range]) { padding: 11px; border: 2px solid #f5c542; border-radius: 10px; background: #0a1128; color: inherit; font: inherit; }
 #pause { position: fixed; top: 12px; left: 12px; z-index: 600; }
 #hud { display: none !important; }
+#menu [data-screen=title] .go { animation: press-pulse 1.6s ease-in-out infinite; }
+@keyframes press-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) {
   #menu .card, #menu button { transition: none !important; transform: none !important; }
+  #menu [data-screen=title] .go { animation: none; }
 }
 `;
 
@@ -83,7 +86,7 @@ export function createMenu({ player, characters, onStart, open }) {
 
   document.body.insertAdjacentHTML('beforeend', `
     <div id="menu">
-      <section data-screen="title"><h1>Anchor<br>Life</h1><p>Your campus. Your people.</p><button type="button" class="go" data-go="modes">Start</button></section>
+      <section data-screen="title"><h1>Anchor<br>Life</h1><p>Your campus. Your people.</p><button type="button" class="go" data-go="modes">Press to start</button></section>
       <section data-screen="modes" hidden>
         <h2>Select Mode</h2>
         <button type="button" class="card" data-go="play"><span class="label">Multiplayer</span><span class="desc">Join other students on campus</span></button>
@@ -125,6 +128,7 @@ export function createMenu({ player, characters, onStart, open }) {
   });
   menu.addEventListener('keydown', e => e.stopPropagation());
   const fitting = document.getElementById('fitting');
+  const titleScreen = menu.querySelector('[data-screen=title]');
   const preview = createPreview(characters[loadCharacter()], fitting, GAME_CONFIG.player.modelHeight[loadCharacter()]);
 
   function show(screen) {
@@ -144,6 +148,7 @@ export function createMenu({ player, characters, onStart, open }) {
   }
 
   menu.addEventListener('click', e => {
+    if (!titleScreen.hidden) return show('modes');
     const button = e.target.closest('button');
     if (!button) return;
     const { go, do: action, part, value, character } = button.dataset;
@@ -178,6 +183,8 @@ export function createMenu({ player, characters, onStart, open }) {
       show(go);
     }
   });
+
+  window.addEventListener('keydown', () => { if (!menu.hidden && !titleScreen.hidden) show('modes'); }, true);
 
   menu.addEventListener('change', () => {
     const name = nameBox.value.trim();
