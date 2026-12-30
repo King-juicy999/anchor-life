@@ -61,7 +61,9 @@ export function createGuards(THREE, scene, notify, characters, { colliders, door
     if (nav.free(x, z)) stops.push({ x, z });
   }
   // One round for each walking guard: stop to stop, with a pause at each. Times are in seconds
-  const rounds = Array.from({ length: 5 }, (_, i) => {
+  const rounds = [];
+  // Worked out a leg at a time once the game is running, so loading does not wait for it
+  function* plan(i) {
     const order = stops.map((stop, k) => [Math.sin((i + 1) * 91.7 + k * 47.3), stop]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
     const round = [];
     let time = 0;
@@ -74,13 +76,17 @@ export function createGuards(THREE, scene, notify, characters, { colliders, door
     add(at);
     for (const stop of [...order.slice(0, 7), WINDOW]) {
       const legs = nav.path(at, stop);
+      yield;
       if (!legs) continue;
       legs.forEach(add);
       time += WAIT;
       round.push({ ...round[round.length - 1], t: time });
     }
-    return round;
-  });
+    rounds[i] = round;
+  }
+  const planning = (function* () {
+    for (let i = 0; i < 5; i++) yield* plan(i);
+  })();
 
   const group = new THREE.Group();
   group.scale.setScalar(WORLD_SCALE);
@@ -96,7 +102,7 @@ export function createGuards(THREE, scene, notify, characters, { colliders, door
       part.material = part.material.clone();
       part.castShadow = false;
     });
-    paint(body, UNIFORM);
+    paint(body, UNIFORM, true);
     body.scale.setScalar(characterScale(kind) / WORLD_SCALE);
     const shadow = createFootShadow(THREE, group);
     shadow.scale.setScalar(1 / WORLD_SCALE);
@@ -224,6 +230,7 @@ export function createGuards(THREE, scene, notify, characters, { colliders, door
       const slot = Math.floor(now / 20);
       const delta = Math.min(0.1, now - last);
       last = now;
+      planning.next();
       const wanted = !arrest && now > calm && position.y < 1 && offends();
       guards.forEach((guard, i) => {
         const { body } = guard;
@@ -249,6 +256,8 @@ export function createGuards(THREE, scene, notify, characters, { colliders, door
           return;
         }
         const round = rounds[i - POSTS.length];
+        body.visible = guard.shadow.visible = !!round;
+        if (!round) return;
         const home = along(round, now + i * 97);
         // Walks back to the round rather than jumping there
         if (arrest?.guard === i) {
