@@ -227,3 +227,7 @@ The stairs now reach the first floor. Block D's balcony runs into that floor on 
 
 ## Walkway (30 Dec, branch d-stairs)
 Approved and built: world/areas/walkway.js cuts a 3 m ground floor opening at x -10.5 from D Block 1 into the Block A corridor, walled through the rooms and open at each corridor. Building 52 was also drawn solid by others.js, now excluded.
+
+## Walkway layout, approved by the owner (30 Dec)
+This is how every floor is laid out: ground, first, second and third (third not built yet). The walkway goes straight through Blocks D, C, B and A and only divides the rooms: two on each side of it, above and below each corridor. It never cuts through a room.
+Built on the ground floor only: walkway at x -14.7 to -11.7, a door at each opening, lights with a switch (F) per stretch, switches are not shared between players. Still to do: the same layout on the first and second floors, and the third floor itself.

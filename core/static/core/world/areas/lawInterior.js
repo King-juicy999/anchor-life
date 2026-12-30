@@ -1,3 +1,4 @@
+import { WALKWAY } from './walkway.js';
 // Block A, the Faculty of Law. All measures in metres, in the unscaled campus coordinates.
 // The building runs from x = -49 to x = 25 and from z = 132 to z = 152. The grand entrance is in
 // the east wall at z = 142. Inside there are two double height halls (the lobby at the front and
@@ -22,7 +23,7 @@ const place = list => list.map((room, i) => {
   return { ...room, x1, x2: x1 + roomWidth, cx: x1 + roomWidth / 2 };
 });
 
-export const LAW_ROOMS = place([
+const LAW_ROOM_LIST = [
   { name: "DEAN'S OFFICE", kind: 'dean', north: true },
   { name: 'FACULTY SECRETARY', kind: 'secretary', north: true },
   { name: 'HOD PUBLIC LAW', kind: 'hod', north: true },
@@ -31,7 +32,24 @@ export const LAW_ROOMS = place([
   { name: 'LECTURERS OFFICE 2', kind: 'shared', north: false },
   { name: 'LECTURERS OFFICE 3', kind: 'shared', north: false },
   { name: 'STAFF ROOM', kind: 'lounge', north: false }
-]);
+];
+
+// On the ground floor the walkway runs between the rooms, two on each side of it. The blocks are
+// staggered, so dx moves it within the block and the rooms either side change width to suit
+export function groundPlan(dx = 0) {
+  const west = WALKWAY.minX - 0.15 - dx;
+  const east = WALKWAY.maxX + 0.15 - dx;
+  const { roomsMinX, lobbyWestX } = LAW_FLOOR_PLAN;
+  const partitions = [(roomsMinX + west) / 2, west, east, (east + lobbyWestX) / 2];
+  const spans = [[roomsMinX, partitions[0]], [partitions[0], west], [east, partitions[3]], [partitions[3], lobbyWestX]];
+  const rooms = LAW_ROOM_LIST.map((room, i) => {
+    const [x1, x2] = spans[i % 4];
+    return { ...room, x1, x2, cx: (x1 + x2) / 2 };
+  });
+  return { rooms, partitions };
+}
+
+export const LAW_ROOMS = groundPlan().rooms;
 
 export const LAW_UPPER_ROOMS = place([
   { name: 'CLASSROOM 1', kind: 'classroom', north: true },
@@ -44,9 +62,9 @@ export const LAW_UPPER_ROOMS = place([
   { name: 'LECTURE HALL 4', kind: 'lecture', north: false }
 ]);
 
-export function buildLawInterior(THREE, kit, roomNames = {}) {
+export function buildLawInterior(THREE, kit, roomNames = {}, dx = 0) {
   const rename = list => list.map(r => ({ ...r, name: roomNames[r.name] || r.name }));
-  const groundRooms = rename(LAW_ROOMS);
+  const groundRooms = rename(groundPlan(dx).rooms);
   const upperRooms = rename(LAW_UPPER_ROOMS);
   const P = LAW_FLOOR_PLAN;
   const group = new THREE.Group();
@@ -125,7 +143,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
   tiled('#d6d2c4', '#c3bfb0', 1.5, roomsEast - P.roomsMinX - 0.3, P.corridor.maxZ - P.corridor.minZ, 0.08, 0.04, (P.roomsMinX + roomsEast) / 2, midZ);
   for (const r of groundRooms) {
     ground.box(r.cx, 0.075, r.north ? (P.minZ + P.corridor.minZ) / 2 : (P.corridor.maxZ + P.maxZ) / 2,
-      roomWidth - 0.5, 0.03, P.corridor.minZ - P.minZ - 0.5, '#6f7d8c', false);
+      r.x2 - r.x1 - 0.5, 0.03, P.corridor.minZ - P.minZ - 0.5, '#6f7d8c', false);
   }
   // First floor carpet in each classroom and lecture hall
   for (const r of upperRooms) {
@@ -163,7 +181,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
     const doorwaysFor = north => rooms.filter(r => r.north === north).map(r => [r.cx, 3.2]);
     fb.wallAlongX(P.corridor.minZ, P.roomsMinX, roomsEast, doorwaysFor(true));
     fb.wallAlongX(P.corridor.maxZ, P.roomsMinX, roomsEast, doorwaysFor(false));
-    for (const x of P.partitionsX) {
+    for (const x of fb === ground ? groundPlan(dx).partitions : P.partitionsX) {
       fb.wallAlongZ(x, P.minZ, P.corridor.minZ);
       fb.wallAlongZ(x, P.corridor.maxZ, P.maxZ);
     }
@@ -211,10 +229,11 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
       };
       const sofa = (x, d, len = 2.4) => fb.box(x, 0.45, zAt(d), 0.9, 0.9, len, sofaColor);
       // Rows of desks leave a wide aisle in the middle and along each side
+      const fit = Math.min(1, (r.x2 - r.x1) / roomWidth);
       const rowBlock = (zOffset, color) => {
         const inner = 1.5;
         const outer = roomWidth / 2 - 2.2;
-        for (const side of [-1, 1]) fb.box(r.cx + side * (inner + outer) / 2, 0.45, zAt(zOffset), outer - inner, 0.9, 0.7, color);
+        for (const side of [-1, 1]) fb.box(r.cx + side * fit * (inner + outer) / 2, 0.45, zAt(zOffset), (outer - inner) * fit, 0.9, 0.7, color);
       };
 
       if (r.kind === 'classroom' || r.kind === 'lecture') {
@@ -230,24 +249,24 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
       cabinet(r.x1 + 1.0, 7.2);
       cabinet(r.x2 - 1.0, 7.2);
       if (r.kind === 'shared') {
-        for (const dx of [-3.6, 0, 3.6]) { desk(r.cx + dx, 0.6); chair(r.cx + dx, 1.6); }
+        for (const dx of [-3.6, 0, 3.6]) { desk(r.cx + dx * fit, 0.6); chair(r.cx + dx * fit, 1.6); }
         shelf(r.x2 - 0.5, 5.6, 2.2);
         table(r.cx, 4.6);
       } else if (r.kind === 'hod') {
         desk(r.cx, 1.0, 2.4, 1.0, darkWood); chair(r.cx, 2.1);
-        desk(r.cx - 3.6, 0.6); chair(r.cx - 3.6, 1.6);
-        desk(r.cx + 3.6, 0.6); chair(r.cx + 3.6, 1.6);
+        desk(r.cx - 3.6 * fit, 0.6); chair(r.cx - 3.6 * fit, 1.6);
+        desk(r.cx + 3.6 * fit, 0.6); chair(r.cx + 3.6 * fit, 1.6);
         shelf(r.x2 - 0.5, 5.6, 2.2);
         table(r.cx, 4.6);
       } else if (r.kind === 'dean') {
         desk(r.cx, 0.8, 2.8, 1.0, darkWood); chair(r.cx, 2.0);
-        chair(r.cx - 0.8, 3.4); chair(r.cx + 0.8, 3.4);
+        chair(r.cx - 0.8 * fit, 3.4); chair(r.cx + 0.8 * fit, 3.4);
         sofa(r.x2 - 0.9, 5.0); sofa(r.x1 + 0.9, 5.0);
         fb.box(r.cx, 0.2, zAt(5.0), 1.2, 0.4, 0.9, wood);
       } else if (r.kind === 'secretary') {
-        for (const dx of [-3.6, 0, 3.6]) { desk(r.cx + dx, 0.6); chair(r.cx + dx, 1.6); }
-        fb.box(r.cx + 4, 0.55, zAt(6.2), 2, 1.1, 0.7, darkWood);
-        table(r.cx - 1, 4.2, 2.4, 1.1);
+        for (const dx of [-3.6, 0, 3.6]) { desk(r.cx + dx * fit, 0.6); chair(r.cx + dx * fit, 1.6); }
+        fb.box(r.cx + 4 * fit, 0.55, zAt(6.2), 2, 1.1, 0.7, darkWood);
+        table(r.cx - 1 * fit, 4.2, 2.4, 1.1);
       } else {
         sofa(r.x1 + 0.9, 3.2, 3); sofa(r.x2 - 0.9, 3.2, 3);
         table(r.cx, 4.4, 3.6, 1.4);
@@ -285,7 +304,7 @@ export function buildLawInterior(THREE, kit, roomNames = {}) {
   for (const [x, z] of [[21.4, 142], [-46.9, 142]]) addLamp(x, LH - 0.05, z, 2, 1);
   for (const [yBase, ceiling] of [[0, H], [FLOOR_UP, LH], [FLOOR_2, P.topCeilingY]]) {
     for (let x = -41; x <= 15; x += 7) addLamp(x, ceiling - 0.05, midZ);
-    for (const r of groundRooms) {
+    for (const r of yBase ? upperRooms : groundRooms) {
       const z = r.north ? 136 : 148;
       addLamp(r.cx - 2.5, ceiling - 0.05, z); addLamp(r.cx + 2.5, ceiling - 0.05, z);
     }

@@ -35,7 +35,7 @@ const closedDoor = { x: door.x, z: door.z, width: DOOR_THICKNESS, depth: door.wi
 const groundColliders = collidersForLevel(campus.colliders, 0);
 const openObstacles = [...groundColliders, ...edges];
 // Block A has a second way in from the walkway, shut here too so the front door is tested alone
-const walkwayShut = { x: -10.5 * WORLD_SCALE, z: 132.3 * WORLD_SCALE, width: 3.4 * WORLD_SCALE, depth: 0.6 * WORLD_SCALE, height: 6 };
+const walkwayShut = { x: -13.2 * WORLD_SCALE, z: 132.3 * WORLD_SCALE, width: 3.4 * WORLD_SCALE, depth: 0.6 * WORLD_SCALE, height: 6 };
 const closedObstacles = [...groundColliders, closedDoor, walkwayShut, ...edges];
 
 // Flood fill over the same walkable grid the game uses, so thin walls count as walls
@@ -81,7 +81,7 @@ for (const [name, spot] of Object.entries(spots)) {
 }
 report(LAW_ROOMS.length === 8, 'The ground floor has eight offices');
 report(isBlocked(new THREE.Vector3(37.5, 0, 199), openObstacles), 'The east wall beside the door is solid');
-report(isBlocked(new THREE.Vector3(-13.5 * WORLD_SCALE, 0, 135 * WORLD_SCALE), openObstacles), 'The wall between two rooms is solid');
+report(isBlocked(new THREE.Vector3(LAW_ROOMS[0].x2 * WORLD_SCALE, 0, 135 * WORLD_SCALE), openObstacles), 'The wall between two rooms is solid');
 report(!isBlocked(new THREE.Vector3(-13 * WORLD_SCALE, 0, 142 * WORLD_SCALE), openObstacles), 'The corridor is open');
 
 // Block D: the same building, moved. Its rooms can be reached from the path outside
@@ -93,7 +93,7 @@ report(reaches(inD(30, 142), inD(-13, 142), openObstacles), 'The Block D corrido
 const d1 = campus.doors.find(d => d.id === 'd1_door');
 report(!!d1, 'D Block 1 has its own door');
 const d1Closed = [...openObstacles, { x: d1.x, z: d1.z, width: DOOR_THICKNESS, depth: d1.width, height: d1.height },
-  { x: -10.5 * WORLD_SCALE, z: 51.2 * WORLD_SCALE, width: 3.4 * WORLD_SCALE, depth: 0.6 * WORLD_SCALE, height: 6 }]; // and the walkway behind it
+  { x: -13.2 * WORLD_SCALE, z: 51.2 * WORLD_SCALE, width: 3.4 * WORLD_SCALE, depth: 0.6 * WORLD_SCALE, height: 6 }]; // and the walkway behind it
 const porch = [-2 * WORLD_SCALE, 46.6 * WORLD_SCALE];
 const spotIn = (x, z) => [x * WORLD_SCALE, z * WORLD_SCALE];
 const officeSeats = campus.seats.filter(s => s.x < -6 * WORLD_SCALE && s.x > -15 * WORLD_SCALE && s.z > 39 * WORLD_SCALE && s.z < 51 * WORLD_SCALE);

@@ -1,7 +1,7 @@
 import { buildLawBlock } from './lawBlock.js';
 import { buildPrintShop } from './printShop.js';
 import { buildDConnector, D_ONE } from './dConnector.js';
-import { carve, WALKWAY } from './walkway.js';
+import { carve, buildPassage, WALKWAY } from './walkway.js';
 
 // Where Block B stands compared with Block A: the same building, moved
 export const BLOCK_B = { dx: -5, dz: -27 };
@@ -123,15 +123,8 @@ export function buildFaculty(THREE, kit, data) {
 
     const seats = [...printShop.seats, ...dOne.seats];
     carve(THREE, facultyGroup, colliders, seats);
-    // Walls through the rooms, so offices still need their own doors. Open where it crosses a corridor
-    for (const dz of [0, -27, -54, -81]) {
-        // Block A's corridor is where the walkway ends, so only its near side is walled
-        for (const [from, to] of dz ? [[132, 139.75], [144.25, 152]] : [[132, 139.75]]) {
-            for (const x of [WALKWAY.minX - 0.1, WALKWAY.maxX + 0.1]) {
-                kit.addBox(facultyGroup, colliders, { x, y: floorHeight / 2, z: (from + to) / 2 + dz, width: 0.2, height: floorHeight, depth: to - from, color: facultyData.wall });
-            }
-        }
-    }
+    const passage = buildPassage(THREE, kit);
+    facultyGroup.add(passage.group);
 
     const landmarks = [...blocks.flatMap(block => block.landmarks), ...dOne.landmarks, ...data.signs.filter(s => s.faces === '+x').map(s => ({ name: s.text, x: s.x + 3, z: s.z }))];
 
@@ -139,8 +132,9 @@ export function buildFaculty(THREE, kit, data) {
         group: facultyGroup,
         colliders,
         landmarks,
-        doors: [...blocks.flatMap(block => block.doors), ...printShop.doors, ...dOne.doors],
+        doors: [...blocks.flatMap(block => block.doors), ...printShop.doors, ...dOne.doors, ...passage.doors],
         seats,
+        switches: passage.switches,
         zones: [...blocks.flatMap(block => block.zones), ...dOne.zones, ...linkZones],
         surfaces: [...blocks.flatMap(block => block.surfaces), ...dOne.surfaces],
         moveLights(z) {

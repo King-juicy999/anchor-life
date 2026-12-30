@@ -93,6 +93,7 @@ export function buildCampus(THREE, scene, { quality = 'high' } = {}) {
     atms: backYard.atms.map(a => ({ ...a, x: a.x * WORLD_SCALE, z: a.z * WORLD_SCALE })),
     // Benches nobody sits on, which can still be vaulted
     vaults: gate.benches.map(p => ({ ...p, x: p.x * WORLD_SCALE, y: p.y * WORLD_SCALE, z: p.z * WORLD_SCALE })),
+    switches: faculty.switches.map(s => ({ ...s, x: s.x * WORLD_SCALE, z: s.z * WORLD_SCALE })),
     seats: [...faculty.seats, ...sports.seats, ...backYard.seats, ...gate.seats].map(p => ({ ...p, x: p.x * WORLD_SCALE, y: p.y * WORLD_SCALE, z: p.z * WORLD_SCALE })),
     walkSurfaces: [...(faculty.surfaces || []), ...sports.surfaces].map(s => ({
       ...s,
