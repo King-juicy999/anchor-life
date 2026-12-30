@@ -92,6 +92,8 @@ report(reaches(inD(30, 142), inD(-13, 142), openObstacles), 'The Block D corrido
 // D Block 1: the printing office between Blocks D and E
 const d1 = campus.doors.find(d => d.id === 'd1_door');
 report(!!d1, 'D Block 1 has its own door');
+const walkDoors = campus.doors.filter(d => String(d.id).startsWith('walk_')).map(d => d.id);
+report(walkDoors.join() === 'walk_51_door,walk_78_door,walk_105_door,walk_132_door', 'The walkway has one door at the front of each block');
 const d1Closed = [...openObstacles, { x: d1.x, z: d1.z, width: DOOR_THICKNESS, depth: d1.width, height: d1.height },
   { x: -13.2 * WORLD_SCALE, z: 51.2 * WORLD_SCALE, width: 3.4 * WORLD_SCALE, depth: 0.6 * WORLD_SCALE, height: 6 }]; // and the walkway behind it
 const porch = [-2 * WORLD_SCALE, 46.6 * WORLD_SCALE];

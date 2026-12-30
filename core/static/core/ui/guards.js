@@ -16,6 +16,8 @@ const POSTS = [[53.3, 171, Math.PI / 2], [37.4, 177.7, Math.PI / 2], [55.7, 171,
 const QUESTIONS = ['Stop there. Where are you coming from?', 'Let me see your ID card.',
   'You are looking too fine today. Where are you going?', 'What is inside that load?', 'Why are you not in class?'];
 
+// Guards stop and catch nobody until the campus rules are written. Turn on to bring it back
+const STOPPING = false;
 // What guards catch a student for. Smoking, fighting and immoral acts join when the game has them
 const offends = () => loadLook().bottom === 'cargo';
 // Where the gate post takes students in, in world units
@@ -231,7 +233,7 @@ export function createGuards(THREE, scene, notify, characters, { colliders, door
       const delta = Math.min(0.1, now - last);
       last = now;
       planning.next();
-      const wanted = !arrest && now > calm && position.y < 1 && offends();
+      const wanted = STOPPING && !arrest && now > calm && position.y < 1 && offends();
       guards.forEach((guard, i) => {
         const { body } = guard;
         // Three are seated: one at the sign in window, two under the umbrella
@@ -284,7 +286,7 @@ export function createGuards(THREE, scene, notify, characters, { colliders, door
           arrest = { guard: i, stage: 'chase', legs: [], again: 0, lost: 0, seen: { x: position.x, z: position.z } };
           notify('Security: hey! Stop there.');
         }
-        if (!wanted && position.y < 1 && Math.hypot(dx, dz) < 2.5 && now > guard.asked) {
+        if (STOPPING && !wanted && position.y < 1 && Math.hypot(dx, dz) < 2.5 && now > guard.asked) {
           guard.asked = now + 45;
           body.rotation.y = Math.atan2(dx, dz);
           notify(`Security: ${QUESTIONS[pick(i, slot, QUESTIONS.length)]}`);

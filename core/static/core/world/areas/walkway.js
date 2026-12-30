@@ -75,8 +75,8 @@ export function carve(THREE, root, colliders, seats) {
     }
 }
 
-// Where the walkway passes a doorway, and the corridors it crosses
-const DOORS = [50.85, 71, 78, 98, 105, 125, 132];
+// One door at the front of each block (D, C, B and A), and the corridors the walkway crosses
+const DOORS = [50.85, 78, 105, 132];
 const CORRIDORS = [58.75, 85.75, 112.75].map(z => [z, z + 4.5]);
 
 // Lit walls, floor and ceiling between each pair of doors, with a switch for each stretch.
@@ -91,9 +91,9 @@ export function buildPassage(THREE, kit) {
 
     for (let i = 0; i < DOORS.length; i++) {
         const [from, to] = [ends[i], ends[i + 1]];
-        const lit = ['#f4ead2', '#cfc6b0', '#fbf8ee', '#ffffff'].map(colour => new THREE.MeshBasicMaterial({ color: colour }));
+        const lit = ['#e8dfc8', '#b9b2a2', '#d8d3c6', '#ffffff', '#93a193', '#56645b'].map(colour => new THREE.MeshBasicMaterial({ color: colour }));
         const full = lit.map(material => material.color.clone());
-        const [wallSkin, floorSkin, ceilingSkin, lampSkin] = lit;
+        const [wallSkin, floorSkin, ceilingSkin, lampSkin, dadoSkin, trimSkin] = lit;
         const plane = (width, height, x, y, z, rotX, rotY, material) => {
             const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
             mesh.position.set(x, y, z);
@@ -103,13 +103,22 @@ export function buildPassage(THREE, kit) {
         plane(wide, to - from, midX, 0.1, (from + to) / 2, -Math.PI / 2, 0, floorSkin);
         plane(wide, to - from, midX, 3.55, (from + to) / 2, Math.PI / 2, 0, ceilingSkin);
         for (let z = from + 2; z < to - 1; z += 4) plane(1.6, 0.5, midX, 3.53, z, Math.PI / 2, 0, lampSkin);
+        // Floor tile joints, drawn together in one call
+        const joints = new THREE.InstancedMesh(new THREE.PlaneGeometry(wide, 0.05).rotateX(-Math.PI / 2), trimSkin, Math.floor((to - from) / 1.5));
+        for (let n = 0; n < joints.count; n++) joints.setMatrixAt(n, new THREE.Matrix4().makeTranslation(midX, 0.105, from + (n + 0.5) * 1.5));
+        group.add(joints);
         // The walls stop where a corridor crosses
         const cuts = CORRIDORS.filter(([a, b]) => a > from && b < to).flat();
         const stops = [from, ...cuts, to];
         for (let k = 0; k < stops.length; k += 2) {
             const length = stops[k + 1] - stops[k];
-            plane(length, 3.45, minX + 0.02, 1.82, stops[k] + length / 2, 0, Math.PI / 2, wallSkin);
-            plane(length, 3.45, maxX - 0.02, 1.82, stops[k] + length / 2, 0, -Math.PI / 2, wallSkin);
+            // The wall, its painted lower half and the skirting, on both sides
+            for (const [x, way] of [[minX, 1], [maxX, -1]]) {
+                const z = stops[k] + length / 2;
+                plane(length, 3.45, x + way * 0.02, 1.82, z, 0, way * Math.PI / 2, wallSkin);
+                plane(length, 1.1, x + way * 0.03, 0.65, z, 0, way * Math.PI / 2, dadoSkin);
+                plane(length, 0.14, x + way * 0.04, 0.17, z, 0, way * Math.PI / 2, trimSkin);
+            }
         }
         const z = from + 1.6;
         plane(0.25, 0.4, minX + 0.05, 1.4, z, 0, Math.PI / 2, new THREE.MeshBasicMaterial({ color: '#c0392b' }));
