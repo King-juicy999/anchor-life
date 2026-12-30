@@ -1,19 +1,20 @@
-// Back of Fac: the FCMB and Zenith banks with their ATMs, the generator, the tiled tables, the
-// metal bench, the blue gate in the main wall, a low dividing wall and the wall with the brown gate.
-// Unscaled campus metres. The gate side wall is at +z, the west wall at x = -93.
+// Back of Fac: the FCMB and Zenith banks with their ATMs, the generator, the shops, the tiled
+// tables, the metal bench, the blue gate in the main wall, a low dividing wall and the wall with the brown gate.
+// Unscaled campus metres. The gate side wall is at +z, the west wall at x = -102.
 import { createPlants } from '../plants.js';
+import { buildShops } from './shops.js';
 
 export const BANKS = [
   { id: 'zenith', sign: 'ZENITH BANK', colour: '#b3202a', minX: -88, maxX: -78, atms: [-86.3, -83.3], vault: 3 },
   { id: 'fcmb', sign: 'FCMB', colour: '#4b2a83', minX: -78, maxX: -68, atms: [-75, -71] }
 ];
 export const BANK_Z = { minZ: 155.7, maxZ: 161.6, height: 4.5 };
-export const GENERATOR = { minX: -92.5, maxX: -88 }; // in the corner against the west wall
+export const GENERATOR = { minX: -101.5, maxX: -97 }; // in the corner against the west wall
 export const BLUE_GATE = { x: -65.8, z: 161, width: 3.2, angle: -0.029 }; // flat on the main wall, never used
 export const DIVIDER = { x: -63.6, minZ: 144, maxZ: 161.7 };
 export const BROWN_GATE = { x: -43, minZ: 152, maxZ: 162.2, z: 157, width: 4 };
 export const TABLES = [[-80, 142], [-72, 142], [-76, 148]]; // left, right, front
-export const BENCH = { x: -91.6, minZ: 119, maxZ: 129 };
+export const BENCH = { x: -100.6, minZ: 128, maxZ: 138 };
 // Low enough to see over from the faculty balconies
 const WALL = { height: 3, thickness: 1, color: '#bfe3e6' };
 
@@ -154,5 +155,9 @@ export function buildBackYard(THREE, kit) {
   }
   box(x + 0.6, 3.05, middle, 2.6, 0.22, to - from + 0.6, '#8d96a3');
 
-  return { group, colliders, seats, atms, doors, landmarks: [{ name: 'Back of Fac', x: -76, z: 134 }] };
+  const shops = buildShops(THREE, kit);
+  group.add(shops.group);
+  colliders.push(...shops.colliders);
+
+  return { group, colliders, seats, atms, doors, zones: shops.zones, landmarks: [{ name: 'Back of Fac', x: -76, z: 134 }] };
 }

@@ -235,3 +235,6 @@ Built on the ground floor only: walkway at x -14.7 to -11.7, a door at each open
 ## Walkway doors and guards (30 Dec, branch d-stairs)
 Owner's rule: one walkway door only, at the front of each block (z 50.85 for D, 78 for C, 105 for B, 132 for A). Do not add doors at the back of a block. The walls now have a painted lower half, skirting and floor joints.
 Guard stopping and catching is off (`STOPPING` in ui/guards.js). The owner has not written the campus rules yet: do not turn it on or invent rules.
+
+## Back of Fac shops (30 Dec, branch d-stairs)
+Built from the owner's approved top view: world/areas/shops.js, one hollow single floor building 14 by 35 m (x -99 to -85, z 90 to 125). Front, from the bank end: bread, gadgets and repairs, snacks and pastries. Back: photography, photography, provisions, bookstore, bookstore. The west wall moved to x -102, with the generator and metal bench. The building must not reach halfway along Block C (z 88): another building goes there. No goods or sellers yet.

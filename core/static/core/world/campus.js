@@ -100,7 +100,7 @@ export function buildCampus(THREE, scene, { quality = 'high' } = {}) {
       minX: s.minX * WORLD_SCALE, maxX: s.maxX * WORLD_SCALE, minZ: s.minZ * WORLD_SCALE, maxZ: s.maxZ * WORLD_SCALE,
       ...(s.axis ? { x0: s.x0 * WORLD_SCALE, x1: s.x1 * WORLD_SCALE, y0: s.y0 * WORLD_SCALE, y1: s.y1 * WORLD_SCALE } : { y: s.y * WORLD_SCALE })
     })),
-    indoorZones: [...(faculty.zones || []), ...sports.zones, ...gate.zones].map(z => ({
+    indoorZones: [...(faculty.zones || []), ...sports.zones, ...gate.zones, ...backYard.zones].map(z => ({
       level: z.level,
       bounds: {
         minX: z.bounds.minX * WORLD_SCALE, maxX: z.bounds.maxX * WORLD_SCALE,
