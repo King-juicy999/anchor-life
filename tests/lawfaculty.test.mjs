@@ -34,7 +34,9 @@ const closedDoor = { x: door.x, z: door.z, width: DOOR_THICKNESS, depth: door.wi
 // campus.colliders are already in game units (scaled by WORLD_SCALE), CAMPUS_WIDTH is scaled too
 const groundColliders = collidersForLevel(campus.colliders, 0);
 const openObstacles = [...groundColliders, ...edges];
-const closedObstacles = [...groundColliders, closedDoor, ...edges];
+// Block A has a second way in from the walkway, shut here too so the front door is tested alone
+const walkwayShut = { x: -10.5 * WORLD_SCALE, z: 132.3 * WORLD_SCALE, width: 3.4 * WORLD_SCALE, depth: 0.6 * WORLD_SCALE, height: 6 };
+const closedObstacles = [...groundColliders, closedDoor, walkwayShut, ...edges];
 
 // Flood fill over the same walkable grid the game uses, so thin walls count as walls
 const reaches = (from, to, obstacles) => {
@@ -90,7 +92,8 @@ report(reaches(inD(30, 142), inD(-13, 142), openObstacles), 'The Block D corrido
 // D Block 1: the printing office between Blocks D and E
 const d1 = campus.doors.find(d => d.id === 'd1_door');
 report(!!d1, 'D Block 1 has its own door');
-const d1Closed = [...openObstacles, { x: d1.x, z: d1.z, width: DOOR_THICKNESS, depth: d1.width, height: d1.height }];
+const d1Closed = [...openObstacles, { x: d1.x, z: d1.z, width: DOOR_THICKNESS, depth: d1.width, height: d1.height },
+  { x: -10.5 * WORLD_SCALE, z: 51.2 * WORLD_SCALE, width: 3.4 * WORLD_SCALE, depth: 0.6 * WORLD_SCALE, height: 6 }]; // and the walkway behind it
 const porch = [-2 * WORLD_SCALE, 46.6 * WORLD_SCALE];
 const spotIn = (x, z) => [x * WORLD_SCALE, z * WORLD_SCALE];
 const officeSeats = campus.seats.filter(s => s.x < -6 * WORLD_SCALE && s.x > -15 * WORLD_SCALE && s.z > 39 * WORLD_SCALE && s.z < 51 * WORLD_SCALE);

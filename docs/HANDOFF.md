@@ -224,3 +224,6 @@ Next: owner to confirm the dress rule and the punishment, separate guard models 
 
 ## D Block 1 stairs (30 Dec, branch d-stairs)
 The stairs now reach the first floor. Block D's balcony runs into that floor on the Block D side. Waiting for the owner's yes on the walkway top view: 3 m wide at x -10.5, from D Block 1 through D, C and B into the Block A corridor. Second and third floors are not open.
+
+## Walkway (30 Dec, branch d-stairs)
+Approved and built: world/areas/walkway.js cuts a 3 m ground floor opening at x -10.5 from D Block 1 into the Block A corridor, walled through the rooms and open at each corridor. Building 52 was also drawn solid by others.js, now excluded.
