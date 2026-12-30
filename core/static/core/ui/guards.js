@@ -1,27 +1,31 @@
-// The eight security guards. Where each one is depends only on the clock, so every player sees the same.
+// The eight security guards. Their rounds depend only on the clock, so every player sees the same.
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { WORLD_SCALE, characterScale } from './config.js';
 import { paint, loadLook } from './skin.js';
+import { createNav } from './nav.js';
 import { createFootShadow } from './footShadow.js';
 
 const EXIT = 180.5; // nobody goes further than this toward the gate
-const SLOT = 20;    // seconds before a guard picks a new place
+const WAIT = 5;     // seconds a guard looks around at each stop
 const SPEED = 2.5;
 const SIGHT = 120;  // guards further off than this are not animated
 // Blue shirt and purple trousers over the same models the students use
 const UNIFORM = { top: 'corporate', topColour: '#1f5fd1', bottom: 'plain', bottomColour: '#5b2a86', shoeColour: '#141416' };
 // Where the seated guards sit: x, z and the way they face. The woman at the window is second
 const POSTS = [[53.3, 171, Math.PI / 2], [37.4, 177.7, Math.PI / 2], [55.7, 171, -Math.PI / 2]];
-// Open ground inside the gate: any spot can be reached from any other in a straight line
-const SPOTS = [[31, 166], [45, 177], [39, 168], [33, 160], [46, 160], [40, 152], [34, 166], [47, 170]];
 const QUESTIONS = ['Stop there. Where are you coming from?', 'Let me see your ID card.',
   'You are looking too fine today. Where are you going?', 'What is inside that load?', 'Why are you not in class?'];
 
 // What guards catch a student for. Smoking, fighting and immoral acts join when the game has them
 const offends = () => loadLook().bottom === 'cargo';
-const inYard = (x, z) => x > 29 && x < 50 && z > 150 && z < 178 && !(x < 39 && z > 174);
-// Round the corner of the post to the window
-const TO_POST = [[41, 172], [40.5, 177.7]];
+// Where the gate post takes students in, in world units
+const WINDOW = { x: 60.75, z: 266.5 };
+
+// Follows a list of points, in campus units. True at the end of it
+const follow = (body, legs, step) => {
+  if (legs.length && walk(body, legs[0].x / WORLD_SCALE, legs[0].z / WORLD_SCALE, step)) legs.shift();
+  return !legs.length;
+};
 
 // Moves a point toward a target and faces it there. True once it has arrived
 const walk = (body, x, z, step) => {
@@ -35,9 +39,49 @@ const walk = (body, x, z, step) => {
   return far <= step;
 };
 
+// Where a guard is on their round at this moment
+const along = (round, time) => {
+  const t = time % round[round.length - 1].t;
+  const i = round.findIndex(point => point.t > t);
+  const a = round[i - 1];
+  const b = round[i];
+  const part = (t - a.t) / (b.t - a.t);
+  return { x: a.x + (b.x - a.x) * part, z: a.z + (b.z - a.z) * part, moving: a.x !== b.x || a.z !== b.z, facing: Math.atan2(b.x - a.x, b.z - a.z) };
+};
+
 const pick = (guard, slot, count) => Math.floor(Math.abs(Math.sin(guard * 91.7 + slot * 47.3)) * 10000) % count;
 
-export function createGuards(THREE, scene, notify, characters) {
+export function createGuards(THREE, scene, notify, characters, { colliders, doors }) {
+  const nav = createNav(colliders);
+  // Just inside and just outside every ground floor door
+  const stops = doors.filter(d => !d.level && d.nx !== undefined).flatMap(d =>
+    [-4, 4].map(way => ({ x: d.x + d.nx * way, z: d.z + d.nz * way })).filter(p => nav.free(p.x, p.z)));
+  // The gate, the courts, the back yard and the paths between
+  for (const [x, z] of [[60, 250], [130, 235], [200, 215], [75, 255], [-90, 200], [-150, 60], [60, 60], [150, 100]]) {
+    if (nav.free(x, z)) stops.push({ x, z });
+  }
+  // One round for each walking guard: stop to stop, with a pause at each. Times are in seconds
+  const rounds = Array.from({ length: 5 }, (_, i) => {
+    const order = stops.map((stop, k) => [Math.sin((i + 1) * 91.7 + k * 47.3), stop]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
+    const round = [];
+    let time = 0;
+    let at = WINDOW;
+    const add = point => {
+      time += Math.hypot(point.x - at.x, point.z - at.z) / (SPEED * WORLD_SCALE);
+      round.push({ x: point.x / WORLD_SCALE, z: point.z / WORLD_SCALE, t: time });
+      at = point;
+    };
+    add(at);
+    for (const stop of [...order.slice(0, 7), WINDOW]) {
+      const legs = nav.path(at, stop);
+      if (!legs) continue;
+      legs.forEach(add);
+      time += WAIT;
+      round.push({ ...round[round.length - 1], t: time });
+    }
+    return round;
+  });
+
   const group = new THREE.Group();
   group.scale.setScalar(WORLD_SCALE);
   scene.add(group);
@@ -104,31 +148,49 @@ export function createGuards(THREE, scene, notify, characters) {
     bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
   };
 
+  const place = body => ({ x: body.position.x * WORLD_SCALE, z: body.position.z * WORLD_SCALE });
+
   // The guard who has caught sight of a student takes over from the clock until it is over
   const handle = (guard, position, player, delta) => {
     const { body } = guard;
-    const x = position.x / WORLD_SCALE;
-    const z = position.z / WORLD_SCALE;
+    const now = Date.now() / 1000;
     if (arrest.stage === 'chase') {
-      play(guard, 'Walk');
-      walk(body, x, z, 4 * delta);
-      if (!inYard(x, z)) arrest.stage = 'back';
-      else if (Math.hypot(x - body.position.x, z - body.position.z) < 0.9) {
+      const here = place(body);
+      const far = Math.hypot(position.x - here.x, position.z - here.z);
+      // Upstairs or behind a wall, the guard only knows where the student was last
+      if (position.y < 1 && far < 40 && nav.clear(here, position)) {
+        arrest.seen = { x: position.x, z: position.z };
+        arrest.lost = 0;
+      }
+      if (now > arrest.again) {
+        arrest.legs = nav.path(here, arrest.seen) || [];
+        arrest.again = now + 0.7;
+      }
+      const there = follow(body, arrest.legs, 4.5 * delta);
+      play(guard, there ? 'Idle' : 'Walk');
+      if (there && !arrest.lost) arrest.lost = now + 8;
+      if (there) body.rotation.y += delta * 1.5; // looks about
+      if (position.y < 1 && far < 1.6) {
         arrest.stage = 'drag';
+        arrest.legs = nav.path(here, WINDOW) || [WINDOW];
         notify('Security: you are coming with me.');
+      } else if (arrest.lost && now > arrest.lost) {
+        arrest.stage = 'back';
+        arrest.legs = [];
+        calm = now + 20;
+        notify('Security: I will remember your face.');
       }
     } else if (arrest.stage === 'drag') {
       play(guard, 'Walk');
-      const [toX, toZ] = TO_POST[arrest.step];
-      if (walk(body, toX, toZ, 1.6 * delta) && ++arrest.step === TO_POST.length) {
+      if (follow(body, arrest.legs, 2 * delta)) {
         arrest.stage = 'question';
-        arrest.until = Date.now() / 1000 + 30;
+        arrest.until = now + 30;
         panel.style.display = 'block';
         document.exitPointerLock?.();
       }
     } else {
       play(guard, 'Idle');
-      if (Date.now() / 1000 > arrest.until) release('Security: go and change now.');
+      if (now > arrest.until) release('Security: go and change now.');
     }
     if (arrest.stage === 'drag' || arrest.stage === 'question') {
       // Held at the guard's side, half a step behind
@@ -147,6 +209,7 @@ export function createGuards(THREE, scene, notify, characters) {
   };
 
   return {
+    bodies: () => guards.map(guard => place(guard.body)),
     // The movement the student is forced into while held, or nothing
     get holding() {
       return arrest?.stage === 'drag' ? 'Walk' : arrest?.stage === 'question' ? 'Idle' : null;
@@ -158,7 +221,7 @@ export function createGuards(THREE, scene, notify, characters) {
         notify('Security: you cannot leave the school');
       }
       const now = Date.now() / 1000;
-      const slot = Math.floor(now / SLOT);
+      const slot = Math.floor(now / 20);
       const delta = Math.min(0.1, now - last);
       last = now;
       const wanted = !arrest && now > calm && position.y < 1 && offends();
@@ -185,35 +248,31 @@ export function createGuards(THREE, scene, notify, characters) {
           }
           return;
         }
-        const [fromX, fromZ] = SPOTS[pick(i, slot - 1, SPOTS.length)];
-        const [toX, toZ] = SPOTS[pick(i, slot, SPOTS.length)];
-        const far = Math.hypot(toX - fromX, toZ - fromZ);
-        const done = Math.min(1, (now % SLOT) * SPEED / (far || 1));
-        const homeX = fromX + (toX - fromX) * done + (i - 5) * 0.7;
-        const homeZ = fromZ + (toZ - fromZ) * done;
+        const round = rounds[i - POSTS.length];
+        const home = along(round, now + i * 97);
         // Walks back to the round rather than jumping there
         if (arrest?.guard === i) {
+          if (now > arrest.again || !arrest.legs.length) {
+            arrest.legs = nav.path(place(body), { x: home.x * WORLD_SCALE, z: home.z * WORLD_SCALE }) || [];
+            arrest.again = now + 1;
+          }
           play(guard, 'Walk');
-          if (walk(body, homeX, homeZ, 3 * delta)) arrest = null;
+          follow(body, arrest.legs, 4 * delta);
+          if (Math.hypot(home.x - body.position.x, home.z - body.position.z) < 0.5) arrest = null;
           settle(guard, position, delta);
           return;
         }
-        play(guard, done < 1 ? 'Walk' : 'Idle');
-        // Guards who share a spot stand a little apart
-        body.position.set(homeX, 0, homeZ);
-        if (done < 1) {
-          body.rotation.y = Math.atan2(toX - fromX, toZ - fromZ);
-        }
+        play(guard, home.moving ? 'Walk' : 'Idle');
+        body.position.set(home.x, 0, home.z);
+        body.rotation.y = home.moving ? home.facing : body.rotation.y + Math.sin(now * 0.8 + i) * delta;
 
         // Now and then one stops you to ask something
         const dx = position.x / WORLD_SCALE - body.position.x;
         const dz = position.z / WORLD_SCALE - body.position.z;
         // Sees what is in front of them, up to 14 m
         const ahead = dx * Math.sin(body.rotation.y) + dz * Math.cos(body.rotation.y);
-        const x = position.x / WORLD_SCALE;
-        const z = position.z / WORLD_SCALE;
-        if (wanted && !arrest && inYard(x, z) && Math.hypot(dx, dz) < 14 && ahead > Math.hypot(dx, dz) * 0.5) {
-          arrest = { guard: i, stage: 'chase', step: 0 };
+        if (wanted && !arrest && Math.hypot(dx, dz) < 18 && ahead > Math.hypot(dx, dz) * 0.5 && nav.clear(place(body), position)) {
+          arrest = { guard: i, stage: 'chase', legs: [], again: 0, lost: 0, seen: { x: position.x, z: position.z } };
           notify('Security: hey! Stop there.');
         }
         if (!wanted && position.y < 1 && Math.hypot(dx, dz) < 2.5 && now > guard.asked) {

@@ -446,7 +446,7 @@ const init = async () => {
   }
 
   scene.add(player);
-  guards = createGuards(THREE, scene, setMessage, characters);
+  guards = createGuards(THREE, scene, setMessage, characters, { colliders: collidersForLevel(campus.colliders, 0), doors: campus.doors });
   window.startupLog('Player added to scene');
 
   // Balls, scoring and playing poses for the court and the pitch
@@ -613,7 +613,7 @@ const init = async () => {
 
   // Used by browser tests: add ?debug to the address
   if (new URLSearchParams(window.location.search).has('debug')) {
-    window.__debug = { get sportsPlay() { return sportsPlay; }, get player() { return player; }, get obstacles() { return obstacles; }, campusDoors, interactionSystem, moveWithCollision };
+    window.__debug = { get guards() { return guards; }, get sportsPlay() { return sportsPlay; }, get player() { return player; }, get obstacles() { return obstacles; }, campusDoors, interactionSystem, moveWithCollision };
   }
 
   if (hudName && hudMoney && playerData) {
@@ -923,6 +923,30 @@ const playAnimation = (name) => {
 };
 
 // A model with a run clip uses it, the old one walks faster
+// Guards open the doors in their way and shut them behind them
+const guardDoors = () => {
+  if (!guards) return;
+  const bodies = guards.bodies();
+  let moved = false;
+  for (const entry of campusDoors) {
+    const { state, handle } = entry;
+    if (handle.level) continue;
+    const near = bodies.find(body => Math.hypot(body.x - handle.x, body.z - handle.z) < (entry.byGuard ? 5 : 3.5));
+    if (near && state.state === 'closed') {
+      entry.swingWay = (near.x - handle.x) * (handle.nx || 0) + (near.z - handle.z) * (handle.nz || 0) > 0 ? 1 : -1;
+      entry.byGuard = moved = true;
+      state.open();
+    } else if (!near && entry.byGuard && state.state === 'open') {
+      entry.byGuard = false;
+      moved = true;
+      state.close();
+    }
+  }
+  if (!moved) return;
+  rebuildObstacles();
+  invalidateGrid();
+};
+
 // A door used here is told to everyone else, and theirs are applied here
 const shareDoors = () => {
   campusDoors.forEach((entry, door) => {
@@ -1137,6 +1161,7 @@ const animate = () => {
     : sportsPlay?.shared();
 
   guards?.update(player.position, player);
+  guardDoors();
   if (guards?.holding) {
     targetPath = [];
     playAnimation(guards.holding);
