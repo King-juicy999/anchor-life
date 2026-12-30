@@ -96,7 +96,7 @@ const spotIn = (x, z) => [x * WORLD_SCALE, z * WORLD_SCALE];
 const officeSeats = campus.seats.filter(s => s.x < -6 * WORLD_SCALE && s.x > -15 * WORLD_SCALE && s.z > 39 * WORLD_SCALE && s.z < 51 * WORLD_SCALE);
 report(reaches(porch, spotIn(-10.4, 48), openObstacles), 'The printing office can be entered');
 report(reaches(porch, spotIn(-12.2, 46.5), openObstacles), 'The foot of the stairs can be reached');
-report(isBlocked(new THREE.Vector3(-13.8 * WORLD_SCALE, 0, 43 * WORLD_SCALE), openObstacles), 'The second flight is closed off');
+report(campus.walkSurfaces.some(s => s.axis === 'z' && s.minX < -13 * WORLD_SCALE && Math.abs(s.y1 - 4.5 * WORLD_SCALE) < 0.01), 'The second flight climbs to the first floor');
 report(!reaches(porch, spotIn(-10.4, 48), d1Closed), 'D Block 1 is shut with its door closed');
 report(officeSeats.length === 2 && officeSeats.every(s => s.x > -9 * WORLD_SCALE), 'Two attendants sit behind the bench at the window');
 

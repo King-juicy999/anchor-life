@@ -221,3 +221,6 @@ The colour grading pass is removed and bloom is softer. Sunlight is gentler and 
 A patrol guard near the gate who sees a student in baggy cargo (a stand in dress rule, `offends` in ui/guards.js) chases, holds and walks them to the post window, asks a question and lets them go for 90 seconds. Running out of the gate yard escapes. It runs on the student's own screen, so others see the student move but not the guard.
 Guards now walk clock based rounds over the whole ground floor campus, through doors (ui/nav.js), and chase, search the last place seen and give up. No stairs yet.
 Next: owner to confirm the dress rule and the punishment, separate guard models (Rocketbox Security male and female, needs his approval), routes into faculties, memory, daily routine, server control, smoking, fighting, immoral acts, smuggling through an AI plug paid with game coins.
+
+## D Block 1 stairs (30 Dec, branch d-stairs)
+The stairs now reach the first floor. Block D's balcony runs into that floor on the Block D side. Waiting for the owner's yes on the walkway top view: 3 m wide at x -10.5, from D Block 1 through D, C and B into the Block A corridor. Second and third floors are not open.
