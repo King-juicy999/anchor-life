@@ -16,27 +16,48 @@ const crosses = r => r.x0 < maxX && r.x1 > minX && r.z0 < maxZ && r.z1 > minZ;
 export function carve(THREE, root, colliders, seats) {
     root.updateMatrixWorld(true);
     const hit = [];
+    // Floors stay, and so does anything above head height
+    const inWay = box => crosses({ x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z }) && box.max.y > 0.15 && box.min.y < top;
     root.traverse(mesh => {
         if (!mesh.isMesh || mesh.geometry.type !== 'BoxGeometry') return;
-        const { min, max } = new THREE.Box3().setFromObject(mesh);
-        const rect = { x0: min.x, x1: max.x, z0: min.z, z1: max.z };
-        // Floors stay, and so does anything above head height
-        if (crosses(rect) && max.y > 0.15 && min.y < top) hit.push({ mesh, rect, low: min.y, high: max.y });
+        if (!mesh.isInstancedMesh) {
+            const box = new THREE.Box3().setFromObject(mesh);
+            if (inWay(box)) hit.push({ mesh, box, material: mesh.material, remove: () => mesh.removeFromParent() });
+            return;
+        }
+        // Many boxes share this one object, so each is looked at on its own
+        mesh.geometry.computeBoundingBox();
+        const matrix = new THREE.Matrix4();
+        for (let i = 0; i < mesh.count; i++) {
+            mesh.getMatrixAt(i, matrix);
+            const box = mesh.geometry.boundingBox.clone().applyMatrix4(matrix.premultiply(mesh.matrixWorld));
+            if (!inWay(box)) continue;
+            let material = mesh.material;
+            if (mesh.instanceColor) {
+                material = material.clone();
+                mesh.getColorAt(i, material.color);
+            }
+            hit.push({ mesh, box, material, remove: () => {
+                mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
+                mesh.instanceMatrix.needsUpdate = true;
+            } });
+        }
     });
-    for (const { mesh, rect, low, high } of hit) {
-        const pieces = around(rect).map(p => ({ ...p, low, high }));
-        if (high > top) {
-            pieces.push({ x0: Math.max(rect.x0, minX), x1: Math.min(rect.x1, maxX), z0: Math.max(rect.z0, minZ), z1: Math.min(rect.z1, maxZ), low: top, high });
+    for (const { mesh, box: { min, max }, material, remove } of hit) {
+        const rect = { x0: min.x, x1: max.x, z0: min.z, z1: max.z };
+        const pieces = around(rect).map(p => ({ ...p, low: min.y, high: max.y }));
+        if (max.y > top) {
+            pieces.push({ x0: Math.max(rect.x0, minX), x1: Math.min(rect.x1, maxX), z0: Math.max(rect.z0, minZ), z1: Math.min(rect.z1, maxZ), low: top, high: max.y });
         }
         for (const p of pieces) {
-            const piece = new THREE.Mesh(new THREE.BoxGeometry(p.x1 - p.x0, p.high - p.low, p.z1 - p.z0), mesh.material);
+            const piece = new THREE.Mesh(new THREE.BoxGeometry(p.x1 - p.x0, p.high - p.low, p.z1 - p.z0), material);
             piece.position.set((p.x0 + p.x1) / 2, (p.low + p.high) / 2, (p.z0 + p.z1) / 2);
             piece.castShadow = mesh.castShadow;
             piece.receiveShadow = mesh.receiveShadow;
             Object.assign(piece.userData, mesh.userData);
             root.add(piece);
         }
-        mesh.removeFromParent();
+        remove();
     }
 
     // Only the ground floor opens: walls shared with the floors above stay solid up there
