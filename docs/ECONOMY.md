@@ -93,9 +93,15 @@ When a guard catches a student, the student can offer a bribe of 20,000 coins or
 
 ## 9. Betting
 
-Students can bet on something in game and collect if they win. Only earned coins can be used, with a daily limit.
+Betting uses in game coins only. No real money is paid out. There is no fixed list: students choose what to bet on, for example "I bet I can jump onto that place."
 
-Warning: Paystack restricts betting businesses. Before betting is built, write to Paystack support, describe the game and get a written answer. Also check the Nigerian and Lagos gaming rules. Keep betting switched off until then.
+1. One student writes the bet, picks the other student and names the stake.
+2. The other student accepts or declines. Nothing moves before they accept.
+3. The server holds both stakes until the bet ends.
+4. If the game can see the result, such as a jump or a basketball shot, the server picks the winner. Otherwise both students confirm who won.
+5. If they disagree, leave the game or run out of time, both get their coins back.
+
+Only earned coins can be bet, with a daily limit.
 
 ## 10. Security rules
 
@@ -112,7 +118,7 @@ Warning: Paystack restricts betting businesses. Before betting is built, write t
 4. Sending money and tasks
 5. Paystack in test mode, then webhook, then live keys
 6. Bribes, after dress customization
-7. Betting, only if cleared
+7. Betting
 
 ## 12. Rules for anyone writing the code
 
@@ -120,7 +126,6 @@ Django and plain JavaScript, no React. Function based views. Code should read li
 
 ## 13. Open questions
 
-1. What exactly can students bet on?
-2. What happens when a student refuses or cannot pay the bribe?
-3. Is cash in hand ever lost or stolen?
-4. Should the in game bank use a made up name instead of a real bank's?
+1. What happens when a student refuses or cannot pay the bribe?
+2. Is cash in hand ever lost or stolen?
+3. Should the in game bank use a made up name instead of a real bank's?
