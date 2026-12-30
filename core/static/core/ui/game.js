@@ -38,6 +38,7 @@ const smoothstep = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
 let player = null;
 let multiplayer = null;
+let menuScenes = null;
 let guards = null;
 let mixer = null;
 let footShadow = null;
@@ -404,6 +405,7 @@ const init = async () => {
 
   // The same three actions as buttons, for phones
   const emoteBar = document.createElement('div');
+  emoteBar.id = 'emotes';
   emoteBar.style.cssText = 'position:fixed;right:12px;bottom:12px;display:flex;gap:8px';
   for (const [code, [name, seconds]] of Object.entries(EMOTES)) {
     const button = document.createElement('button');
@@ -626,9 +628,9 @@ const init = async () => {
 
   renderer.compile(scene, camera);
 
-  const menuScenes = createMenuScenes(THREE, scene, camera, characters);
-  animate();
+  menuScenes = createMenuScenes(THREE, scene, camera, characters, campus.seats);
   createMenu({ player, characters, onStart: () => { multiplayer = createMultiplayer(THREE, scene, player, characters, GAME_CONFIG.multiplayerUrl); }, open: skills.open });
+  animate();
 };
 
 const loadPlayerData = async () => {

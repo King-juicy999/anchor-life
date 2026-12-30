@@ -11,12 +11,17 @@ const setLookSpeed = speed => { GAME_CONFIG.camera.sensitivity = BASE_SENSITIVIT
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;700;800&display=swap');
 #menu { position: fixed; inset: 0; z-index: 1500; display: flex; flex-direction: column; align-items: center; padding: 32px 6vw 24px; overflow: auto; color: #fdfaf0; font: 500 14px Nunito, sans-serif; background: #0d1b2a; }
-#menu[hidden], #menu section[hidden], body:not(.playing) :is(#chat, #pause) { display: none !important; }
+#menu[hidden], #menu section[hidden], body:not(.playing) :is(#chat, #pause, #skills-open, #emotes, .pad, #save-indicator, #sports-bar, #interaction-prompt, #interaction-message) { display: none !important; }
 #menu section { display: flex; flex-direction: column; gap: 12px; width: min(400px, 92vw); margin: 8px auto; }
 @media (min-width: 761px) { #menu section[data-screen="character"] { align-self: flex-start; margin-left: calc(20px - 6vw); } }
 @media (max-width: 760px) { #menu section[data-screen="character"] { margin-top: 46vh; } }
 #menu section[data-screen="character"] .character-form { flex: 1; }
 #menu section[data-screen="character"] .preview-form { flex: none; }
+#menu.see-through { background: linear-gradient(rgba(13,27,42,.8), rgba(13,27,42,.25) 50%, rgba(13,27,42,.8)); text-shadow: 0 1px 4px #0a1128; }
+@media (min-width: 1000px) { #menu.see-through section { align-self: flex-start; margin-left: 0; } }
+#menu.see-through .card { background: rgba(22,37,74,.85); }
+#menu.see-through p { color: #fdfaf0; }
+#menu.see-through button { text-shadow: none; }
 #menu h1 { font: 48px/1.2 Bungee, sans-serif; color: #f5c542; text-shadow: 0 5px 0 #0a1128; letter-spacing: 2px; }
 #menu h2 { font: 32px/1 Bungee, sans-serif; color: #e8c452; margin-bottom: 8px; }
 #menu p { font: 14px Nunito, sans-serif; color: #a9b6c8; margin-bottom: 24px; line-height: 1.6; }
@@ -85,7 +90,7 @@ export function createMenu({ player, characters, onStart, open }) {
     `<button type="button" data-character="${kind}" aria-pressed="${loadCharacter() === kind}">${kind === 'female' ? 'Female' : 'Male'}</button>`).join('');
 
   document.body.insertAdjacentHTML('beforeend', `
-    <div id="menu">
+    <div id="menu" class="see-through">
       <section data-screen="title"><h1>Anchor<br>Life</h1><p>Your campus. Your people.</p><button type="button" class="go" data-go="modes">Press to start</button></section>
       <section data-screen="modes" hidden>
         <h2>Select Mode</h2>
@@ -133,6 +138,7 @@ export function createMenu({ player, characters, onStart, open }) {
 
   function show(screen) {
     menu.querySelectorAll('section').forEach(s => { s.hidden = s.dataset.screen !== screen; });
+    menu.classList.toggle('see-through', screen === 'title' || screen === 'modes');
     if (screen === 'character') player.rotation.y = -Math.PI / 2;
     fitting.hidden = screen !== 'character';
     preview.show(!fitting.hidden, look);
