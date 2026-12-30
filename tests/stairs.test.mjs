@@ -125,8 +125,8 @@ const behind = new Player(-80, 135);
 report(behind.walkTo(-99, 135) && !behind.walkTo(-106, 135), 'the west wall stands just beyond Back of Fac');
 
 // The shops: into one on each side through its doorway, and along the walkway behind
-const shopper = new Player(-80, 123.7);
-report([[-83, 123.7], [-88, 123.7]].every(q => shopper.walkTo(...q)), 'the bread shop can be entered');
+const shopper = new Player(-68, 123.7);
+report([[-70, 123.7], [-75, 123.7]].every(q => shopper.walkTo(...q)), 'the bread shop can be entered');
 report(!shopper.walkTo(-96, 123.7), 'the two rows of shops are walled apart');
 const seller = new Player(-100.3, 130);
 report([[-100.3, 123.7], [-96, 123.7]].every(q => seller.walkTo(...q)), 'a back shop can be entered from the walkway');

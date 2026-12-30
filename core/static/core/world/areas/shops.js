@@ -1,6 +1,6 @@
 // The Back of Fac shops: one long single floor building, hollow, selling from both sides.
 // Unscaled campus metres. The front faces the faculties, the back faces a walkway beside the wall.
-export const SHOPS = { minX: -99, maxX: -85, minZ: 90, maxZ: 125, height: 3.4 };
+export const SHOPS = { minX: -99, maxX: -71.5, minZ: 90, maxZ: 125, height: 3.4 };
 
 // Listed from the bank end: sign and length along the building
 const FRONT = [['BREAD', 7], ['GADGETS AND REPAIRS', 14], ['SNACKS AND PASTRIES', 14]];
