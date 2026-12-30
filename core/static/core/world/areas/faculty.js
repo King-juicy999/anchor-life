@@ -1,6 +1,7 @@
 import { buildLawBlock } from './lawBlock.js';
 import { buildPrintShop } from './printShop.js';
 import { buildDConnector, D_ONE } from './dConnector.js';
+import { carve, WALKWAY } from './walkway.js';
 
 // Where Block B stands compared with Block A: the same building, moved
 export const BLOCK_B = { dx: -5, dz: -27 };
@@ -42,8 +43,6 @@ export function buildFaculty(THREE, kit, data) {
     // Block E is still solid. The links join D to C, C to B and B to A, and D Block 1 joins E to D
     const solids = [
         { ...facultyData, points: cutAt(facultyData.points, SOLID_END), holes: [] },
-        buildings.find(b => b.id === 52),
-        ...LINKS.map(points => ({ ...facultyData, points, holes: [] }))
     ];
     for (const part of solids) {
         kit.addBuilding(facultyGroup, colliders, {
@@ -54,6 +53,26 @@ export function buildFaculty(THREE, kit, data) {
             wall: part.wall,
             roof: part.roof
         });
+    }
+
+    // The links stand on two solid halves, with the walkway running between them
+    const linkZones = [];
+    for (const link of [buildings.find(b => b.id === 52), ...LINKS.map(points => ({ ...facultyData, points }))]) {
+        const xs = link.points.map(p => p[0]);
+        const zs = link.points.map(p => p[1]);
+        const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+        const upper = new THREE.Group();
+        upper.position.y = floorHeight;
+        facultyGroup.add(upper);
+        kit.addBuilding(upper, [], { points: link.points, holes: [], floors: link.floors - 1, floorHeight, wall: link.wall, roof: link.roof });
+        for (const [from, to] of [[x0, WALKWAY.minX], [WALKWAY.maxX, x1]]) {
+            kit.addBox(facultyGroup, colliders, { x: (from + to) / 2, y: floorHeight / 2, z: (z0 + z1) / 2, width: to - from, height: floorHeight, depth: z1 - z0, color: link.wall });
+        }
+        const x = (WALKWAY.minX + WALKWAY.maxX) / 2;
+        const width = WALKWAY.maxX - WALKWAY.minX;
+        kit.addBox(facultyGroup, null, { x, y: 0.03, z: (z0 + z1) / 2, width, height: 0.06, depth: z1 - z0, color: '#d9d3c4', solid: false });
+        kit.addBox(facultyGroup, null, { x, y: floorHeight - 0.05, z: (z0 + z1) / 2, width, height: 0.1, depth: z1 - z0, color: '#f7f5ee', solid: false });
+        linkZones.push({ level: 0, bounds: { minX: WALKWAY.minX, maxX: WALKWAY.maxX, minZ: z0, maxZ: z1 }, ceilingY: floorHeight - 0.1 });
     }
 
     const a = buildLawBlock(THREE, kit, data, { sign: 'BLOCK A  Faculty of Law', lobby: 'Law Faculty Lobby' });
@@ -102,6 +121,18 @@ export function buildFaculty(THREE, kit, data) {
         }
     }
 
+    const seats = [...printShop.seats, ...dOne.seats];
+    carve(THREE, facultyGroup, colliders, seats);
+    // Walls through the rooms, so offices still need their own doors. Open where it crosses a corridor
+    for (const dz of [0, -27, -54, -81]) {
+        // Block A's corridor is where the walkway ends, so only its near side is walled
+        for (const [from, to] of dz ? [[132, 139.75], [144.25, 152]] : [[132, 139.75]]) {
+            for (const x of [WALKWAY.minX - 0.1, WALKWAY.maxX + 0.1]) {
+                kit.addBox(facultyGroup, colliders, { x, y: floorHeight / 2, z: (from + to) / 2 + dz, width: 0.2, height: floorHeight, depth: to - from, color: facultyData.wall });
+            }
+        }
+    }
+
     const landmarks = [...blocks.flatMap(block => block.landmarks), ...dOne.landmarks, ...data.signs.filter(s => s.faces === '+x').map(s => ({ name: s.text, x: s.x + 3, z: s.z }))];
 
     return {
@@ -109,8 +140,8 @@ export function buildFaculty(THREE, kit, data) {
         colliders,
         landmarks,
         doors: [...blocks.flatMap(block => block.doors), ...printShop.doors, ...dOne.doors],
-        seats: [...printShop.seats, ...dOne.seats],
-        zones: [...blocks.flatMap(block => block.zones), ...dOne.zones],
+        seats,
+        zones: [...blocks.flatMap(block => block.zones), ...dOne.zones, ...linkZones],
         surfaces: [...blocks.flatMap(block => block.surfaces), ...dOne.surfaces],
         moveLights(z) {
             const nearest = z < 74.5 ? BLOCK_D : z < 101.5 ? BLOCK_C : z < 128.5 ? BLOCK_B : { dx: 0, dz: 0 };

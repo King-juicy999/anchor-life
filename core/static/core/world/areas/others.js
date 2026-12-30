@@ -1,10 +1,10 @@
-// Others area builder - builds all buildings except faculty (46), hostels (45, 38, 39)
+// Others area builder - builds all buildings except faculty (46), its A to B link (52), hostels (45, 38, 39)
 
 export function buildOthers(THREE, kit, data) {
   const floorHeight = data.floorHeight;
   const buildings = data.buildings;
 
-  const excludedIds = new Set([45, 46, 38, 39]);
+  const excludedIds = new Set([45, 46, 52, 38, 39]);
 
   const group = new THREE.Group();
   const colliders = [];
