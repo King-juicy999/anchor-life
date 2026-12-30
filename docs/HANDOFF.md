@@ -216,3 +216,7 @@ The court, seats and pitch sit 4 m further from the main wall (pitch z 79 to 147
 
 ### Graphics pass, 29 Dec
 The colour grading pass is removed and bloom is softer. Sunlight is gentler and static shadows are 4096. Sharpness never drops below 1. Animations blend in. ui/footShadow.js grounds the player and guards. The guards use the student models in a blue and purple uniform. Frame rate was not measured on real hardware.
+
+## Security, first stage (30 Dec, branch security-catch)
+A patrol guard near the gate who sees a student in baggy cargo (a stand in dress rule, `offends` in ui/guards.js) chases, holds and walks them to the post window, asks a question and lets them go for 90 seconds. Running out of the gate yard escapes. It runs on the student's own screen, so others see the student move but not the guard.
+Next: owner to confirm the dress rule and the punishment, separate guard models (Rocketbox Security male and female, needs his approval), routes into faculties, memory, daily routine, server control, smoking, fighting, immoral acts, smuggling through an AI plug paid with game coins.

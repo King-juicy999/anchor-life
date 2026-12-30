@@ -822,10 +822,10 @@ const setupInput = (canvas) => {
     if (!e.repeat && document.body.classList.contains('playing')) autoRun.press(e.code);
     if (e.code === 'Space') {
       // Over the bench ahead if there is one, otherwise an ordinary jump
-      const free = isOnGround && !e.repeat && !seating.sitting && !powers.flying && !sportsPlay?.busy &&
+      const free = !guards?.holding && isOnGround && !e.repeat && !seating.sitting && !powers.flying && !sportsPlay?.busy &&
         !Object.values(sportsPlay?.balls || {}).some(ball => ball.held);
       if (free && vault?.start(player)) isOnGround = false;
-      if (isOnGround && !vault?.active) {
+      if (isOnGround && !vault?.active && !guards?.holding) {
         verticalVelocity = Math.sqrt(2 * GAME_CONFIG.jumpHeight * GAME_CONFIG.gravity);
         isOnGround = false;
       }
@@ -982,7 +982,7 @@ const animate = () => {
 
   // Walking or jumping gets a seated player up first
   if (seating.sitting && (getMoveDirection().length() > 0 || keys.Space)) seating.stand(player);
-  const playerBlocked = pickupSequenceInstance ? pickupSequenceInstance.isBlocked() : seating.sitting || !!sportsPlay?.busy;
+  const playerBlocked = pickupSequenceInstance ? pickupSequenceInstance.isBlocked() : seating.sitting || !!sportsPlay?.busy || !!guards?.holding;
   // Running ends when you have to stop: a seat, a shot, the chat or the menu
   if (autoRun.running) {
     if (playerBlocked || interactionUI?.isTyping() || !document.body.classList.contains('playing')) autoRun.stop();
@@ -1136,7 +1136,11 @@ const animate = () => {
     ? { w: vaulting.weight, h: 0, b: vaulting.bones, hands: [['R', vaulting.at]], ball: null }
     : sportsPlay?.shared();
 
-  guards?.update(player.position);
+  guards?.update(player.position, player);
+  if (guards?.holding) {
+    targetPath = [];
+    playAnimation(guards.holding);
+  }
   multiplayer?.update(delta, player, currentAction, shared);
   poser?.restore();
   if (mixer) mixer.update(delta);
