@@ -45,16 +45,13 @@ CSRF_TRUSTED_ORIGINS = [
     "https://ontario-looksmart-utilities-educators.trycloudflare.com",
 ]
 
-# Websites allowed to open a multiplayer connection
-_allowed_origins = os.environ.get('ALLOWED_ORIGINS', '*')
-if _allowed_origins == '*':
-    CORS_ALLOW_ALL_ORIGINS = True
-    ALLOWED_ORIGINS = []
+ALLOWED_ORIGINS = []
+if os.environ.get('ALLOWED_ORIGINS') not in (None, '', '*'):
+    ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS').split(',')
 else:
-    ALLOWED_ORIGINS = _allowed_origins.split(',')
-    CORS_ALLOWED_ORIGINS = ALLOWED_ORIGINS
-CORS_URLS_REGEX = r'^api/.*$'
+    ALLOWED_ORIGINS = ['*']
 
+CORS_ALLOWED_ORIGINS = ALLOWED_ORIGINS
 
 # Set this on the server only. With no key, nobody can be an admin.
 ADMIN_KEY = os.environ.get('ADMIN_KEY', '')
@@ -77,9 +74,12 @@ INSTALLED_APPS = [
     'core',
 ]
 
+CORS_ALLOW_CREDENTIALS = True
+CORS_URLS_REGEX = r'^/api/.*$'
+
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -112,8 +112,9 @@ WSGI_APPLICATION = 'game.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
+default_db = os.environ.get('DATABASE_URL', f'sqlite:///{BASE_DIR / "db.sqlite3"}')
 DATABASES = {
-    'default': dj_database_url.config(default='sqlite:///db.sqlite3', conn_max_age=600)
+    'default': dj_database_url.config(default=default_db, conn_max_age=600)
 }
 
 
@@ -162,9 +163,10 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework.authentication.TokenAuthentication',
     ],
-    'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticated',
-    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'register': '5/hour',
+        'login': '10/minute',
+    },
 }
 
 # Channels configuration

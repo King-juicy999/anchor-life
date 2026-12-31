@@ -133,6 +133,13 @@ class Wallet(models.Model):
     earned_balance = models.DecimalField(max_digits=15, decimal_places=2, default=0)
     bought_balance = models.DecimalField(max_digits=15, decimal_places=2, default=0)
 
+    class Meta:
+        constraints = [
+            models.CheckConstraint(check=models.Q(free_balance__gte=0), name='wallet_free_non_negative'),
+            models.CheckConstraint(check=models.Q(earned_balance__gte=0), name='wallet_earned_non_negative'),
+            models.CheckConstraint(check=models.Q(bought_balance__gte=0), name='wallet_bought_non_negative'),
+        ]
+
     def __str__(self):
         return f"Wallet for {self.user.username}"
 
@@ -159,7 +166,11 @@ class Transaction(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=['reference'], condition=models.Q(reference__isnull=False), name='unique_transaction_reference')
+            models.UniqueConstraint(
+                fields=['reference'],
+                condition=models.Q(reference__isnull=False),
+                name='unique_transaction_reference',
+            ),
         ]
 
     def __str__(self):

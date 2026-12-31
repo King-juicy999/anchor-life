@@ -22,6 +22,13 @@ class Migration(migrations.Migration):
                 ('bought_balance', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('user', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='wallet', to=settings.AUTH_USER_MODEL)),
             ],
+            options={
+                'constraints': [
+                    models.CheckConstraint(check=models.Q(free_balance__gte=0), name='wallet_free_non_negative'),
+                    models.CheckConstraint(check=models.Q(earned_balance__gte=0), name='wallet_earned_non_negative'),
+                    models.CheckConstraint(check=models.Q(bought_balance__gte=0), name='wallet_bought_non_negative'),
+                ],
+            },
         ),
         migrations.CreateModel(
             name='Transaction',
@@ -36,7 +43,13 @@ class Migration(migrations.Migration):
                 ('wallet', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='transactions', to='core.wallet')),
             ],
             options={
-                'constraints': [models.UniqueConstraint(condition=models.Q(('reference__isnull', False)), fields=('reference',), name='unique_transaction_reference')],
+                'constraints': [
+                    models.UniqueConstraint(
+                        fields=['reference'],
+                        condition=models.Q(reference__isnull=False),
+                        name='unique_transaction_reference',
+                    ),
+                ],
             },
         ),
     ]

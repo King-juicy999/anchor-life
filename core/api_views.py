@@ -1,8 +1,8 @@
 from django.shortcuts import get_object_or_404
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 from rest_framework import status, permissions
-from rest_framework.throttling import UserRateThrottle
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.authtoken.models import Token
 from django.contrib.auth.models import User
 from django.dispatch import receiver
@@ -15,24 +15,17 @@ from .serializers import (
 from decimal import Decimal
 
 
-class RegisterThrottle(UserRateThrottle):
+class RegisterThrottle(AnonRateThrottle):
     scope = 'register'
 
 
-class LoginThrottle(UserRateThrottle):
+class LoginThrottle(AnonRateThrottle):
     scope = 'login'
-
-
-REST_FRAMEWORK_SETTINGS = {
-    'DEFAULT_THROTTLE_RATES': {
-        'register': '5/hour',
-        'login': '10/minute',
-    }
-}
 
 
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([RegisterThrottle])
 def register(request):
     serializer = RegisterSerializer(data=request.data)
     if serializer.is_valid():
@@ -48,6 +41,7 @@ def register(request):
 
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([LoginThrottle])
 def login(request):
     username = request.data.get('username')
     password = request.data.get('password')
@@ -68,12 +62,14 @@ def login(request):
 
 
 @api_view(['POST'])
+@permission_classes([permissions.IsAuthenticated])
 def logout(request):
     token = Token.objects.filter(key=request.auth).delete()
     return Response(status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
 def wallet_detail(request):
     wallet = request.user.wallet
     serializer = WalletSerializer(wallet)
@@ -81,6 +77,7 @@ def wallet_detail(request):
 
 
 @api_view(['POST'])
+@permission_classes([permissions.AllowAny])
 def create_player(request):
     serializer = PlayerCreateSerializer(data=request.data)
     if serializer.is_valid():
@@ -91,6 +88,7 @@ def create_player(request):
 
 
 @api_view(['GET'])
+@permission_classes([permissions.AllowAny])
 def load_player(request, player_id):
     player = get_object_or_404(Player, pk=player_id)
     serializer = PlayerStateSerializer(player)
@@ -98,6 +96,7 @@ def load_player(request, player_id):
 
 
 @api_view(['PUT'])
+@permission_classes([permissions.AllowAny])
 def save_player(request, player_id):
     player = get_object_or_404(Player, pk=player_id)
     serializer = PlayerSaveSerializer(player, data=request.data, partial=True)
@@ -109,12 +108,13 @@ def save_player(request, player_id):
 
 
 @api_view(['GET'])
+@permission_classes([permissions.AllowAny])
 def list_players(request):
     players = Player.objects.all()
     serializer = PlayerSerializer(players, many=True)
     return Response(serializer.data)
 
 @api_view(['GET'])
+@permission_classes([permissions.AllowAny])
 def sport_rules(request):
-    """The rules of the campus sports, in order."""
     return Response(list(SportRule.objects.values('sport', 'title', 'text', 'in_game')))

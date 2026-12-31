@@ -1,8 +1,9 @@
 from decimal import Decimal
 from rest_framework import serializers
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 from .models import Player, PLAYER_BACKGROUNDS, Wallet, Transaction
-from .wallet import BACKGROUND_ALLOCATION
+from .wallet import BACKGROUND_ALLOCATION, choose_background
 
 
 class PlayerSerializer(serializers.ModelSerializer):
@@ -46,15 +47,17 @@ class PlayerSaveSerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    background = serializers.ChoiceField(choices=['nepo_baby', 'lapo_baby', 'regular'])
-
     class Meta:
         model = User
-        fields = ['username', 'password', 'background']
+        fields = ['username', 'password']
         extra_kwargs = {'password': {'write_only': True}}
 
+    def validate_password(self, value):
+        validate_password(value)
+        return value
+
     def create(self, validated_data):
-        bg_key = validated_data['background']
+        bg_key = choose_background()
         user = User.objects.create_user(
             username=validated_data['username'],
             password=validated_data['password']
