@@ -31,15 +31,9 @@ class WalletError(Exception):
     pass
 
 
-def ensure_unused(reference, wallet, coin_type=None):
-    if reference is not None:
-        filters = {'reference': reference, 'wallet': wallet}
-        if coin_type is not None:
-            filters['coin_type'] = coin_type
-        else:
-            filters['coin_type'] = 'free'
-        if Transaction.objects.filter(**filters).exists():
-            raise WalletError('Reference already exists')
+def ensure_unused(reference, coin_type):
+    if reference is not None and Transaction.objects.filter(reference=reference, coin_type=coin_type).exists():
+        raise WalletError('Reference already exists')
 
 
 def credit(wallet, amount, coin_type: CoinType, reference=None):
@@ -48,7 +42,7 @@ def credit(wallet, amount, coin_type: CoinType, reference=None):
             raise WalletError('Amount must be positive')
         if coin_type not in ('free', 'earned', 'bought'):
             raise WalletError('Invalid coin type')
-        ensure_unused(reference)
+        ensure_unused(reference, coin_type)
 
         wallet_row = type(wallet).objects.select_for_update().order_by('pk').get(pk=wallet.pk)
 
@@ -74,7 +68,6 @@ def debit(wallet, amount, reference=None):
     with transaction.atomic():
         if amount <= 0:
             raise WalletError('Amount must be positive')
-        ensure_unused(reference)
 
         wallet_row = type(wallet).objects.select_for_update().order_by('pk').get(pk=wallet.pk)
         free_balance = wallet_row.free_balance
