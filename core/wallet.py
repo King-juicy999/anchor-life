@@ -31,9 +31,15 @@ class WalletError(Exception):
     pass
 
 
-def ensure_unused(reference):
-    if reference is not None and Transaction.objects.filter(reference=reference).exists():
-        raise WalletError('Reference already exists')
+def ensure_unused(reference, wallet, coin_type=None):
+    if reference is not None:
+        filters = {'reference': reference, 'wallet': wallet}
+        if coin_type is not None:
+            filters['coin_type'] = coin_type
+        else:
+            filters['coin_type'] = 'free'
+        if Transaction.objects.filter(**filters).exists():
+            raise WalletError('Reference already exists')
 
 
 def credit(wallet, amount, coin_type: CoinType, reference=None):
