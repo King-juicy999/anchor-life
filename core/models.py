@@ -175,3 +175,16 @@ class Transaction(models.Model):
 
     def __str__(self):
         return f"{self.coin_type}: {self.amount} ({self.wallet.user.username})"
+
+
+class BankAccount(models.Model):
+    user = models.OneToOneField('auth.User', on_delete=models.CASCADE, related_name='bank_account')
+    pin = models.CharField(max_length=128, blank=True)
+    cash = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    wrong = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+    day = models.DateField(null=True, blank=True)
+    drawn = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+
+    def __str__(self):
+        return f"BankAccount for {self.user.username}"
