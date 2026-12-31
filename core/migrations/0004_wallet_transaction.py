@@ -24,9 +24,9 @@ class Migration(migrations.Migration):
             ],
             options={
                 'constraints': [
-                    models.CheckConstraint(check=models.Q(free_balance__gte=0), name='wallet_free_non_negative'),
-                    models.CheckConstraint(check=models.Q(earned_balance__gte=0), name='wallet_earned_non_negative'),
-                    models.CheckConstraint(check=models.Q(bought_balance__gte=0), name='wallet_bought_non_negative'),
+                    models.CheckConstraint(condition=models.Q(free_balance__gte=0), name='wallet_free_non_negative'),
+                    models.CheckConstraint(condition=models.Q(earned_balance__gte=0), name='wallet_earned_non_negative'),
+                    models.CheckConstraint(condition=models.Q(bought_balance__gte=0), name='wallet_bought_non_negative'),
                 ],
             },
         ),
@@ -45,7 +45,7 @@ class Migration(migrations.Migration):
             options={
                 'constraints': [
                     models.UniqueConstraint(
-                        fields=['reference'],
+                        fields=['reference', 'wallet', 'coin_type'],
                         condition=models.Q(reference__isnull=False),
                         name='unique_transaction_reference',
                     ),

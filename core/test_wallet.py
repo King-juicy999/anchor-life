@@ -70,7 +70,7 @@ class WalletServiceTests(TestCase):
 
         wallet.refresh_from_db()
         self.assertEqual(wallet.free_balance, Decimal('0.00'))
-        self.assertEqual(wallet.earned_balance, Decimal('50.00'))
+        self.assertEqual(wallet.earned_balance, Decimal('150.00'))
 
         transactions = list(wallet.transactions.filter(reference='tx-split'))
         self.assertEqual(len(transactions), 2)

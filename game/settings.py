@@ -51,7 +51,8 @@ if os.environ.get('ALLOWED_ORIGINS') not in (None, '', '*'):
 else:
     ALLOWED_ORIGINS = ['*']
 
-CORS_ALLOWED_ORIGINS = ALLOWED_ORIGINS
+CORS_ALLOW_ALL_ORIGINS = ALLOWED_ORIGINS == ['*']
+CORS_ALLOWED_ORIGINS = [] if CORS_ALLOW_ALL_ORIGINS else ALLOWED_ORIGINS
 
 # Set this on the server only. With no key, nobody can be an admin.
 ADMIN_KEY = os.environ.get('ADMIN_KEY', '')
@@ -74,7 +75,6 @@ INSTALLED_APPS = [
     'core',
 ]
 
-CORS_ALLOW_CREDENTIALS = True
 CORS_URLS_REGEX = r'^/api/.*$'
 
 MIDDLEWARE = [

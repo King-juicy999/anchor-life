@@ -31,12 +31,18 @@ class WalletError(Exception):
     pass
 
 
+def ensure_unused(reference):
+    if reference is not None and Transaction.objects.filter(reference=reference).exists():
+        raise WalletError('Reference already exists')
+
+
 def credit(wallet, amount, coin_type: CoinType, reference=None):
     with transaction.atomic():
         if amount <= 0:
             raise WalletError('Amount must be positive')
         if coin_type not in ('free', 'earned', 'bought'):
             raise WalletError('Invalid coin type')
+        ensure_unused(reference)
 
         wallet_row = type(wallet).objects.select_for_update().order_by('pk').get(pk=wallet.pk)
 
@@ -62,6 +68,7 @@ def debit(wallet, amount, reference=None):
     with transaction.atomic():
         if amount <= 0:
             raise WalletError('Amount must be positive')
+        ensure_unused(reference)
 
         wallet_row = type(wallet).objects.select_for_update().order_by('pk').get(pk=wallet.pk)
         free_balance = wallet_row.free_balance
@@ -147,6 +154,7 @@ def transfer(sender, recipient, amount, reference=None):
             raise WalletError('Amount must be positive')
         if sender.pk == recipient.pk:
             raise WalletError('Cannot transfer to yourself')
+        ensure_unused(reference)
 
         WalletModel = type(sender)
         wallets = WalletModel.objects.filter(pk__in=[sender.pk, recipient.pk]).select_for_update().order_by('pk')
