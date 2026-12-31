@@ -125,7 +125,12 @@ export function createMultiplayer(THREE, scene, player, characters, url) {
   function connect() {
     status.textContent = 'Connecting, this can take a minute';
     socket = new WebSocket(url);
-    socket.onopen = () => { send({ type: 'join', name, device, look, character: loadCharacter(), key: stored('adminKey'), ...state() }); sent = ''; powers.admin = false; };
+    socket.onopen = () => {
+      send({ type: 'join', name, device, look, character: loadCharacter(), key: stored('adminKey'), ...state() });
+      if (stored('token')) send({ type: 'auth', token: stored('token') });
+      sent = '';
+      powers.admin = false;
+    };
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data);
       if (message.type === 'welcome') Object.entries(message.players).forEach(([id, info]) => add(id, info));

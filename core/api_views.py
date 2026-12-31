@@ -77,7 +77,7 @@ def wallet_detail(request):
 
 
 @api_view(['POST'])
-@permission_classes([permissions.AllowAny])
+@permission_classes([permissions.IsAdminUser])
 def create_player(request):
     serializer = PlayerCreateSerializer(data=request.data)
     if serializer.is_valid():
@@ -88,7 +88,7 @@ def create_player(request):
 
 
 @api_view(['GET'])
-@permission_classes([permissions.AllowAny])
+@permission_classes([permissions.IsAdminUser])
 def load_player(request, player_id):
     player = get_object_or_404(Player, pk=player_id)
     serializer = PlayerStateSerializer(player)
@@ -96,7 +96,7 @@ def load_player(request, player_id):
 
 
 @api_view(['PUT'])
-@permission_classes([permissions.AllowAny])
+@permission_classes([permissions.IsAdminUser])
 def save_player(request, player_id):
     player = get_object_or_404(Player, pk=player_id)
     serializer = PlayerSaveSerializer(player, data=request.data, partial=True)
@@ -108,7 +108,7 @@ def save_player(request, player_id):
 
 
 @api_view(['GET'])
-@permission_classes([permissions.AllowAny])
+@permission_classes([permissions.IsAdminUser])
 def list_players(request):
     players = Player.objects.all()
     serializer = PlayerSerializer(players, many=True)

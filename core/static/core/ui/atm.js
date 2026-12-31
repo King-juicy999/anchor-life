@@ -1,4 +1,6 @@
 // The cash machine screen. The server holds every account and checks every rule.
+import { savedToken, signIn, signOut } from './account.js';
+
 const CSS = `
 #atm { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.6); font: 16px Arial, sans-serif; color: #fff; outline: 0; }
 #atm[hidden] { display: none; }
@@ -89,6 +91,11 @@ export function createAtm() {
     show('Reading your card...');
     const reply = await ask('card');
     if (root.hidden) return;
+    if (reply.signin) {
+      const signedIn = await signIn();
+      if (root.hidden) return;
+      return signedIn ? insert() : close();
+    }
     if (!reply.ok) return show(reply.text, [['Close', close]]);
     if (reply.new) return choosePin('Welcome. Create a 4 digit PIN for this game.\nDo not use your real bank PIN.', 'setpin');
     enterPin('Enter your PIN');
@@ -173,7 +180,9 @@ export function createAtm() {
       document.exitPointerLock?.();
       root.hidden = false;
       pin = '';
-      show('Please insert your card', [['Insert card', insert], ['Cancel', close]]);
+      const choices = [['Insert card', insert], ['Cancel', close]];
+      if (savedToken()) choices.push(['Sign out', () => { signOut(); close(); }]);
+      show('Please insert your card', choices);
     }
   };
 }
