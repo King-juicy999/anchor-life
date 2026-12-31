@@ -14,6 +14,8 @@ from pathlib import Path
 import mimetypes
 import os
 
+import dj_database_url
+
 mimetypes.add_type("application/javascript", ".js", True)
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -36,12 +38,22 @@ ALLOWED_HOSTS = [
     "ontario-looksmart-utilities-educators.trycloudflare.com",
 ]
 
+if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
+    ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
+
 CSRF_TRUSTED_ORIGINS = [
     "https://ontario-looksmart-utilities-educators.trycloudflare.com",
 ]
 
 # Websites allowed to open a multiplayer connection
-ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS', '*').split(',')
+_allowed_origins = os.environ.get('ALLOWED_ORIGINS', '*')
+if _allowed_origins == '*':
+    CORS_ALLOW_ALL_ORIGINS = True
+    ALLOWED_ORIGINS = []
+else:
+    ALLOWED_ORIGINS = _allowed_origins.split(',')
+    CORS_ALLOWED_ORIGINS = ALLOWED_ORIGINS
+CORS_URLS_REGEX = r'^api/.*$'
 
 
 # Set this on the server only. With no key, nobody can be an admin.
@@ -60,10 +72,13 @@ INSTALLED_APPS = [
     'channels',
     'django.contrib.staticfiles',
     'rest_framework',
+    'rest_framework.authtoken',
+    'corsheaders',
     'core',
 ]
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -98,10 +113,7 @@ WSGI_APPLICATION = 'game.wsgi.application'
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    'default': dj_database_url.config(default='sqlite:///db.sqlite3', conn_max_age=600)
 }
 
 
@@ -145,6 +157,15 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.TokenAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+}
 
 # Channels configuration
 CHANNEL_LAYERS = {

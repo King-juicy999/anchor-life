@@ -1,5 +1,8 @@
+from decimal import Decimal
 from rest_framework import serializers
-from .models import Player, PLAYER_BACKGROUNDS
+from django.contrib.auth.models import User
+from .models import Player, PLAYER_BACKGROUNDS, Wallet, Transaction
+from .wallet import BACKGROUND_ALLOCATION
 
 
 class PlayerSerializer(serializers.ModelSerializer):
@@ -40,3 +43,58 @@ class PlayerSaveSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'money', 'position_x', 'position_y',
                   'current_scene', 'school_day', 'cafeteria_restricted',
                   'phone_restricted', 'warnings']
+
+
+class RegisterSerializer(serializers.ModelSerializer):
+    background = serializers.ChoiceField(choices=['nepo_baby', 'lapo_baby', 'regular'])
+
+    class Meta:
+        model = User
+        fields = ['username', 'password', 'background']
+        extra_kwargs = {'password': {'write_only': True}}
+
+    def create(self, validated_data):
+        bg_key = validated_data['background']
+        user = User.objects.create_user(
+            username=validated_data['username'],
+            password=validated_data['password']
+        )
+        Wallet.objects.create(user=user)
+        allocation = BACKGROUND_ALLOCATION.get(bg_key, BACKGROUND_ALLOCATION['regular'])
+        for coin_type, amount in allocation.items():
+            setattr(user.wallet, f'{coin_type}_balance', Decimal(str(amount)))
+        user.wallet.save()
+        user.wallet.transactions.create(
+            coin_type='free',
+            amount=Decimal(str(allocation.get('free', 0))),
+            debit=0,
+            credit=Decimal(str(allocation.get('free', 0)))
+        )
+        return user
+
+
+class WalletSerializer(serializers.ModelSerializer):
+    total_balance = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Wallet
+        fields = ['free_balance', 'earned_balance', 'bought_balance', 'total_balance']
+
+    def get_total_balance(self, obj):
+        return obj.total_balance()
+
+
+class TransactionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Transaction
+        fields = ['coin_type', 'amount', 'debit', 'credit', 'created_at']
+
+
+class WalletDetailSerializer(serializers.ModelSerializer):
+    free_balance = serializers.DecimalField(max_digits=15, decimal_places=2, read_only=True)
+    earned_balance = serializers.DecimalField(max_digits=15, decimal_places=2, read_only=True)
+    bought_balance = serializers.DecimalField(max_digits=15, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = Wallet
+        fields = ['free_balance', 'earned_balance', 'bought_balance']

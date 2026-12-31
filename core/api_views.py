@@ -1,9 +1,83 @@
 from django.shortcuts import get_object_or_404
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
-from rest_framework import status
-from .models import Player, SportRule
-from .serializers import PlayerSerializer, PlayerCreateSerializer, PlayerStateSerializer, PlayerSaveSerializer
+from rest_framework import status, permissions
+from rest_framework.throttling import UserRateThrottle
+from rest_framework.authtoken.models import Token
+from django.contrib.auth.models import User
+from django.dispatch import receiver
+from django.db.models.signals import post_save
+from .models import Player, SportRule, Wallet
+from .serializers import (
+    PlayerSerializer, PlayerCreateSerializer, PlayerStateSerializer, PlayerSaveSerializer,
+    RegisterSerializer, WalletSerializer
+)
+from decimal import Decimal
+
+
+class RegisterThrottle(UserRateThrottle):
+    scope = 'register'
+
+
+class LoginThrottle(UserRateThrottle):
+    scope = 'login'
+
+
+REST_FRAMEWORK_SETTINGS = {
+    'DEFAULT_THROTTLE_RATES': {
+        'register': '5/hour',
+        'login': '10/minute',
+    }
+}
+
+
+@api_view(['POST'])
+@permission_classes([permissions.AllowAny])
+def register(request):
+    serializer = RegisterSerializer(data=request.data)
+    if serializer.is_valid():
+        user = serializer.save()
+        token, _ = Token.objects.get_or_create(user=user)
+        return Response({
+            'token': token.key,
+            'username': user.username,
+            'wallet': WalletSerializer(user.wallet).data
+        }, status=status.HTTP_201_CREATED)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['POST'])
+@permission_classes([permissions.AllowAny])
+def login(request):
+    username = request.data.get('username')
+    password = request.data.get('password')
+    if not username or not password:
+        return Response({'error': 'Username and password required'}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        user = User.objects.get(username=username)
+        if user.check_password(password):
+            token, _ = Token.objects.get_or_create(user=user)
+            return Response({
+                'token': token.key,
+                'username': user.username,
+                'wallet': WalletSerializer(user.wallet).data
+            }, status=status.HTTP_200_OK)
+        return Response({'error': 'Invalid credentials'}, status=status.HTTP_401_UNAUTHORIZED)
+    except User.DoesNotExist:
+        return Response({'error': 'Invalid credentials'}, status=status.HTTP_401_UNAUTHORIZED)
+
+
+@api_view(['POST'])
+def logout(request):
+    token = Token.objects.filter(key=request.auth).delete()
+    return Response(status=status.HTTP_200_OK)
+
+
+@api_view(['GET'])
+def wallet_detail(request):
+    wallet = request.user.wallet
+    serializer = WalletSerializer(wallet)
+    return Response(serializer.data)
 
 
 @api_view(['POST'])
