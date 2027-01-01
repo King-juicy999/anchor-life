@@ -121,8 +121,12 @@ report(!campus.doors.some(d => d.id.includes('balcony')), 'no door stands betwee
 const low = new Player(LAW_FLOOR_PLAN.minX + 6, 142);
 low.walkTo(LAW_FLOOR_PLAN.minX - 1.5, 142);
 report(low.pos.x / S > LAW_FLOOR_PLAN.minX, 'the back wall is still solid on the ground floor');
-const behind = new Player(-80, 135);
-report(behind.walkTo(-99, 135) && !behind.walkTo(-106, 135), 'the west wall stands just beyond Back of Fac');
+const behind = new Player(-80, 148);
+report(behind.walkTo(-99, 148) && !behind.walkTo(-106, 148), 'the west wall stands just beyond Back of Fac');
+
+const drain = new Player(-60, 100);
+report(drain.walkTo(-63.6, 100) && Math.abs(drain.pos.y - 0.2 * S) < 0.01, 'a player can step up onto the gutter');
+report(drain.walkTo(-68, 100) && drain.pos.y < 0.01, 'and step down on the other side');
 
 // The shops: into one on each side through its doorway, and along the walkway behind
 const shopper = new Player(-68, 123.7);

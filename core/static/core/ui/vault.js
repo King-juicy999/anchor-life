@@ -23,11 +23,12 @@ export function createVault(benches, free) {
       const along = (x - bench.x) * normal.z - (z - bench.z) * normal.x;
       if (Math.abs(across) > REACH || Math.abs(along) > HALF_SEAT || Math.abs(y - bench.y) > 0.8) continue;
       const side = Math.sign(across) || -1;
+      const ground = bench.y - (bench.lift || 0);
       const towards = -side * (ahead.x * normal.x + ahead.z * normal.z);
       if (towards < 0.6) continue;
       // Straight over the bench, keeping the place along it
       const end = LANDINGS.map(land => -(across + side * land))
-        .map(over => ({ x: x + normal.x * over, y: bench.y, z: z + normal.z * over }))
+        .map(over => ({ x: x + normal.x * over, y: ground, z: z + normal.z * over }))
         .find(free);
       if (!end) continue;
       return { bench, normal, side, from: { x, y, z }, end };

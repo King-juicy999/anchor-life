@@ -9,7 +9,7 @@ export function createSeating() {
     sit(next, player) {
       if (seat) return false;
       seat = next;
-      from = { x: player.position.x, z: player.position.z };
+      from = { x: player.position.x, y: player.position.y, z: player.position.z };
       time = 0;
       player.position.x = next.x;
       player.position.y = next.y;
@@ -21,6 +21,7 @@ export function createSeating() {
     stand(player) {
       if (!seat) return false;
       player.position.x = from.x;
+      player.position.y = from.y;
       player.position.z = from.z;
       seat = null;
       return true;

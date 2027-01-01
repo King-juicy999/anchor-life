@@ -3,6 +3,7 @@
 // Unscaled campus metres. The gate side wall is at +z, the west wall at x = -102.
 import { createPlants } from '../plants.js';
 import { buildShops } from './shops.js';
+import { buildGutter } from './gutter.js';
 
 export const BANKS = [
   { id: 'zenith', sign: 'ZENITH BANK', colour: '#b3202a', minX: -88, maxX: -78, atms: [-86.3, -83.3], vault: 3 },
@@ -13,7 +14,10 @@ export const GENERATOR = { minX: -101.5, maxX: -97 }; // in the corner against t
 export const BLUE_GATE = { x: -65.8, z: 161, width: 3.2, angle: -0.029 }; // flat on the main wall, never used
 export const DIVIDER = { x: -63.6, minZ: 144, maxZ: 161.7 };
 export const BROWN_GATE = { x: -43, minZ: 152, maxZ: 162.2, z: 157, width: 4 };
-export const TABLES = [[-80, 142], [-72, 142], [-76, 148]]; // left, right, front
+// Beside the side wall of the shops (z = 125) with a walkway between. Seen from the faculty side:
+// two at the back, one on each side, and one in front of them in the centre
+export const TABLES = [[-87, 141.4], [-87, 130.4], [-78, 135.9]]; // left, right, front
+const TABLE = { size: 4, bench: 4.4, depth: 0.85, gap: 0.5, top: 0.8, seat: 0.4 };
 export const BENCH = { x: -100.6, minZ: 128, maxZ: 138 };
 // Low enough to see over from the faculty balconies
 const WALL = { height: 3, thickness: 1, color: '#bfe3e6' };
@@ -28,6 +32,8 @@ export function buildBackYard(THREE, kit) {
   const box = (x, y, z, width, height, depth, color) =>
     kit.addBox(group, null, { x, y, z, width, height, depth, color, solid: false });
   const block = (x, z, width, depth, height) => colliders.push({ x, z, width, depth, height });
+
+  const surfaces = [buildGutter(THREE, group, box)];
 
   // ---- The two banks, built into the gate side wall ----
   const { minZ, maxZ, height } = BANK_Z;
@@ -128,17 +134,21 @@ export function buildBackYard(THREE, kit) {
 
   const plants = createPlants(THREE);
 
+  const { size, bench, depth: deep, gap: legroom, top, seat } = TABLE;
+  const lift = seat - SEAT; // the sitting pose is made for a bench SEAT high
+  const reach = size / 2 + legroom + deep / 2; // from the tree to the middle of a bench
   for (const [x, z] of TABLES) {
-    tiles(x, 0.62, z, 2, 2);
-    box(x, 0.2, z, 1.6, 0.4, 1.6, '#2b2d31');
-    block(x, z, 2, 2, 0.62);
-    plants.tree(group, { x, z, scale: 1.25, seed: Math.round(x * 13 + z), bare: true });
-    // Each bench faces the table and sits two people
+    tiles(x, top, z, size, size);
+    box(x, (top - 0.1) / 2, z, size - 0.4, top - 0.1, size - 0.4, '#2b2d31');
+    block(x, z, size, size, top);
+    plants.tree(group, { x, z, scale: 2, seed: Math.round(x * 13 + z), bare: true });
+    // Each bench faces the table and sits four people
     for (const [dx, dz, facing] of [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]]) {
-      const bx = x + dx * 1.75;
-      const bz = z + dz * 1.75;
-      tiles(bx, SEAT, bz, dz ? 2 : 0.5, dz ? 0.5 : 2);
-      for (const side of [-0.5, 0.5]) seats.push({ x: bx + Math.abs(dz) * side, y: 0, z: bz + Math.abs(dx) * side, facing });
+      const bx = x + dx * reach;
+      const bz = z + dz * reach;
+      tiles(bx, seat, bz, dz ? bench : deep, dz ? deep : bench);
+      box(bx, (seat - 0.1) / 2, bz, dz ? bench - 0.4 : deep - 0.2, seat - 0.1, dz ? deep - 0.2 : bench - 0.4, '#2b2d31');
+      for (const side of [-1.5, -0.5, 0.5, 1.5]) seats.push({ x: bx + Math.abs(dz) * side, y: lift, z: bz + Math.abs(dx) * side, facing, lift });
     }
   }
 
@@ -159,5 +169,5 @@ export function buildBackYard(THREE, kit) {
   group.add(shops.group);
   colliders.push(...shops.colliders);
 
-  return { group, colliders, seats, atms, doors, zones: shops.zones, landmarks: [{ name: 'Back of Fac', x: -76, z: 134 }] };
+  return { surfaces, group, colliders, seats, atms, doors, zones: shops.zones, landmarks: [{ name: 'Back of Fac', x: -76, z: 134 }] };
 }

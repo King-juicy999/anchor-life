@@ -238,3 +238,8 @@ Guard stopping and catching is off (`STOPPING` in ui/guards.js). The owner has n
 
 ## Back of Fac shops (30 Dec, branch d-stairs)
 Built from the owner's approved top view: world/areas/shops.js, one hollow single floor building 27.5 by 35 m (x -99 to -71.5, z 90 to 125). The owner had the front stretched to x -71.5 after seeing it in game. Front, from the bank end: bread, gadgets and repairs, snacks and pastries. Back: photography, photography, provisions, bookstore, bookstore. The west wall moved to x -102, with the generator and metal bench. The building must not reach halfway along Block C (z 88): another building goes there. No goods or sellers yet.
+
+## Back of Fac seating (30 Dec, branch yard-seating, from d-stairs)
+Owner approved top view: the three tree tables stand beside the shops side wall (z 125) with a walkway between, two along it and the third forward toward the banks. He wants them big but not gigantic. After his test: seen from the faculty side, two spots at the back (one each side) and one in front in the centre. Tables 6 m square and 1.2 m high, benches 6.6 m long and 0.6 m high (seats carry `lift`), four seats each. Waiting for his test. Frontend only.
+
+Gutter (31 Dec): owner approved the top view. world/areas/gutter.js, x -63.6 from D Block to the yard wall, 0.3 m high, flowing water under gapped slabs. Still to do: Back of Fac ground 0.3 m below the faculty side, yard wall to 6 m, character about 1.65 m (suggested, not yet confirmed).
