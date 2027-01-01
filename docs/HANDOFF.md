@@ -243,3 +243,5 @@ Built from the owner's approved top view: world/areas/shops.js, one hollow singl
 Owner approved top view: the three tree tables stand beside the shops side wall (z 125) with a walkway between, two along it and the third forward toward the banks. He wants them big but not gigantic. After his test: seen from the faculty side, two spots at the back (one each side) and one in front in the centre. Tables 6 m square and 1.2 m high, benches 6.6 m long and 0.6 m high (seats carry `lift`), four seats each. Waiting for his test. Frontend only.
 
 Gutter (31 Dec): owner approved the top view. world/areas/gutter.js, x -63.6 from D Block to the yard wall, 0.3 m high, flowing water under gapped slabs. Still to do: Back of Fac ground 0.3 m below the faculty side, yard wall to 6 m, character about 1.65 m (suggested, not yet confirmed).
+
+Sunken shops side (31 Dec): owner said everything from the shops side goes down a lot, not just a raised gutter. world/areas/sunken.js: x -102 to -64.3, z 71 to 161.7, 0.6 m below the campus, with a block step along the gutter. Wall height and character size still open.

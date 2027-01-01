@@ -1,6 +1,7 @@
 // Campus builder - data-driven from campusData.js
 import { createKit } from './kit.js';
 import { pavingMaterial } from './paving.js';
+import { cutGround } from './areas/sunken.js';
 import { createMirror } from './mirror.js';
 import { brighten } from './bloom.js';
 import { createShafts } from './shafts.js';
@@ -25,7 +26,7 @@ export function buildCampus(THREE, scene, { quality = 'high' } = {}) {
   const world = new THREE.Group();
   scene.add(world);
 
-  const groundGeo = new THREE.PlaneGeometry(CAMPUS_WIDTH, CAMPUS_WIDTH);
+  const groundGeo = cutGround(THREE, CAMPUS_WIDTH);
   const groundMat = pavingMaterial(THREE);
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;

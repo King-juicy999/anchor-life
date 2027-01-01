@@ -4,6 +4,8 @@
 import { createPlants } from '../plants.js';
 import { buildShops } from './shops.js';
 import { buildGutter } from './gutter.js';
+import { SUNK, buildSunken } from './sunken.js';
+import { pavingMaterial } from '../paving.js';
 
 export const BANKS = [
   { id: 'zenith', sign: 'ZENITH BANK', colour: '#b3202a', minX: -88, maxX: -78, atms: [-86.3, -83.3], vault: 3 },
@@ -32,8 +34,6 @@ export function buildBackYard(THREE, kit) {
   const box = (x, y, z, width, height, depth, color) =>
     kit.addBox(group, null, { x, y, z, width, height, depth, color, solid: false });
   const block = (x, z, width, depth, height) => colliders.push({ x, z, width, depth, height });
-
-  const surfaces = [buildGutter(THREE, group, box)];
 
   // ---- The two banks, built into the gate side wall ----
   const { minZ, maxZ, height } = BANK_Z;
@@ -165,9 +165,18 @@ export function buildBackYard(THREE, kit) {
   }
   box(x + 0.6, 3.05, middle, 2.6, 0.22, to - from + 0.6, '#8d96a3');
 
+  // Everything on the shops side stands on the lower ground
+  for (const thing of group.children) if (thing.position.x < SUNK.maxX + 0.2) thing.position.y += SUNK.y;
+  for (const seat of seats) seat.y += SUNK.y;
+
   const shops = buildShops(THREE, kit);
+  shops.group.position.y = SUNK.y;
   group.add(shops.group);
   colliders.push(...shops.colliders);
+  for (const zone of shops.zones) zone.ceilingY += SUNK.y;
+
+  // Built last, so the lowering above leaves them alone
+  const surfaces = [buildGutter(THREE, group, box), ...buildSunken(THREE, group, box, pavingMaterial(THREE))];
 
   return { surfaces, group, colliders, seats, atms, doors, zones: shops.zones, landmarks: [{ name: 'Back of Fac', x: -76, z: 134 }] };
 }

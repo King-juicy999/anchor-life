@@ -1,4 +1,4 @@
-// Walkable surfaces: floors, landings and stair ramps. The ground is height 0 everywhere else.
+// Walkable surfaces: floors, landings, stair ramps and sunken ground. The ground is height 0 everywhere else.
 // A surface is { minX, maxX, minZ, maxZ, y } for a flat floor, or a ramp with
 // { axis: 'x', x0, y0, x1, y1 } where the height changes in a straight line from x0 to x1.
 
@@ -15,12 +15,12 @@ export function surfaceHeightAt(s, x, z) {
 // The floor under a point for a player currently at height y. Surfaces that are higher than the
 // player can step up to (such as a floor above their head) are ignored.
 export function groundHeightAt(surfaces, x, z, y, stepUp) {
-  let best = 0;
+  let best = null;
   for (const s of surfaces || []) {
     const h = surfaceHeightAt(s, x, z);
-    if (h !== null && h <= y + stepUp && h > best) best = h;
+    if (h !== null && h <= y + stepUp && (best === null || h > best)) best = h;
   }
-  return best;
+  return best ?? 0;
 }
 
 // Which floor the player is on, with a dead zone so stairs do not flicker between floors
