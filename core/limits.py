@@ -27,17 +27,19 @@ def get_client_ip(request):
     """
     Get the client IP from an HTTP request or WebSocket scope.
 
-    When RENDER environment variable is set, reads CF-Connecting-IP header.
+    When RENDER environment variable or setting is set, reads CF-Connecting-IP header.
     Otherwise reads the remote address.
     Never reads X-Forwarded-For.
     """
-    if os.environ.get("RENDER"):
+    render_env = os.environ.get("RENDER")
+    render_setting = getattr(settings, "RENDER", False)
+    if render_env or render_setting:
         cf_ip = request.META.get("HTTP_CF_CONNECTING_IP")
         if cf_ip:
             return cf_ip
 
     if hasattr(request, "scope"):
-        client = request.scope.get("client")
+        client = request.scope.get("client") if isinstance(request.scope, dict) else getattr(request.scope, "client", None)
         if client:
             return client[0]
 

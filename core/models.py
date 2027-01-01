@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 PLAYER_BACKGROUNDS = [
     ('nepo_baby', 'Nepo Baby', 500, {'charisma': 3, 'luck': 5}),
@@ -188,3 +189,57 @@ class BankAccount(models.Model):
 
     def __str__(self):
         return f"BankAccount for {self.user.username}"
+
+
+class RateLimit(models.Model):
+    KEY_PREFIX_IP = 'ip:'
+    KEY_PREFIX_USER = 'user:'
+    KEY_PREFIX_EMAIL = 'email:'
+
+    key = models.CharField(max_length=255, unique=True)
+    count = models.PositiveIntegerField(default=0)
+    window_start = models.DateTimeField()
+    strikes = models.PositiveSmallIntegerField(default=0)
+    blocked_until = models.DateTimeField(null=True, blank=True)
+    last_hit = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['blocked_until']),
+            models.Index(fields=['last_hit']),
+        ]
+
+    def __str__(self):
+        return f"RateLimit({self.key})"
+
+    @property
+    def is_ip_key(self):
+        return self.key.startswith(self.KEY_PREFIX_IP)
+
+    @property
+    def is_user_key(self):
+        return self.key.startswith(self.KEY_PREFIX_USER)
+
+    @property
+    def is_email_key(self):
+        return self.key.startswith(self.KEY_PREFIX_EMAIL)
+
+    @property
+    def is_blocked(self):
+        if self.blocked_until:
+            return timezone.now() < self.blocked_until
+        return False
+
+    def get_block_duration(self, strike_number):
+        """Return block duration in seconds for a given strike number."""
+        durations = [3600, 7200, 14400, 28800, 57600, 86400]
+        if strike_number <= len(durations):
+            return durations[strike_number - 1]
+        return durations[-1]
+
+    def reset_if_clean(self):
+        """Reset strikes if 7 clean days have passed since last hit."""
+        from datetime import timedelta
+        if self.last_hit and timezone.now() - self.last_hit > timedelta(days=7):
+            self.strikes = 0
+            self.blocked_until = None
