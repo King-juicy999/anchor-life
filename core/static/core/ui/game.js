@@ -789,6 +789,11 @@ const setupInput = (canvas) => {
       }
     }
     if (EMOTES[e.code] && !e.repeat && !interactionUI?.isTyping()) playEmote(...EMOTES[e.code]);
+    const light = e.code === 'KeyF' && !e.repeat && !interactionUI?.isTyping() && nearSwitch();
+    if (light) {
+      setMessage(light.toggle() ? 'Lights on' : 'Lights off');
+      return;
+    }
     if (e.code === 'KeyF') {
       if (!e.repeat) {
         autoRun.stop();
@@ -881,6 +886,10 @@ const playAnimation = (name) => {
 };
 
 // A model with a run clip uses it, the old one walks faster
+// The walkway light switch within reach, if any
+const nearSwitch = () => player.position.y < 1 && campus.switches.find(s => Math.hypot(s.x - player.position.x, s.z - player.position.z) < 2);
+let atSwitch = null;
+
 // Guards open the doors in their way and shut them behind them
 const guardDoors = () => {
   if (!guards) return;
@@ -1120,6 +1129,9 @@ const animate = () => {
 
   guards?.update(player.position, player);
   guardDoors();
+  const light = nearSwitch() || null;
+  if (light && light !== atSwitch) setMessage('Press F for the light');
+  atSwitch = light;
   if (guards?.holding) {
     targetPath = [];
     playAnimation(guards.holding);

@@ -154,7 +154,10 @@ function loose(geometry, names) {
   return wide;
 }
 
-export function paint(body, look = {}) {
+// keep: many people wear this same outfit, so it is painted once and shared
+const shared = new Map();
+
+export function paint(body, look = {}, keep = false) {
   body.traverse(mesh => {
     if (!mesh.isSkinnedMesh || !mesh.material.name.endsWith('_body') || !mesh.material.map) return;
     if (!originals.has(mesh)) originals.set(mesh, { map: mesh.material.map, geometry: mesh.geometry, names: boneNames(mesh) });
@@ -163,10 +166,16 @@ export function paint(body, look = {}) {
     if (original.look === JSON.stringify(look)) return;
     original.look = JSON.stringify(look);
     const { map, geometry, names } = original;
-    if (mesh.material.map !== map) mesh.material.map.dispose();
+    if (mesh.material.map !== map && !mesh.material.map.userData.shared) mesh.material.map.dispose();
     if (mesh.geometry !== geometry) mesh.geometry.dispose();
     const dressed = look.shoeColour || (look.top && look.top !== 'own') || (look.bottom && look.bottom !== 'own');
-    mesh.material.map = dressed ? dress(mesh, map, names, look) : map;
+    const key = map.uuid + original.look;
+    const painted = !dressed ? map : (keep && shared.get(key)) || dress(mesh, map, names, look);
+    if (keep && dressed) {
+      painted.userData.shared = true;
+      shared.set(key, painted);
+    }
+    mesh.material.map = painted;
     mesh.geometry = look.bottom === 'baggy' || look.bottom === 'cargo' ? loose(geometry, names) : geometry;
     mesh.material.needsUpdate = true;
   });

@@ -34,7 +34,9 @@ const closedDoor = { x: door.x, z: door.z, width: DOOR_THICKNESS, depth: door.wi
 // campus.colliders are already in game units (scaled by WORLD_SCALE), CAMPUS_WIDTH is scaled too
 const groundColliders = collidersForLevel(campus.colliders, 0);
 const openObstacles = [...groundColliders, ...edges];
-const closedObstacles = [...groundColliders, closedDoor, ...edges];
+// Block A has a second way in from the walkway, shut here too so the front door is tested alone
+const walkwayShut = { x: -13.2 * WORLD_SCALE, z: 132.3 * WORLD_SCALE, width: 3.4 * WORLD_SCALE, depth: 0.6 * WORLD_SCALE, height: 6 };
+const closedObstacles = [...groundColliders, closedDoor, walkwayShut, ...edges];
 
 // Flood fill over the same walkable grid the game uses, so thin walls count as walls
 const reaches = (from, to, obstacles) => {
@@ -79,7 +81,7 @@ for (const [name, spot] of Object.entries(spots)) {
 }
 report(LAW_ROOMS.length === 8, 'The ground floor has eight offices');
 report(isBlocked(new THREE.Vector3(37.5, 0, 199), openObstacles), 'The east wall beside the door is solid');
-report(isBlocked(new THREE.Vector3(-13.5 * WORLD_SCALE, 0, 135 * WORLD_SCALE), openObstacles), 'The wall between two rooms is solid');
+report(isBlocked(new THREE.Vector3(LAW_ROOMS[0].x2 * WORLD_SCALE, 0, 135 * WORLD_SCALE), openObstacles), 'The wall between two rooms is solid');
 report(!isBlocked(new THREE.Vector3(-13 * WORLD_SCALE, 0, 142 * WORLD_SCALE), openObstacles), 'The corridor is open');
 
 // Block D: the same building, moved. Its rooms can be reached from the path outside
@@ -90,13 +92,16 @@ report(reaches(inD(30, 142), inD(-13, 142), openObstacles), 'The Block D corrido
 // D Block 1: the printing office between Blocks D and E
 const d1 = campus.doors.find(d => d.id === 'd1_door');
 report(!!d1, 'D Block 1 has its own door');
-const d1Closed = [...openObstacles, { x: d1.x, z: d1.z, width: DOOR_THICKNESS, depth: d1.width, height: d1.height }];
+const walkDoors = campus.doors.filter(d => String(d.id).startsWith('walk_')).map(d => d.id);
+report(walkDoors.join() === 'walk_51_door,walk_78_door,walk_105_door,walk_132_door', 'The walkway has one door at the front of each block');
+const d1Closed = [...openObstacles, { x: d1.x, z: d1.z, width: DOOR_THICKNESS, depth: d1.width, height: d1.height },
+  { x: -13.2 * WORLD_SCALE, z: 51.2 * WORLD_SCALE, width: 3.4 * WORLD_SCALE, depth: 0.6 * WORLD_SCALE, height: 6 }]; // and the walkway behind it
 const porch = [-2 * WORLD_SCALE, 46.6 * WORLD_SCALE];
 const spotIn = (x, z) => [x * WORLD_SCALE, z * WORLD_SCALE];
 const officeSeats = campus.seats.filter(s => s.x < -6 * WORLD_SCALE && s.x > -15 * WORLD_SCALE && s.z > 39 * WORLD_SCALE && s.z < 51 * WORLD_SCALE);
 report(reaches(porch, spotIn(-10.4, 48), openObstacles), 'The printing office can be entered');
 report(reaches(porch, spotIn(-12.2, 46.5), openObstacles), 'The foot of the stairs can be reached');
-report(isBlocked(new THREE.Vector3(-13.8 * WORLD_SCALE, 0, 43 * WORLD_SCALE), openObstacles), 'The second flight is closed off');
+report(campus.walkSurfaces.some(s => s.axis === 'z' && s.minX < -13 * WORLD_SCALE && Math.abs(s.y1 - 4.5 * WORLD_SCALE) < 0.01), 'The second flight climbs to the first floor');
 report(!reaches(porch, spotIn(-10.4, 48), d1Closed), 'D Block 1 is shut with its door closed');
 report(officeSeats.length === 2 && officeSeats.every(s => s.x > -9 * WORLD_SCALE), 'Two attendants sit behind the bench at the window');
 

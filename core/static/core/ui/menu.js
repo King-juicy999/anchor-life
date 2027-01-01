@@ -213,7 +213,7 @@ export function createMenu({ player, characters, onStart, open }) {
 
   try {
     const spot = JSON.parse(read('spot'));
-    if (spot) player.position.set(Math.max(spot[0], -137), 0, spot[1]);
+    if (spot) player.position.set(Math.max(spot[0], -150), 0, spot[1]);
   } catch { }
   setInterval(() => {
     if (started && player.position.y < 0.1) write('spot', JSON.stringify([player.position.x, player.position.z]));

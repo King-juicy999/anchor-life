@@ -25,7 +25,7 @@ export function buildLawBlock(THREE, kit, data, { dx = 0, dz = 0, sign, lobby, r
         seeThrough: true
     });
 
-    const interior = buildLawInterior(THREE, kit, roomNames);
+    const interior = buildLawInterior(THREE, kit, roomNames, dx);
     group.add(interior.group);
     const colliders = [...interior.colliders];
     const balconies = [BACK_BALCONY, FRONT_BALCONY]

@@ -26,19 +26,24 @@ export function buildDConnector(THREE, kit, data) {
   // y is the underside, so things can be stacked by their heights
   const box = (x, y, z, width, height, depth, color) =>
     kit.addBox(group, null, { x, y: y + height / 2, z, width, height, depth, color, solid: false });
-  const block = (x, z, width, depth, height) => colliders.push({ x, z, width, depth, height, level: 0 });
+  const block = (x, z, width, depth, height, level = 0) => colliders.push({ x, z, width, depth, height, level });
   const wall = (x, z, width, depth, color = style.wall) => {
     box(x, 0, z, width, floorHeight, depth, color);
     block(x, z, width, depth, floorHeight);
   };
+  // Side and back walls run up past the first floor
+  const tallWall = (x, z, width, depth) => {
+    box(x, 0, z, width, floorHeight * 2, depth, style.wall);
+    block(x, z, width, depth, floorHeight * 2, 'all');
+  };
 
-  // ---- Upper floors, the same outside as before, standing on the open ground floor ----
+  // ---- Upper floors, the same outside as before, standing on the two open floors ----
   const upper = new THREE.Group();
-  upper.position.y = floorHeight;
+  upper.position.y = floorHeight * 2;
   group.add(upper);
   kit.addBuilding(upper, [], {
     points: [[minX, minZ], [maxX, minZ], [maxX, maxZ], [minX, maxZ], [minX, minZ]],
-    holes: [], floors: style.floors - 1, floorHeight, wall: style.wall, roof: style.roof
+    holes: [], floors: style.floors - 2, floorHeight, wall: style.wall, roof: style.roof
   });
 
   // ---- Floor, ceiling and walls ----
@@ -47,10 +52,10 @@ export function buildDConnector(THREE, kit, data) {
   const midX = (minX + maxX) / 2;
   const midZ = (minZ + maxZ) / 2;
   box(midX, 0, midZ, depth, 0.06, width, '#d9d3c4').userData.mirror = true;
-  box(midX, floorHeight - 0.1, midZ, depth, 0.1, width, '#f7f5ee');
-  wall(midX, minZ + WALL / 2, depth, WALL);
-  wall(midX, maxZ - WALL / 2, depth, WALL);
-  wall(minX + WALL / 2, midZ, WALL, width);
+  box(midX, floorHeight * 2 - 0.1, midZ, depth, 0.1, width, '#f7f5ee');
+  tallWall(midX, minZ + WALL / 2, depth, WALL);
+  tallWall(midX, maxZ - WALL / 2, depth, WALL);
+  tallWall(minX + WALL / 2, midZ, WALL, width);
 
   // Front: one window on the right, then the door. The rest is solid wall
   const front = maxX - WALL / 2;
@@ -78,7 +83,7 @@ export function buildDConnector(THREE, kit, data) {
   });
   kit.addSign(group, { text: 'D BLOCK 1  PRINTING', x: maxX + 0.1, y: floorHeight + 0.2, z: DOOR.z, faces: '+x', width: 5.6 });
 
-  // ---- Stairs against the back wall. The first flight climbs to the half landing ----
+  // ---- Stairs against the back wall, up to the half landing and back to the first floor ----
   const stone = '#c9c0a8';
   const half = floorHeight / 2;
   const rise = half / STAIR.steps;
@@ -103,10 +108,32 @@ export function buildDConnector(THREE, kit, data) {
     { minX: middle, maxX: outer, minZ: head, maxZ: foot, axis: 'z', x0: foot, y0: 0, x1: head, y1: half },
     { minX: inner, maxX: outer, minZ: minZ + WALL, maxZ: head, y: half }
   );
-  // The open side is fenced, and the second flight is closed until there is a floor above to reach
+  // The open side is fenced, and the two flights are kept apart
   block(outer - 0.05, (minZ + foot) / 2, 0.1, foot - minZ, floorHeight);
-  block(middle, (head + foot) / 2, 0.1, foot - head, floorHeight);
-  block((inner + middle) / 2, (head + foot) / 2, STAIR.width, foot - head, floorHeight);
+  block(middle, (head + foot) / 2, 0.1, foot - head, floorHeight, 0);
+  surfaces.push({ minX: inner, maxX: middle, minZ: head, maxZ: foot, axis: 'z', x0: head, y0: half, x1: foot, y1: floorHeight });
+
+  // ---- First floor, open above the second flight ----
+  const floor = (x0, x1, z0, z1) => {
+    box((x0 + x1) / 2, floorHeight - 0.1, (z0 + z1) / 2, x1 - x0, 0.1, z1 - z0, '#d9d3c4');
+    surfaces.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, y: floorHeight });
+  };
+  floor(middle, maxX, minZ, maxZ);
+  floor(minX, middle, minZ, head);
+  floor(minX, middle, foot, maxZ);
+  block(middle, (head + foot) / 2, 0.1, foot - head, floorHeight * 2, 1);
+  block((inner + middle) / 2, head, STAIR.width, 0.1, floorHeight * 2, 1);
+  addRail(THREE, kit, group, point(middle, floorHeight, head), point(middle, floorHeight, foot));
+  addRail(THREE, kit, group, point(inner, floorHeight, head), point(middle, floorHeight, head));
+  // Front wall upstairs, with a window over the one below
+  const face = maxX - WALL / 2;
+  for (const [y, height, z, long] of [
+    [floorHeight, WINDOW.sill, midZ, width],
+    [floorHeight + WINDOW.top, floorHeight - WINDOW.top, midZ, width],
+    [floorHeight + WINDOW.sill, WINDOW.top - WINDOW.sill, (minZ + WINDOW.z - WINDOW.width / 2) / 2, WINDOW.z - WINDOW.width / 2 - minZ],
+    [floorHeight + WINDOW.sill, WINDOW.top - WINDOW.sill, (maxZ + WINDOW.z + WINDOW.width / 2) / 2, maxZ - WINDOW.z - WINDOW.width / 2]
+  ]) box(face, y, z, WALL, height, long, style.wall);
+  block(face, midZ, WALL, width, floorHeight * 2, 1);
 
   // ---- Furniture, all on the right as you walk in ----
   // A table with legs at its corners
@@ -226,7 +253,7 @@ export function buildDConnector(THREE, kit, data) {
 
   return {
     group, colliders, seats, surfaces, doors: [door],
-    zones: [{ level: 0, bounds: D_ONE, ceilingY: floorHeight - 0.1 }],
+    zones: [{ level: 0, bounds: D_ONE, ceilingY: floorHeight * 2 - 0.1 }, { level: 1, bounds: D_ONE, ceilingY: floorHeight * 2 - 0.1 }],
     landmarks: [{ name: 'D Block 1 Printing', x: maxX + 3, z: DOOR.z }]
   };
 }
