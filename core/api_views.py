@@ -12,6 +12,7 @@ from .serializers import (
     PlayerSerializer, PlayerCreateSerializer, PlayerStateSerializer, PlayerSaveSerializer,
     RegisterSerializer, WalletSerializer
 )
+from .limits import check_rate_limit, get_client_ip
 from decimal import Decimal
 
 
@@ -21,6 +22,48 @@ class RegisterThrottle(AnonRateThrottle):
 
 class LoginThrottle(AnonRateThrottle):
     scope = 'login'
+
+
+class UserRateThrottle(AnonRateThrottle):
+    """
+    Rate throttle for authenticated users.
+    Uses the user's ID as the key, limited to 120 per minute.
+    """
+    scope = 'user'
+
+
+def apply_rate_limit(view_func):
+    """
+    Decorator that applies 120 per user per minute rate limiting
+    using core/limits.py check_rate_limit function.
+    """
+
+    def _wrapped_view(request, *args, **kwargs):
+        # If user is not authenticated, skip rate limiting
+        if not request.user or not request.user.is_authenticated:
+            return view_func(request, *args, **kwargs)
+
+        # Get the user ID for the rate limit key
+        user_id = str(request.user.id)
+
+        # Check rate limit - 120 per minute
+        allowed, remaining, retry_after = check_rate_limit(
+            key=user_id,
+            limit=120,
+            window_seconds=60
+        )
+
+        if not allowed:
+            from rest_framework.response import Response
+            return Response(
+                {'error': 'Rate limit exceeded. Maximum 120 requests per minute.'},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+                headers={'Retry-After': str(retry_after) if retry_after else ''}
+            )
+
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped_view
 
 
 @api_view(['POST'])
@@ -61,8 +104,24 @@ def login(request):
         return Response({'error': 'Invalid credentials'}, status=status.HTTP_401_UNAUTHORIZED)
 
 
+@api_view(['GET'])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([LoginThrottle])
+def verify(request):
+    user = request.user if request.user.is_authenticated else None
+    if user:
+        from .serializers import WalletSerializer
+        wallet = WalletSerializer(user.wallet).data
+        return Response({
+            'username': user.username,
+            'wallet': wallet
+        }, status=status.HTTP_200_OK)
+    return Response({}, status=status.HTTP_200_OK)
+
+
 @api_view(['POST'])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([LoginThrottle])
 def logout(request):
     token = Token.objects.filter(key=request.auth).delete()
     return Response(status=status.HTTP_200_OK)
@@ -70,6 +129,8 @@ def logout(request):
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
+@throttle_classes([UserRateThrottle])
+@apply_rate_limit
 def wallet_detail(request):
     wallet = request.user.wallet
     serializer = WalletSerializer(wallet)
@@ -78,6 +139,8 @@ def wallet_detail(request):
 
 @api_view(['POST'])
 @permission_classes([permissions.IsAdminUser])
+@throttle_classes([UserRateThrottle])
+@apply_rate_limit
 def create_player(request):
     serializer = PlayerCreateSerializer(data=request.data)
     if serializer.is_valid():
@@ -89,6 +152,8 @@ def create_player(request):
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAdminUser])
+@throttle_classes([UserRateThrottle])
+@apply_rate_limit
 def load_player(request, player_id):
     player = get_object_or_404(Player, pk=player_id)
     serializer = PlayerStateSerializer(player)
@@ -97,6 +162,8 @@ def load_player(request, player_id):
 
 @api_view(['PUT'])
 @permission_classes([permissions.IsAdminUser])
+@throttle_classes([UserRateThrottle])
+@apply_rate_limit
 def save_player(request, player_id):
     player = get_object_or_404(Player, pk=player_id)
     serializer = PlayerSaveSerializer(player, data=request.data, partial=True)
@@ -109,6 +176,8 @@ def save_player(request, player_id):
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAdminUser])
+@throttle_classes([UserRateThrottle])
+@apply_rate_limit
 def list_players(request):
     players = Player.objects.all()
     serializer = PlayerSerializer(players, many=True)
