@@ -14,6 +14,8 @@ from pathlib import Path
 import mimetypes
 import os
 
+import dj_database_url
+
 mimetypes.add_type("application/javascript", ".js", True)
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -36,13 +38,21 @@ ALLOWED_HOSTS = [
     "ontario-looksmart-utilities-educators.trycloudflare.com",
 ]
 
+if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
+    ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
+
 CSRF_TRUSTED_ORIGINS = [
     "https://ontario-looksmart-utilities-educators.trycloudflare.com",
 ]
 
-# Websites allowed to open a multiplayer connection
-ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS', '*').split(',')
+ALLOWED_ORIGINS = []
+if os.environ.get('ALLOWED_ORIGINS') not in (None, '', '*'):
+    ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS').split(',')
+else:
+    ALLOWED_ORIGINS = ['*']
 
+CORS_ALLOW_ALL_ORIGINS = ALLOWED_ORIGINS == ['*']
+CORS_ALLOWED_ORIGINS = [] if CORS_ALLOW_ALL_ORIGINS else ALLOWED_ORIGINS
 
 # Set this on the server only. With no key, nobody can be an admin.
 ADMIN_KEY = os.environ.get('ADMIN_KEY', '')
@@ -60,11 +70,16 @@ INSTALLED_APPS = [
     'channels',
     'django.contrib.staticfiles',
     'rest_framework',
+    'rest_framework.authtoken',
+    'corsheaders',
     'core',
 ]
 
+CORS_URLS_REGEX = r'^/api/.*$'
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -97,11 +112,9 @@ WSGI_APPLICATION = 'game.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
+default_db = os.environ.get('DATABASE_URL', f'sqlite:///{BASE_DIR / "db.sqlite3"}')
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    'default': dj_database_url.config(default=default_db, conn_max_age=0)
 }
 
 
@@ -145,6 +158,16 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.TokenAuthentication',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'register': '5/hour',
+        'login': '10/minute',
+    },
+}
 
 # Channels configuration
 CHANNEL_LAYERS = {

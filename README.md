@@ -2,6 +2,16 @@
 
 A Three.js campus navigation game with interactive elements including doors, item pickups, and an inventory system.
 
+## Environment Variables
+
+The following environment variables configure the backend:
+
+- `SECRET_KEY` - Django secret key for cryptographic signing
+- `DEBUG` - Set to `0` to disable debug mode in production
+- `DATABASE_URL` - Postgres connection URL (optional, defaults to SQLite)
+- `RENDER_EXTERNAL_HOSTNAME` - Render.com hostname for allowed hosts
+- `ALLOWED_ORIGINS` - Comma-separated list of allowed CORS origins
+
 ## Architecture
 
 ### Core Systems

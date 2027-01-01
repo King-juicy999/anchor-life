@@ -5,8 +5,10 @@ import math
 import re
 from uuid import uuid4
 
+from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.conf import settings
+from rest_framework.authtoken.models import Token
 
 from . import bank, match
 
@@ -25,6 +27,7 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
         # The server picks the id, so nobody can pretend to be another player
         self.pid = uuid4().hex[:8]
         self.admin, self.tries = False, 0
+        self.user = None
         await self.accept()
         if len(players) >= MAX_PLAYERS:
             await self.close(code=4000)
@@ -78,9 +81,14 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             p = data.get('p')
             if isinstance(p, list) and len(p) == 3 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in p):
                 await self.share({'type': 'ball', 'p': p, 'held': bool(data.get('held'))})
+        elif kind == 'auth':
+            self.user = await database_sync_to_async(account_for)(str(data.get('token', '')))
         elif kind == 'bank':
-            device = seats[self.pid][1] or self.pid
-            await self.send_json({'type': 'bank', **bank.atm(device, players[self.pid]['name'], data)})
+            if self.user:
+                answer = await database_sync_to_async(bank.atm)(self.user, data)
+            else:
+                answer = {'ok': False, 'signin': True, 'text': 'Sign in to use the bank'}
+            await self.send_json({'type': 'bank', **answer})
         elif kind == 'admin':
             await self.login(str(data.get('key', '')))
         elif kind in ('kick', 'ban', 'unban') and self.admin:
@@ -135,6 +143,11 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
     async def relay(self, event):
         if event['echo'] or event['message']['id'] != self.pid:
             await self.send_json(event['message'])
+
+
+def account_for(token):
+    found = Token.objects.select_related('user').filter(key=token, user__is_active=True).first()
+    return found.user if found else None
 
 
 def position(data):

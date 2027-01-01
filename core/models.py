@@ -125,3 +125,66 @@ def grant_starter_items_to_player(player):
         item=water_bottle,
         defaults={'quantity': 2}
     )
+
+
+class Wallet(models.Model):
+    user = models.OneToOneField('auth.User', on_delete=models.CASCADE, related_name='wallet')
+    free_balance = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    earned_balance = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    bought_balance = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(free_balance__gte=0), name='wallet_free_non_negative'),
+            models.CheckConstraint(condition=models.Q(earned_balance__gte=0), name='wallet_earned_non_negative'),
+            models.CheckConstraint(condition=models.Q(bought_balance__gte=0), name='wallet_bought_non_negative'),
+        ]
+
+    def __str__(self):
+        return f"Wallet for {self.user.username}"
+
+    def total_balance(self):
+        return self.free_balance + self.earned_balance + self.bought_balance
+
+
+class Transaction(models.Model):
+    WALLET_TRANSACTION = 'wallet'
+    COIN_TYPES = [
+        ('free', 'Free'),
+        ('earned', 'Earned'),
+        ('bought', 'Bought'),
+        ('transfer_out', 'Transfer Out'),
+    ]
+
+    wallet = models.ForeignKey(Wallet, on_delete=models.CASCADE, related_name='transactions')
+    coin_type = models.CharField(max_length=20, choices=COIN_TYPES)
+    reference = models.CharField(max_length=100, null=True, blank=True)
+    amount = models.DecimalField(max_digits=15, decimal_places=2)
+    debit = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    credit = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['reference', 'wallet', 'coin_type'],
+                condition=models.Q(reference__isnull=False),
+                name='unique_transaction_reference',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.coin_type}: {self.amount} ({self.wallet.user.username})"
+
+
+class BankAccount(models.Model):
+    user = models.OneToOneField('auth.User', on_delete=models.CASCADE, related_name='bank_account')
+    pin = models.CharField(max_length=128, blank=True)
+    cash = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    wrong = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+    day = models.DateField(null=True, blank=True)
+    drawn = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+
+    def __str__(self):
+        return f"BankAccount for {self.user.username}"

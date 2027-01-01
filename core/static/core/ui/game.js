@@ -633,49 +633,7 @@ const init = async () => {
   animate();
 };
 
-const loadPlayerData = async () => {
-  const start = performance.now();
-  try {
-    const response = await fetch((window.ANCHOR_API_BASE || '') + '/api/players/list/', {
-      credentials: 'same-origin'
-    });
-
-    if (response.ok) {
-      const players = await response.json();
-      if (players.length > 0) {
-        const loadResponse = await fetch((window.ANCHOR_API_BASE || '') + `/api/players/${players[0].id}/`, {
-          credentials: 'same-origin'
-        });
-        if (loadResponse.ok) {
-          const data = await loadResponse.json();
-          const elapsed = (performance.now() - start) / 1000;
-          if (elapsed > 5) {
-            window.startupLog(`Player data fetch took ${elapsed.toFixed(1)}s - slow`);
-          }
-          const offlineIndicator = document.getElementById('offline-indicator');
-          if (offlineIndicator) offlineIndicator.style.display = 'none';
-          return data;
-        }
-      }
-    }
-  } catch (e) {
-    console.warn('Could not load player data');
-  }
-
-  let offlineIndicator = document.getElementById('offline-indicator');
-  if (!offlineIndicator) {
-    offlineIndicator = document.createElement('div');
-    offlineIndicator.id = 'offline-indicator';
-    offlineIndicator.style.cssText = 'color: #f8d24e; font-size: 12px; margin-top: 4px;';
-    offlineIndicator.textContent = 'Offline mode';
-    const hud = document.getElementById('hud');
-    if (hud) hud.appendChild(offlineIndicator);
-  } else {
-    offlineIndicator.style.display = 'block';
-  }
-
-  return { id: 0, name: 'Player', money: 0 };
-};
+const loadPlayerData = async () => ({ id: 0, name: 'Player', money: 0 });
 
 const loadPlayerModel = async () => {
   const standIn = { scene: null, animations: [] };
