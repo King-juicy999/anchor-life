@@ -14,7 +14,7 @@ from django.core.cache import cache
 from rest_framework.authtoken.models import Token
 
 from . import bank, match, security
-from .limits import check_rate_limit
+from .limits import check_rate_limit, check_bank_lookup_limits
 
 check_rate_limit_async = database_sync_to_async(check_rate_limit)
 
@@ -65,11 +65,6 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
 
         kind = data.get('type')
         if kind == 'join' and self.pid not in players:
-            # Enforce join fail rate limit if no user yet
-            if not self.user:
-                allowed, _, _ = await check_rate_limit_async(f'join_fail:{self.ip}', 20, 60)
-                if not allowed: return
-
             device = str(data.get('device', ''))[:40]
             if device in banned:
                 return await self.removed({'banned': True})
@@ -111,8 +106,8 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
                 user_connections[self.user.id] = self.pid
         elif kind == 'bank':
             if self.user:
-                allowed, _, _ = await check_rate_limit_async(f'bank:{self.user.id}', 20, 60)
-                if not allowed: return await self.send_json({'type': 'bank', 'ok': False, 'text': 'Too many requests'})
+                allowed, _, _ = await database_sync_to_async(check_bank_lookup_limits)(self.user.id)
+                if not allowed: return await self.send_json({'type': 'bank', 'ok': False, 'text': 'Too many lookups'})
                 answer = await database_sync_to_async(bank.atm)(self.user, data)
             else:
                 answer = {'ok': False, 'signin': True, 'text': 'Sign in to use the bank'}
@@ -132,7 +127,7 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             await self.share({'type': 'move', **position(data)})
         elif kind == 'chat' and (text := str(data.get('text', '')).strip()[:200]):
             if self.user:
-                allowed, _, _ = await check_rate_limit_async(f'chat:{self.user.id}', 5, 10)
+                allowed, _, _ = await check_rate_limit_async(f'user:chat:{self.user.id}', 5, 10)
                 if not allowed: return
             await self.share({'type': 'chat', 'name': players[self.pid]['name'], 'text': text}, echo=True)
 

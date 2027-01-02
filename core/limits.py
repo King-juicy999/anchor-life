@@ -19,8 +19,10 @@ ALERT_WINDOW = 3600
 BLOCK_DURATIONS = [3600, 7200, 14400, 28800, 57600, 86400]
 IDLE_CLEANUP_DAYS = 7
 CLEANUP_DAYS = 7
+CLEANUP_INTERVAL = 3600
 
 _blocked_cache = {}
+_cleanup_last_run = None
 
 
 def get_client_ip(request):
@@ -60,9 +62,14 @@ def _get_block_duration(strikes):
     return BLOCK_DURATIONS[-1]
 
 
-def _cleanup_idle_rows():
-    """Remove rows idle for 7 days without a cron job."""
-    cutoff = timezone.now() - timedelta(days=CLEANUP_DAYS)
+def _maybe_cleanup_idle_rows():
+    """Remove rows idle for 7 days, but run at most once per hour."""
+    global _cleanup_last_run
+    now = timezone.now()
+    if _cleanup_last_run and (now - _cleanup_last_run).total_seconds() < CLEANUP_INTERVAL:
+        return
+    _cleanup_last_run = now
+    cutoff = now - timedelta(days=CLEANUP_DAYS)
     RateLimit.objects.filter(last_hit__lt=cutoff).delete()
 
 
@@ -95,8 +102,13 @@ def check_rate_limit(key, limit, window_seconds, strike_threshold=5):
     IP and user keys: blocked for 1, 2, 4, 8, 16, then 24 hours on repeated strikes,
     reset after 7 clean days. Email keys only wait for their window to end.
     A block covers only that action. Blocked keys kept in memory to avoid queries.
+
+    Key format: ip:<action>:<identifier>, user:<action>:<identifier>, email:<action>:<identifier>
     """
-    _cleanup_idle_rows()
+    if not (key.startswith('ip:') or key.startswith('user:') or key.startswith('email:')):
+        raise ValueError('Key must start with ip:, user:, or email:')
+
+    _maybe_cleanup_idle_rows()
 
     memory_retry = _check_memory_block(key)
     if memory_retry is not None:
@@ -193,8 +205,8 @@ def check_send_code_limits(email, ip):
     """
     now = timezone.now()
 
-    email_hour_key = f'email:{email}:hour'
-    ip_hour_key = f'ip:{ip}:hour'
+    email_hour_key = f'email:send:{email}'
+    ip_hour_key = f'ip:send:{ip}'
     overall_hour_key = 'send-code:overall:hour'
     overall_day_key = 'send-code:overall:day'
     resend_key = f'email:resend:{email}'
@@ -240,7 +252,7 @@ def check_verify_code_limits(email):
 
     Returns (allowed: bool, retry_after: int | None, reason: str | None).
     """
-    email_hour_key = f'email:{email}:hour'
+    email_hour_key = f'email:verify:{email}'
 
     allowed, remaining, retry_after = check_rate_limit(email_hour_key, 10, 3600)
     if not allowed:
@@ -260,10 +272,10 @@ def check_failed_signin_limits(email, ip):
 
     Returns (allowed: bool, retry_after: int | None, reason: str | None).
     """
-    email_15m_key = f'email:{email}:15m'
-    ip_15m_key = f'ip:{ip}:15m'
-    email_hour_key = f'email:{email}:hour'
-    ip_hour_key = f'ip:{ip}:hour'
+    email_15m_key = f'email:signin:{email}'
+    ip_15m_key = f'ip:signin:{ip}'
+    email_hour_key = f'email:signin:{email}:hour'
+    ip_hour_key = f'ip:signin:{ip}:hour'
 
     allowed, remaining, retry_after = check_rate_limit(email_15m_key, 5, 900, strike_threshold=3)
     if not allowed:
@@ -293,11 +305,35 @@ def check_admin_login_limits(ip):
 
     Returns (allowed: bool, retry_after: int | None, reason: str | None).
     """
-    ip_15m_key = f'ip:{ip}:15m'
+    ip_15m_key = f'ip:admin:{ip}'
 
     allowed, remaining, retry_after = check_rate_limit(ip_15m_key, 5, 900, strike_threshold=3)
     if not allowed:
         return False, retry_after or 900, 'Too many admin login attempts. Try again later.'
+
+    return True, None, None
+
+
+def check_bank_lookup_limits(user_id):
+    """
+    Check rate limits for bank account lookups.
+
+    Limits:
+    - 5 per user per minute
+    - 30 per user per day
+
+    Returns (allowed: bool, retry_after: int | None, reason: str | None).
+    """
+    minute_key = f'user:lookup:{user_id}:minute'
+    day_key = f'user:lookup:{user_id}:day'
+
+    allowed, remaining, retry_after = check_rate_limit(minute_key, 5, 60)
+    if not allowed:
+        return False, retry_after or 60, 'Too many lookups. Try again later.'
+
+    allowed, remaining, retry_after = check_rate_limit(day_key, 30, 86400)
+    if not allowed:
+        return False, retry_after or 86400, 'Daily lookup limit reached. Try again tomorrow.'
 
     return True, None, None
 

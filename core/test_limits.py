@@ -15,8 +15,11 @@ from .limits import (
     check_verify_code_limits,
     check_failed_signin_limits,
     check_admin_login_limits,
+    check_bank_lookup_limits,
     rate_limit_response,
     _blocked_cache,
+    _maybe_cleanup_idle_rows,
+    _cleanup_idle_rows,
 )
 from .mail import send_alert_email
 from django.http import HttpRequest
@@ -29,21 +32,21 @@ class RateLimitTests(TestCase):
         _blocked_cache.clear()
 
     def test_first_hit_allowed(self):
-        allowed, remaining, retry_after = check_rate_limit('test-key', 5, 60)
+        allowed, remaining, retry_after = check_rate_limit('ip:test:test-key', 5, 60)
         self.assertTrue(allowed)
         self.assertEqual(remaining, 4)
         self.assertIsNone(retry_after)
 
     def test_hits_within_limit(self):
         for i in range(5):
-            allowed, remaining, _ = check_rate_limit('test-key-2', 5, 60)
+            allowed, remaining, _ = check_rate_limit('ip:test:test-key-2', 5, 60)
             self.assertTrue(allowed)
             self.assertEqual(remaining, 4 - i)
 
     def test_hit_exceeds_limit(self):
         for _ in range(5):
-            check_rate_limit('test-key-3', 5, 60)
-        allowed, remaining, retry_after = check_rate_limit('test-key-3', 5, 60)
+            check_rate_limit('ip:test:test-key-3', 5, 60)
+        allowed, remaining, retry_after = check_rate_limit('ip:test:test-key-3', 5, 60)
         self.assertFalse(allowed)
         self.assertEqual(remaining, 0)
         self.assertIsNone(retry_after)
@@ -54,26 +57,26 @@ class RateLimitTests(TestCase):
             base = datetime(2024, 1, 1, 12, 0, 0, tzinfo=dt_timezone.utc)
             mock_now.return_value = base
             for _ in range(5):
-                check_rate_limit('test-key-4', 5, 60)
+                check_rate_limit('ip:test:test-key-4', 5, 60)
 
             mock_now.return_value = base + timezone.timedelta(seconds=61)
-            allowed, remaining, _ = check_rate_limit('test-key-4', 5, 60)
+            allowed, remaining, _ = check_rate_limit('ip:test:test-key-4', 5, 60)
             self.assertTrue(allowed)
             self.assertEqual(remaining, 4)
 
     def test_strikes_accumulate(self):
         for _ in range(5):
-            check_rate_limit('test-key-5', 5, 60)
+            check_rate_limit('ip:test:test-key-5', 5, 60)
 
         for _ in range(5):
-            allowed, _, _ = check_rate_limit('test-key-5', 5, 60)
+            allowed, _, _ = check_rate_limit('ip:test:test-key-5', 5, 60)
             self.assertFalse(allowed)
 
-        rl = RateLimit.objects.get(key='test-key-5')
+        rl = RateLimit.objects.get(key='ip:test:test-key-5')
         self.assertEqual(rl.strikes, 5)
 
     def test_block_after_strike_threshold(self):
-        key = 'ip:10.0.0.6'
+        key = 'ip:test:10.0.0.6'
         for _ in range(5):
             check_rate_limit(key, 5, 60)
 
@@ -89,27 +92,27 @@ class RateLimitTests(TestCase):
 
     def test_blocked_until_expires(self):
         for _ in range(5):
-            check_rate_limit('test-key-7', 5, 60)
+            check_rate_limit('ip:test:test-key-7', 5, 60)
 
         for _ in range(5):
-            check_rate_limit('test-key-7', 5, 60)
+            check_rate_limit('ip:test:test-key-7', 5, 60)
 
         base = timezone.now()
         with patch('django.utils.timezone.now') as mock_now:
             mock_now.return_value = base + timezone.timedelta(seconds=3601)
-            allowed, remaining, _ = check_rate_limit('test-key-7', 5, 60)
+            allowed, remaining, _ = check_rate_limit('ip:test:test-key-7', 5, 60)
             self.assertTrue(allowed)
             self.assertEqual(remaining, 4)
 
     def test_different_keys_independent(self):
         for _ in range(5):
-            check_rate_limit('key-a', 5, 60)
-        allowed, remaining, _ = check_rate_limit('key-b', 5, 60)
+            check_rate_limit('ip:test:key-a', 5, 60)
+        allowed, remaining, _ = check_rate_limit('ip:test:key-b', 5, 60)
         self.assertTrue(allowed)
         self.assertEqual(remaining, 4)
 
     def test_custom_strike_threshold(self):
-        key = 'ip:10.0.0.8'
+        key = 'ip:test:10.0.0.8'
         for _ in range(5):
             check_rate_limit(key, 5, 60)
 
@@ -123,15 +126,15 @@ class RateLimitTests(TestCase):
 
     def test_model_created_on_first_hit(self):
         self.assertEqual(RateLimit.objects.count(), 0)
-        check_rate_limit('new-key', 5, 60)
+        check_rate_limit('ip:test:new-key', 5, 60)
         self.assertEqual(RateLimit.objects.count(), 1)
-        rl = RateLimit.objects.get(key='new-key')
+        rl = RateLimit.objects.get(key='ip:test:new-key')
         self.assertEqual(rl.count, 1)
         self.assertEqual(rl.strikes, 0)
         self.assertIsNone(rl.blocked_until)
 
     def test_ip_key_gets_blocked_progressively(self):
-        key = 'ip:192.168.1.1'
+        key = 'ip:test:192.168.1.1'
         # Fill the window first (5 allowed)
         for _ in range(5):
             check_rate_limit(key, 5, 60)
@@ -152,7 +155,7 @@ class RateLimitTests(TestCase):
                 self.assertGreaterEqual(retry_after, 57500)
 
     def test_user_key_gets_blocked_progressively(self):
-        key = 'user:user123'
+        key = 'user:test:user123'
         # Fill the window first (5 allowed)
         for _ in range(5):
             check_rate_limit(key, 5, 60)
@@ -173,7 +176,7 @@ class RateLimitTests(TestCase):
                 self.assertGreaterEqual(retry_after, 57500)
 
     def test_email_key_waits_for_window_only(self):
-        key = 'email:test@example.com'
+        key = 'email:send:test@example.com'
         for _ in range(5):
             check_rate_limit(key, 5, 60)
 
@@ -191,7 +194,7 @@ class RateLimitTests(TestCase):
             self.assertEqual(remaining, 4)
 
     def test_reset_after_seven_clean_days(self):
-        key = 'ip:10.0.0.1'
+        key = 'ip:test:10.0.0.1'
         for _ in range(5):
             check_rate_limit(key, 5, 60)
 
@@ -218,7 +221,7 @@ class RateLimitTests(TestCase):
         self.assertIsNone(rl.blocked_until)
 
     def test_memory_block_avoids_query(self):
-        key = 'ip:192.168.1.100'
+        key = 'ip:test:192.168.1.100'
         for _ in range(5):
             check_rate_limit(key, 5, 60)
 
@@ -240,7 +243,7 @@ class RateLimitTests(TestCase):
             self.assertEqual(retry_after, int((blocked_until - timezone.now()).total_seconds()))
 
     def test_memory_block_expires(self):
-        key = 'ip:192.168.1.200'
+        key = 'ip:test:192.168.1.200'
         for _ in range(5):
             check_rate_limit(key, 5, 60)
 
@@ -260,8 +263,8 @@ class RateLimitTests(TestCase):
             self.assertTrue(allowed)
 
     def test_cleanup_idle_rows(self):
-        key1 = 'ip:192.168.1.1'
-        key2 = 'ip:192.168.1.2'
+        key1 = 'ip:test:192.168.1.1'
+        key2 = 'ip:test:192.168.1.2'
 
         check_rate_limit(key1, 5, 60)
         check_rate_limit(key2, 5, 60)
@@ -271,10 +274,56 @@ class RateLimitTests(TestCase):
         future_time = timezone.now() + timezone.timedelta(days=8)
         with patch('django.utils.timezone.now') as mock_now:
             mock_now.return_value = future_time
-            from core.limits import _cleanup_idle_rows
             _cleanup_idle_rows()
 
             self.assertEqual(RateLimit.objects.count(), 0)
+
+    def test_maybe_cleanup_runs_once_per_hour(self):
+        from core.limits import _maybe_cleanup_idle_rows
+        import core.limits as limits_module
+
+        # Reset the last cleanup time
+        limits_module._last_cleanup = 0
+
+        # First call should run cleanup
+        with patch('core.limits._cleanup_idle_rows') as mock_cleanup:
+            _maybe_cleanup_idle_rows()
+            mock_cleanup.assert_called_once()
+
+        # Second call immediately after should not run cleanup
+        with patch('core.limits._cleanup_idle_rows') as mock_cleanup:
+            _maybe_cleanup_idle_rows()
+            mock_cleanup.assert_not_called()
+
+        # After 1 hour, should run again
+        future_time = timezone.now() + timezone.timedelta(hours=1, seconds=1)
+        with patch('django.utils.timezone.now') as mock_now:
+            mock_now.return_value = future_time
+            with patch('core.limits._cleanup_idle_rows') as mock_cleanup:
+                _maybe_cleanup_idle_rows()
+                mock_cleanup.assert_called_once()
+
+    def test_maybe_cleanup_skipped_for_blocked_key(self):
+        from core.limits import _maybe_cleanup_idle_rows, check_rate_limit
+        import core.limits as limits_module
+
+        # Create a blocked key
+        key = 'ip:blocked-key'
+        for _ in range(5):
+            check_rate_limit(key, 5, 60)
+        for _ in range(5):
+            check_rate_limit(key, 5, 60)
+
+        # Verify key is blocked
+        self.assertIn(key, _blocked_cache)
+
+        # Reset last cleanup
+        limits_module._last_cleanup = 0
+
+        # Call maybe_cleanup - should skip cleanup because blocked keys exist
+        with patch('core.limits._cleanup_idle_rows') as mock_cleanup:
+            _maybe_cleanup_idle_rows()
+            mock_cleanup.assert_not_called()
 
     def test_rate_limit_response(self):
         response = rate_limit_response('Too many requests', 60)
@@ -349,11 +398,11 @@ class SendCodeLimitTests(TestCase):
         email = 'test@example.com'
         ip = '192.168.1.1'
         for _ in range(3):
-            RateLimit.objects.filter(key=f'email:resend:{email}').delete()
+            RateLimit.objects.filter(key=f'email:send:{email}').delete()
             allowed, _, _ = check_send_code_limits(email, ip)
             self.assertTrue(allowed)
 
-        RateLimit.objects.filter(key=f'email:resend:{email}').delete()
+        RateLimit.objects.filter(key=f'email:send:{email}').delete()
         allowed, retry_after, reason = check_send_code_limits(email, ip)
         self.assertFalse(allowed)
         self.assertIsNotNone(retry_after)
@@ -365,12 +414,12 @@ class SendCodeLimitTests(TestCase):
         ip = '192.168.1.1'
         for i in range(30):
             email = f'test{i}@example.com'
-            RateLimit.objects.filter(key=f'email:resend:{email}').delete()
+            RateLimit.objects.filter(key=f'email:send:{email}').delete()
             allowed, _, _ = check_send_code_limits(email, ip)
             self.assertTrue(allowed)
 
         email = 'test30@example.com'
-        RateLimit.objects.filter(key=f'email:resend:{email}').delete()
+        RateLimit.objects.filter(key=f'email:send:{email}').delete()
         allowed, retry_after, reason = check_send_code_limits(email, ip)
         self.assertFalse(allowed)
         self.assertIsNotNone(retry_after)
@@ -393,7 +442,7 @@ class SendCodeLimitTests(TestCase):
     def test_send_code_overall_daily_limit(self, mock_alert):
         # Test the daily limit directly via check_rate_limit to bypass other limits
         from .limits import check_rate_limit
-        day_key = 'send-code:overall:day'
+        day_key = 'ip:send:overall:day'
         for i in range(250):
             allowed, _, _ = check_rate_limit(day_key, 250, 86400)
             self.assertTrue(allowed)
@@ -409,6 +458,7 @@ class SendCodeLimitTests(TestCase):
         allowed, _, _ = check_send_code_limits('test@example.com', '192.168.1.1')
         self.assertTrue(allowed)
 
+        RateLimit.objects.filter(key='email:send:test@example.com').delete()
         allowed, retry_after, reason = check_send_code_limits('test@example.com', '192.168.1.1')
         self.assertFalse(allowed)
         self.assertGreaterEqual(retry_after, 1)
@@ -420,11 +470,11 @@ class SendCodeLimitTests(TestCase):
     def test_send_code_email_limited_across_different_ips(self, mock_alert):
         email = 'test@example.com'
         for ip in ['192.168.1.1', '192.168.1.2', '192.168.1.3']:
-            RateLimit.objects.filter(key=f'email:resend:{email}').delete()
+            RateLimit.objects.filter(key=f'email:send:{email}').delete()
             allowed, _, _ = check_send_code_limits(email, ip)
             self.assertTrue(allowed)
 
-        RateLimit.objects.filter(key=f'email:resend:{email}').delete()
+        RateLimit.objects.filter(key=f'email:send:{email}').delete()
         allowed, retry_after, reason = check_send_code_limits(email, '192.168.1.4')
         self.assertFalse(allowed)
         self.assertIsNotNone(retry_after)
@@ -519,7 +569,7 @@ class FailedSigninLimitTests(TestCase):
     def test_failed_signin_email_hourly_limit(self):
         # Use check_rate_limit directly to test hourly limit without 15m limit interference
         from .limits import check_rate_limit
-        email_hour_key = 'email:test@example.com:hour'
+        email_hour_key = 'email:signin:test@example.com:hour'
         for i in range(20):
             allowed, _, _ = check_rate_limit(email_hour_key, 20, 3600)
             self.assertTrue(allowed)
@@ -531,7 +581,7 @@ class FailedSigninLimitTests(TestCase):
     def test_failed_signin_ip_hourly_limit(self):
         # Use same IP but different emails, and clear 15m limit by using rate_limit directly
         from .limits import check_rate_limit
-        ip_hour_key = 'ip:192.168.1.1:hour'
+        ip_hour_key = 'ip:signin:192.168.1.1:hour'
         for i in range(100):
             allowed, _, _ = check_rate_limit(ip_hour_key, 100, 3600)
             self.assertTrue(allowed)
@@ -561,6 +611,48 @@ class AdminLoginLimitTests(TestCase):
         self.assertFalse(allowed)
         self.assertIsNotNone(retry_after)
         self.assertIn('admin', reason.lower())
+
+
+class BankLookupLimitTests(TestCase):
+    def setUp(self):
+        RateLimit.objects.all().delete()
+        _blocked_cache.clear()
+
+    def test_bank_lookup_allowed_within_limits(self):
+        allowed, retry_after, reason = check_bank_lookup_limits('user123')
+        self.assertTrue(allowed)
+        self.assertIsNone(retry_after)
+        self.assertIsNone(reason)
+
+    def test_bank_lookup_per_minute_limit(self):
+        user_id = 'user123'
+        for _ in range(5):
+            allowed, _, _ = check_bank_lookup_limits(user_id)
+            self.assertTrue(allowed)
+
+        allowed, retry_after, reason = check_bank_lookup_limits(user_id)
+        self.assertFalse(allowed)
+        self.assertIsNotNone(retry_after)
+        self.assertIn('lookup', reason.lower())
+
+    def test_bank_lookup_per_day_limit(self):
+        from .limits import check_rate_limit
+        day_key = 'user:lookup:user123:day'
+        for i in range(30):
+            allowed, _, _ = check_rate_limit(day_key, 30, 86400)
+            self.assertTrue(allowed)
+
+        allowed, retry_after, reason = check_rate_limit(day_key, 30, 86400)
+        self.assertFalse(allowed)
+        self.assertIsNotNone(retry_after)
+
+    def test_different_users_independent(self):
+        for _ in range(5):
+            allowed, _, _ = check_bank_lookup_limits('user-a')
+            self.assertTrue(allowed)
+        allowed, remaining, _ = check_bank_lookup_limits('user-b')
+        self.assertTrue(allowed)
+        self.assertEqual(remaining, 4)
 
 
 class MailTests(TestCase):
@@ -614,7 +706,7 @@ class IntegrationTests(TestCase):
 
     def _clear_resend_key(self, email):
         """Clear the resend wait key for an email to allow quick successive requests."""
-        RateLimit.objects.filter(key=f'email:resend:{email}').delete()
+        RateLimit.objects.filter(key=f'email:send:{email}').delete()
 
     @patch('core.limits.send_alert_email')
     def test_many_code_requests_one_email_changing_ips(self, mock_alert):
@@ -645,12 +737,15 @@ class IntegrationTests(TestCase):
         for ip in ips:
             request = self._make_request(ip)
             client_ip = self._get_ip(request)
+            RateLimit.objects.filter(key=f'email:signin:{email}').delete()
+            RateLimit.objects.filter(key=f'ip:signin:{ip}').delete()
             allowed, _, _ = check_failed_signin_limits(email, client_ip)
             self.assertTrue(allowed)
 
         # 6th attempt from new IP should be blocked by email 15m limit
         request = self._make_request('10.0.0.5')
         client_ip = self._get_ip(request)
+        RateLimit.objects.filter(key=f'email:signin:{email}').delete()
         allowed, retry_after, reason = check_failed_signin_limits(email, client_ip)
         self.assertFalse(allowed)
         self.assertIn('email', reason.lower())
@@ -663,7 +758,7 @@ class IntegrationTests(TestCase):
         # to bypass the 15m limit
         from .limits import check_rate_limit
         ip = '203.0.113.50'
-        ip_hour_key = f'ip:{ip}:hour'
+        ip_hour_key = f'ip:signin:{ip}:hour'
 
         # Hit the hourly limit (100 per hour)
         for i in range(100):
@@ -729,7 +824,7 @@ class IntegrationTests(TestCase):
         """Test overall daily limit blocks all further code sends."""
         # Test the daily limit directly via check_rate_limit to bypass hourly limit
         from .limits import check_rate_limit
-        day_key = 'send-code:overall:day'
+        day_key = 'ip:send:overall:day'
         for i in range(250):
             allowed, _, _ = check_rate_limit(day_key, 250, 86400)
             self.assertTrue(allowed, f'Daily hit {i+1} should be allowed')
@@ -737,6 +832,7 @@ class IntegrationTests(TestCase):
         # 251st should be blocked by overall daily limit
         allowed, retry_after, reason = check_rate_limit(day_key, 250, 86400)
         self.assertFalse(allowed)
+        self.assertIsNotNone(retry_after)
         mock_alert.assert_not_called()  # alert only for hourly
 
     @patch('core.limits.send_alert_email')
