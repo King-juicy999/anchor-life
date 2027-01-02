@@ -163,12 +163,10 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework.authentication.TokenAuthentication',
     ],
-    'DEFAULT_THROTTLE_RATES': {
-        'register': '5/hour',
-        'login': '10/minute',
-        'user': '120/minute',
-    },
+    'DEFAULT_THROTTLE_CLASSES': ['core.limits.UserLimit'],
 }
+
+ALERT_EMAIL = os.environ.get('ALERT_EMAIL', '')
 
 # Channels configuration
 CHANNEL_LAYERS = {

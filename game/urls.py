@@ -16,9 +16,10 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
-from core.views import game_view
+from core.views import admin_login, game_view
 
 urlpatterns = [
+    path('admin/login/', admin_login),
     path('admin/', admin.site.urls),
     path('', game_view, name='game'),
     path('api/', include('core.urls')),
