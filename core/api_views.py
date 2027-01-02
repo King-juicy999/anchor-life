@@ -1,7 +1,8 @@
 from django.shortcuts import get_object_or_404
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 from rest_framework import status, permissions
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.authtoken.models import Token
 from django.contrib.auth.models import User
 from django.dispatch import receiver
@@ -14,15 +15,18 @@ from .serializers import (
 from decimal import Decimal
 
 
+class RegisterThrottle(AnonRateThrottle):
+    scope = 'register'
+
+
+class LoginThrottle(AnonRateThrottle):
+    scope = 'login'
+
+
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([RegisterThrottle])
 def register(request):
-    ip = get_client_ip(request)
-    from .limits import check_send_code_limits
-    ok, error = check_send_code_limits('', ip, request)
-    if not ok:
-        return Response({'error': error}, status=status.HTTP_429_TOO_MANY_REQUESTS)
-
     serializer = RegisterSerializer(data=request.data)
     if serializer.is_valid():
         user = serializer.save()
@@ -37,17 +41,12 @@ def register(request):
 
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([LoginThrottle])
 def login(request):
     username = request.data.get('username')
     password = request.data.get('password')
     if not username or not password:
         return Response({'error': 'Username and password required'}, status=status.HTTP_400_BAD_REQUEST)
-
-    ip = get_client_ip(request)
-    ok, error = check_failed_signin_limits(username, ip)
-    if not ok:
-        return Response({'error': error}, status=status.HTTP_429_TOO_MANY_REQUESTS)
-
     try:
         user = User.objects.get(username=username)
         if user.check_password(password):
@@ -63,18 +62,14 @@ def login(request):
 
 
 @api_view(['POST'])
-@permission_classes([permissions.AllowAny])
+@permission_classes([permissions.IsAuthenticated])
 def logout(request):
-    auth_header = request.META.get('HTTP_AUTHORIZATION', '')
-    if auth_header.startswith('Token '):
-        token = Token.objects.filter(key=auth_header[6:]).delete()
+    token = Token.objects.filter(key=request.auth).delete()
     return Response(status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
-@throttle_classes([AnonRateThrottle])
-@apply_rate_limit
 def wallet_detail(request):
     wallet = request.user.wallet
     serializer = WalletSerializer(wallet)
@@ -83,8 +78,6 @@ def wallet_detail(request):
 
 @api_view(['POST'])
 @permission_classes([permissions.IsAdminUser])
-@throttle_classes([AnonRateThrottle])
-@apply_rate_limit
 def create_player(request):
     serializer = PlayerCreateSerializer(data=request.data)
     if serializer.is_valid():
@@ -96,8 +89,6 @@ def create_player(request):
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAdminUser])
-@throttle_classes([AnonRateThrottle])
-@apply_rate_limit
 def load_player(request, player_id):
     player = get_object_or_404(Player, pk=player_id)
     serializer = PlayerStateSerializer(player)
