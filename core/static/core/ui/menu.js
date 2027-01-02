@@ -1,6 +1,7 @@
 import { PARTS, loadCharacter, loadLook, saveLook, paint } from './skin.js';
 import { createPreview } from './preview.js';
 import { GAME_CONFIG } from './config.js';
+import { savedToken, signIn } from './account.js';
 
 const read = key => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
 const write = (key, value) => { try { localStorage.setItem(key, value); } catch { } };
@@ -136,6 +137,20 @@ export function createMenu({ player, characters, onStart, open }) {
   const titleScreen = menu.querySelector('[data-screen=title]');
   const preview = createPreview(characters[loadCharacter()], fitting, GAME_CONFIG.player.modelHeight[loadCharacter()]);
 
+  if (!savedToken()) {
+    const titleText = titleScreen?.querySelector('h1');
+    const titleButton = titleScreen?.querySelector('.go');
+
+    if (titleText) titleText.style.visibility = 'hidden';
+    if (titleButton) titleButton.style.visibility = 'hidden';
+
+    signIn({ required: true }).then(done => {
+      if (titleText) titleText.style.visibility = '';
+      if (titleButton) titleButton.style.visibility = '';
+      if (!done) window.location.reload();
+    });
+  }
+
   function show(screen) {
     menu.querySelectorAll('section').forEach(s => { s.hidden = s.dataset.screen !== screen; });
     menu.classList.toggle('see-through', screen === 'title' || screen === 'modes');
@@ -190,7 +205,9 @@ export function createMenu({ player, characters, onStart, open }) {
     }
   });
 
-  window.addEventListener('keydown', () => { if (!menu.hidden && !titleScreen.hidden) show('modes'); }, true);
+  window.addEventListener('keydown', () => {
+    if (!menu.hidden && !titleScreen.hidden && !document.getElementById('account')) show('modes');
+  }, true);
 
   menu.addEventListener('change', () => {
     const name = nameBox.value.trim();

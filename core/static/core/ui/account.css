@@ -1,0 +1,306 @@
+#account {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  font: 16px system-ui, sans-serif;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+#account.required {
+  background: rgba(13, 27, 42, 0.35);
+}
+
+#account .overlay {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 720px;
+  width: 100%;
+  max-height: 90vh;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+
+#account .left {
+  background: #0d1b2a;
+  color: #fff;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+#account .brand {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 24px;
+}
+
+#account .student-card {
+  background: #fff;
+  color: #0d1b2a;
+  border-radius: 0 0 8px 8px;
+  padding: 20px;
+  border-top: 8px solid #f8d24e;
+}
+
+#account .student-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #666;
+  margin-bottom: 8px;
+}
+
+#account .student-name {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+#account .student-school {
+  font-size: 14px;
+  color: #666;
+}
+
+#account .right {
+  background: #fff;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow-y: auto;
+}
+
+#account .view {
+  display: none;
+}
+
+#account .view.active {
+  display: flex;
+  flex-direction: column;
+}
+
+#account .right h2 {
+  margin: 0 0 24px;
+  font-size: 24px;
+  font-weight: 600;
+  color: #0d1b2a;
+}
+
+#account .field {
+  margin-bottom: 16px;
+}
+
+#account label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  margin-bottom: 6px;
+}
+
+#account input[type="email"],
+#account input[type="password"],
+#account input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #c5ccd6;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+  background: #fff;
+  color: #1d2430;
+}
+
+#account input:focus {
+  outline: none;
+  border-color: #8f1d25;
+  box-shadow: 0 0 0 3px rgba(143, 29, 37, 0.15);
+}
+
+#account .password-wrapper {
+  position: relative;
+}
+
+#account .password-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #666;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 4px;
+}
+
+#account .password-toggle:hover {
+  color: #333;
+}
+
+#account .pw-rules {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e8ebf0;
+}
+
+#account .pw-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #444;
+  margin-bottom: 4px;
+}
+
+#account .pw-rule .tick {
+  font-size: 14px;
+  line-height: 1;
+  width: 16px;
+  text-align: center;
+  color: #999;
+}
+
+#account .pw-rule.met .tick {
+  color: #2e7d32;
+}
+
+#account .pw-strength {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#account .pw-strength.weak {
+  color: #b3261e;
+}
+
+#account .pw-strength.good {
+  color: #e67e22;
+}
+
+#account .pw-strength.strong {
+  color: #2e7d32;
+}
+
+#account .password-wrapper {
+  transition: border-color 0.15s ease;
+}
+
+#account .message {
+  margin-bottom: 16px;
+  min-height: 20px;
+  font-size: 14px;
+  color: #b3261e;
+}
+
+#account .message.success {
+  color: #2e7d32;
+}
+
+#account .btn-primary {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 8px;
+  background: #8f1d25;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 12px;
+}
+
+#account .btn-primary:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(143, 29, 37, 0.3);
+}
+
+#account .btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#account .btn-secondary {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 8px;
+  background: #e8ebf0;
+  color: #1d2430;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+#account .btn-secondary:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.15);
+}
+
+#account .btn-cancel {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #666;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#account .btn-cancel:hover {
+  color: #333;
+  background: #f5f5f5;
+}
+
+#account .btn-cancel:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.15);
+}
+
+#account.required .btn-cancel {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  #account .overlay {
+    grid-template-columns: 1fr;
+    max-height: none;
+  }
+
+  #account .left {
+    padding: 30px 20px;
+    text-align: center;
+  }
+
+  #account .brand {
+    font-size: 24px;
+  }
+
+  #account .student-card {
+    max-width: 280px;
+    margin: 0 auto;
+  }
+
+  #account .right {
+    padding: 20px;
+  }
+
+  #account .right h2 {
+    font-size: 20px;
+    margin-bottom: 20px;
+  }
+}

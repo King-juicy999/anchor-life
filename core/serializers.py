@@ -54,6 +54,37 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def validate_password(self, value):
         validate_password(value)
+
+        if len(value) < 8:
+            raise serializers.ValidationError('Password must be at least 8 characters')
+
+        if not any(c.isupper() for c in value):
+            raise serializers.ValidationError('Password must contain a capital letter')
+
+        if not any(c.isdigit() for c in value):
+            raise serializers.ValidationError('Password must contain a number')
+
+        special_chars = set('!@#$%^&*()_+-=[]{}|;:,.<>?')
+        if not any(c in special_chars for c in value):
+            raise serializers.ValidationError('Password must contain a special character')
+
+        normalized = value.lower()
+        normalized = normalized.replace('@', 'a').replace('0', 'o').replace('$', 's')
+        normalized = ''.join(c for c in normalized if c.isalpha())
+
+        if not normalized:
+            raise serializers.ValidationError('Password is too weak')
+
+        username = self.initial_data.get('username', '')
+        if username:
+            username_part = username.split('@')[0].split('.')[0].lower()
+            if username_part and username_part in normalized:
+                raise serializers.ValidationError('Password contains part of your username')
+
+        weak_passwords = {'password', 'qwerty', 'admin', 'welcome', 'iloveyou', 'letmein', 'anchor', 'student', 'anchorlife'}
+        if normalized in weak_passwords:
+            raise serializers.ValidationError('Password is too common')
+
         return value
 
     def create(self, validated_data):

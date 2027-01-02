@@ -10,7 +10,7 @@ from .limits import blocked
 
 class WalletServiceTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(username='testuser', password='testpass123')
+        self.user = User.objects.create_user(username='testuser', password='TestPass123!')
 
     def test_credit_adds_to_balance(self):
         wallet = Wallet.objects.create(user=self.user)
@@ -47,7 +47,7 @@ class WalletServiceTests(TestCase):
 
     def test_credit_duplicate_reference_different_wallets_same_coin_type(self):
         wallet1 = Wallet.objects.create(user=self.user)
-        user2 = User.objects.create_user(username='user2', password='testpass123')
+        user2 = User.objects.create_user(username='user2', password='TestPass123!')
         wallet2 = Wallet.objects.create(user=user2)
         credit(wallet1, Decimal('100.00'), 'free', reference='tx-003')
         with self.assertRaises(WalletError):
@@ -55,7 +55,7 @@ class WalletServiceTests(TestCase):
 
     def test_credit_duplicate_reference_different_wallets_different_coin_type(self):
         wallet1 = Wallet.objects.create(user=self.user)
-        user2 = User.objects.create_user(username='user2', password='testpass123')
+        user2 = User.objects.create_user(username='user2', password='TestPass123!')
         wallet2 = Wallet.objects.create(user=user2)
         credit(wallet1, Decimal('100.00'), 'free', reference='tx-004')
         with self.assertRaises(WalletError):
@@ -229,7 +229,7 @@ class WalletAPITests(TestCase):
     def test_register_creates_user_and_wallet(self):
         response = self.client.post('/api/auth/register/', {
             'username': 'newuser',
-            'password': 'testpass123'
+            'password': 'TestPass123!'
         }, format='json')
 
         self.assertEqual(response.status_code, 201)
@@ -248,7 +248,7 @@ class WalletAPITests(TestCase):
     def test_register_returns_correct_background_allocation(self):
         response = self.client.post('/api/auth/register/', {
             'username': 'testuser_bg',
-            'password': 'testpass123'
+            'password': 'TestPass123!'
         }, format='json')
 
         self.assertEqual(response.status_code, 201)
@@ -261,28 +261,28 @@ class WalletAPITests(TestCase):
         for _ in range(30):
             self.client.post('/api/auth/register/', {
                 'username': f'user{_}',
-                'password': 'testpass123'
+                'password': 'TestPass123!'
             }, format='json')
         last_response = self.client.post('/api/auth/register/', {
             'username': 'user_after_throttle',
-            'password': 'testpass123'
+            'password': 'TestPass123!'
         }, format='json')
         self.assertEqual(last_response.status_code, 429)
 
     def test_login_returns_token(self):
-        user = User.objects.create_user(username='loginuser', password='testpass123')
+        user = User.objects.create_user(username='loginuser', password='TestPass123!')
         Wallet.objects.create(user=user)
 
         response = self.client.post('/api/auth/login/', {
             'username': 'loginuser',
-            'password': 'testpass123'
+            'password': 'TestPass123!'
         }, format='json')
 
         self.assertEqual(response.status_code, 200)
         self.assertIn('token', response.data)
 
     def test_login_throttled(self):
-        user = User.objects.create_user(username='throttleuser', password='testpass123')
+        user = User.objects.create_user(username='throttleuser', password='TestPass123!')
         Wallet.objects.create(user=user)
 
         self.addCleanup(blocked.clear)
@@ -294,7 +294,7 @@ class WalletAPITests(TestCase):
 
         response = self.client.post('/api/auth/login/', {
             'username': 'throttleuser',
-            'password': 'testpass123'
+            'password': 'TestPass123!'
         }, format='json')
         self.assertEqual(response.status_code, 429)
 
@@ -311,7 +311,7 @@ class WalletAPITests(TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_wallet_detail_returns_balance(self):
-        user = User.objects.create_user(username='walletuser', password='testpass123')
+        user = User.objects.create_user(username='walletuser', password='TestPass123!')
         wallet = Wallet.objects.create(user=user)
         wallet.free_balance = Decimal('1000.00')
         wallet.earned_balance = Decimal('500.00')
@@ -328,7 +328,7 @@ class WalletAPITests(TestCase):
         self.assertEqual(response.data['bought_balance'], '250.00')
 
     def test_logout_requires_auth(self):
-        user = User.objects.create_user(username='logoutuser', password='testpass123')
+        user = User.objects.create_user(username='logoutuser', password='TestPass123!')
         Wallet.objects.create(user=user)
         token = Token.objects.create(user=user)
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
