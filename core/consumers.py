@@ -14,7 +14,7 @@ from django.core.cache import cache
 from rest_framework.authtoken.models import Token
 
 from . import bank, match, security
-from .limits import check_rate_limit, check_bank_lookup_limits
+from .limits import check_rate_limit, check_bank_lookup_limits, check_bank_action_limits
 
 check_rate_limit_async = database_sync_to_async(check_rate_limit)
 
@@ -106,8 +106,13 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
                 user_connections[self.user.id] = self.pid
         elif kind == 'bank':
             if self.user:
-                allowed, _, _ = await database_sync_to_async(check_bank_lookup_limits)(self.user.id)
-                if not allowed: return await self.send_json({'type': 'bank', 'ok': False, 'text': 'Too many lookups'})
+                action = data.get('action')
+                if action in ('lookup', 'transfer'):
+                    allowed, _, _ = await database_sync_to_async(check_bank_lookup_limits)(self.user.id)
+                    if not allowed: return await self.send_json({'type': 'bank', 'ok': False, 'text': 'Too many lookups'})
+                else:
+                    allowed, _, _ = await database_sync_to_async(check_bank_action_limits)(self.user.id)
+                    if not allowed: return await self.send_json({'type': 'bank', 'ok': False, 'text': 'Too many bank actions'})
                 answer = await database_sync_to_async(bank.atm)(self.user, data)
             else:
                 answer = {'ok': False, 'signin': True, 'text': 'Sign in to use the bank'}

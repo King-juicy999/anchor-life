@@ -12,7 +12,7 @@ from .serializers import (
     PlayerSerializer, PlayerCreateSerializer, PlayerStateSerializer, PlayerSaveSerializer,
     RegisterSerializer, WalletSerializer
 )
-from .limits import check_rate_limit, get_client_ip
+from .limits import check_rate_limit, get_client_ip, _maybe_cleanup_idle_rows
 from decimal import Decimal
 
 
@@ -48,7 +48,7 @@ def apply_rate_limit(view_func):
 
         # Check rate limit - 120 per minute
         allowed, remaining, retry_after = check_rate_limit(
-            key=user_id,
+            key=f'user:api:{user_id}',
             limit=120,
             window_seconds=60
         )
@@ -61,6 +61,7 @@ def apply_rate_limit(view_func):
                 headers={'Retry-After': str(retry_after) if retry_after else ''}
             )
 
+        _maybe_cleanup_idle_rows()
         return view_func(request, *args, **kwargs)
 
     return _wrapped_view

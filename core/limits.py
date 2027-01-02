@@ -56,21 +56,32 @@ def _is_email_key(key):
     return key.startswith('email:')
 
 
+def _is_all_key(key):
+    return key.startswith('all:')
+
+
 def _get_block_duration(strikes):
     if strikes <= len(BLOCK_DURATIONS):
         return BLOCK_DURATIONS[strikes - 1]
     return BLOCK_DURATIONS[-1]
 
 
+def _cleanup_idle_rows():
+    """Remove rows idle for 7 days."""
+    cutoff = timezone.now() - timedelta(days=CLEANUP_DAYS)
+    RateLimit.objects.filter(last_hit__lt=cutoff).delete()
+
+
 def _maybe_cleanup_idle_rows():
-    """Remove rows idle for 7 days, but run at most once per hour."""
+    """Run cleanup at most once per hour, skip if blocked keys exist."""
     global _cleanup_last_run
     now = timezone.now()
     if _cleanup_last_run and (now - _cleanup_last_run).total_seconds() < CLEANUP_INTERVAL:
         return
+    if _blocked_cache:
+        return
     _cleanup_last_run = now
-    cutoff = now - timedelta(days=CLEANUP_DAYS)
-    RateLimit.objects.filter(last_hit__lt=cutoff).delete()
+    _cleanup_idle_rows()
 
 
 def _check_memory_block(key):
@@ -105,10 +116,8 @@ def check_rate_limit(key, limit, window_seconds, strike_threshold=5):
 
     Key format: ip:<action>:<identifier>, user:<action>:<identifier>, email:<action>:<identifier>
     """
-    if not (key.startswith('ip:') or key.startswith('user:') or key.startswith('email:')):
-        raise ValueError('Key must start with ip:, user:, or email:')
-
-    _maybe_cleanup_idle_rows()
+    if not (key.startswith('ip:') or key.startswith('user:') or key.startswith('email:') or key.startswith('all:')):
+        raise ValueError('Key must start with ip:, user:, email:, or all:')
 
     memory_retry = _check_memory_block(key)
     if memory_retry is not None:
@@ -146,13 +155,13 @@ def check_rate_limit(key, limit, window_seconds, strike_threshold=5):
             rl.save()
 
             if _is_ip_or_user_key(key) and rl.strikes >= strike_threshold:
-                block_seconds = _get_block_duration(rl.strikes)
+                block_seconds = _get_block_duration(rl.strikes - strike_threshold + 1)
                 rl.blocked_until = now + timedelta(seconds=block_seconds)
                 rl.save()
                 _set_memory_block(key, rl.blocked_until)
                 return False, 0, block_seconds
 
-            if _is_email_key(key):
+            if _is_email_key(key) or _is_all_key(key):
                 retry_after = int((rl.window_start + timedelta(seconds=window_seconds) - now).total_seconds())
                 return False, 0, max(retry_after, 1)
 
@@ -207,8 +216,8 @@ def check_send_code_limits(email, ip):
 
     email_hour_key = f'email:send:{email}'
     ip_hour_key = f'ip:send:{ip}'
-    overall_hour_key = 'send-code:overall:hour'
-    overall_day_key = 'send-code:overall:day'
+    overall_hour_key = 'all:send:hour'
+    overall_day_key = 'all:send:day'
     resend_key = f'email:resend:{email}'
 
     with transaction.atomic():
@@ -335,6 +344,22 @@ def check_bank_lookup_limits(user_id):
     if not allowed:
         return False, retry_after or 86400, 'Daily lookup limit reached. Try again tomorrow.'
 
+    return True, None, None
+
+
+def check_bank_action_limits(user_id):
+    """
+    Check rate limits for bank actions other than lookup and transfer.
+
+    Limits:
+    - 20 per user per minute
+
+    Returns (allowed: bool, retry_after: int | None, reason: str | None).
+    """
+    key = f'user:bank:{user_id}'
+    allowed, remaining, retry_after = check_rate_limit(key, 20, 60)
+    if not allowed:
+        return False, retry_after or 60, 'Too many bank actions. Try again later.'
     return True, None, None
 
 
