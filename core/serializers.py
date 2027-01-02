@@ -64,8 +64,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         if not any(c.isdigit() for c in value):
             raise serializers.ValidationError('Password must contain a number')
 
-        special_chars = set('!@#$%^&*()_+-=[]{}|;:,.<>?')
-        if not any(c in special_chars for c in value):
+        if not any(not c.isalnum() for c in value):
             raise serializers.ValidationError('Password must contain a special character')
 
         normalized = value.lower()
@@ -77,9 +76,11 @@ class RegisterSerializer(serializers.ModelSerializer):
 
         username = self.initial_data.get('username', '')
         if username:
-            username_part = username.split('@')[0].split('.')[0].lower()
-            if username_part and username_part in normalized:
-                raise serializers.ValidationError('Password contains part of your username')
+            username_before_at = username.split('@')[0]
+            username_parts = username_before_at.split('.')
+            for part in username_parts:
+                if part and part.lower() == normalized:
+                    raise serializers.ValidationError('Password contains part of your username')
 
         weak_passwords = {'password', 'qwerty', 'admin', 'welcome', 'iloveyou', 'letmein', 'anchor', 'student', 'anchorlife'}
         if normalized in weak_passwords:

@@ -16,7 +16,7 @@ function normalizeForCommonCheck(pw) {
     .replace(/[^a-z]/g, '');
 }
 
-function checkPasswordStrength(password, username) {
+function checkPasswordStrength(password, email) {
   const rules = {
     length: password.length >= 8,
     capital: /[A-Z]/.test(password),
@@ -25,8 +25,10 @@ function checkPasswordStrength(password, username) {
   };
 
   const normalized = normalizeForCommonCheck(password);
-  const firstName = username?.split(' ')[0]?.toLowerCase() || '';
-  const lastName = username?.split(' ').slice(1).join(' ').toLowerCase() || '';
+  const local = email?.split('@')[0] || '';
+  const parts = local.split('.');
+  const firstName = parts[0]?.toLowerCase() || '';
+  const lastName = parts.slice(1).join(' ').toLowerCase() || '';
   const isCommon = !normalized || COMMON_PASSWORDS.has(normalized) ||
     (firstName && normalized === firstName) ||
     (lastName && normalized === lastName);
@@ -120,10 +122,6 @@ export function signIn({ required = false } = {}) {
             <h2>Create account</h2>
             <p class="message" aria-live="polite"></p>
             <div class="field">
-              <label for="create-name">Full name</label>
-              <input type="text" id="create-name" name="name" autocomplete="name" maxlength="150" placeholder="Your full name">
-            </div>
-            <div class="field">
               <label for="create-email">School email</label>
               <input type="email" id="create-email" name="email" autocomplete="email" maxlength="254" placeholder="you@student.aul.edu.ng">
             </div>
@@ -134,7 +132,6 @@ export function signIn({ required = false } = {}) {
                 <button type="button" class="password-toggle" aria-label="Show password">Show</button>
               </div>
               <div class="pw-rules" style="display:none;"></div>
-              <div class="pw-strength" style="display:none;"></div>
             </div>
             <div class="field">
               <label for="create-password-repeat">Repeat password</label>
@@ -174,7 +171,6 @@ export function signIn({ required = false } = {}) {
 
   const signinUsername = root.querySelector('#signin-username');
   const signinPassword = root.querySelector('#signin-password');
-  const createName = root.querySelector('#create-name');
   const createEmail = root.querySelector('#create-email');
   const createPassword = root.querySelector('#create-password');
   const createPasswordRepeat = root.querySelector('#create-password-repeat');
@@ -183,8 +179,7 @@ export function signIn({ required = false } = {}) {
   const studentName = root.querySelector('#student-name');
   const passwordToggles = root.querySelectorAll('.password-toggle');
   const pwRules = root.querySelector('.pw-rules');
-  const pwStrength = root.querySelector('.pw-strength');
-  const pwWrapper = root.querySelector('#view-create .password-wrapper');
+  const pwInput = root.querySelector('#create-password');
 
   function showView(name) {
     Object.values(views).forEach(v => v.classList.remove('active'));
@@ -226,17 +221,15 @@ export function signIn({ required = false } = {}) {
 
   function updatePasswordUI() {
     pwRules.style.display = 'block';
-    pwStrength.style.display = 'block';
-    const result = checkPasswordStrength(createPassword.value, createName.value);
+    const email = createEmail.value.trim().toLowerCase();
+    const result = checkPasswordStrength(createPassword.value, email);
     pwRules.innerHTML = `
       <div class="pw-rule ${result.rules.length ? 'met' : ''}"><span class="tick">${result.rules.length ? '✓' : '○'}</span> At least 8 characters</div>
       <div class="pw-rule ${result.rules.capital ? 'met' : ''}"><span class="tick">${result.rules.capital ? '✓' : '○'}</span> A capital letter</div>
       <div class="pw-rule ${result.rules.number ? 'met' : ''}"><span class="tick">${result.rules.number ? '✓' : '○'}</span> A number</div>
       <div class="pw-rule ${result.rules.special ? 'met' : ''}"><span class="tick">${result.rules.special ? '✓' : '○'}</span> A special character</div>
     `;
-    pwStrength.textContent = result.strength.charAt(0).toUpperCase() + result.strength.slice(1);
-    pwStrength.className = `pw-strength ${result.strength}`;
-    pwWrapper.style.borderColor = result.strength === 'weak' ? '#b3261e' : result.strength === 'good' ? '#e67e22' : '#2e7d32';
+    pwInput.style.borderBottomColor = result.strength === 'weak' ? '#b3261e' : result.strength === 'good' ? '#e67e22' : '#2e7d32';
   }
 
   function startCountdown() {
@@ -292,7 +285,7 @@ export function signIn({ required = false } = {}) {
         finish(true);
       } else if (response.status === 401) {
         const reduced = checkReducedMotion();
-        slingshot({
+        const slingshotController = slingshot({
           root,
           passwordEl: signinPassword,
           submitBtn: root.querySelector('#view-signin .btn-primary'),
@@ -302,8 +295,11 @@ export function signIn({ required = false } = {}) {
             signinPassword.value = '';
             signinPassword.focus();
             setMessage('signin', 'Incorrect password');
+            root.dataset.slingshotActive = 'false';
           }
         });
+        root.dataset.slingshotActive = 'true';
+        root._slingshotCancel = slingshotController.cancel;
       } else {
         setMessage('signin', Object.values(body).flat().join('\n'));
       }
@@ -313,29 +309,23 @@ export function signIn({ required = false } = {}) {
   }
 
   async function submitCreate() {
-    const name = createName.value.trim();
     const email = createEmail.value.trim().toLowerCase();
     const password = createPassword.value;
     const repeat = createPasswordRepeat.value;
 
-    if (!name) {
-      setMessage('create', 'Please enter your full name');
-      createName.focus();
-      return;
-    }
     if (!validateEmail(email)) {
       setMessage('create', 'Use your school email');
       createEmail.focus();
       return;
     }
-    const result = checkPasswordStrength(password, name);
+    const result = checkPasswordStrength(password, email);
     if (result.strength === 'weak' || result.isCommon) {
       const reduced = checkReducedMotion();
       let msg = 'Incorrect password. It is too weak.';
       if (result.isCommon && result.metCount === 4) {
         msg = 'Incorrect password. It is too common.';
       }
-      slingshot({
+      const slingshotController = slingshot({
         root,
         passwordEl: createPassword,
         submitBtn: root.querySelector('#view-create .btn-primary'),
@@ -346,8 +336,11 @@ export function signIn({ required = false } = {}) {
           createPasswordRepeat.value = '';
           createPassword.focus();
           setMessage('create', msg);
+          root.dataset.slingshotActive = 'false';
         }
       });
+      root.dataset.slingshotActive = 'true';
+      root._slingshotCancel = slingshotController.cancel;
       return;
     }
     if (password !== repeat) {
@@ -441,6 +434,10 @@ export function signIn({ required = false } = {}) {
 
   function finish(done) {
     stopCountdown();
+    if (root._slingshotCancel) {
+      root._slingshotCancel();
+      root._slingshotCancel = null;
+    }
     root.remove();
     resolve(done);
   }
@@ -455,10 +452,6 @@ export function signIn({ required = false } = {}) {
 
   createEmail.addEventListener('input', () => {
     updateStudentNameFromEmail(createEmail.value);
-    clearMessage('create');
-  });
-
-  createName.addEventListener('input', () => {
     clearMessage('create');
     updatePasswordUI();
   });
@@ -516,6 +509,7 @@ export function signIn({ required = false } = {}) {
       return;
     }
     if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+      if (root.dataset.slingshotActive === 'true') return;
       const activeView = root.querySelector('.view.active');
       if (activeView === views.signin) submitSignIn();
       else if (activeView === views.create) submitCreate();

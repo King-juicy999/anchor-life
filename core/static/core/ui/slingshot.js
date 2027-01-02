@@ -60,33 +60,43 @@ export function slingshot(options) {
       dot.setAttribute('fill', '#b3261e');
       dot.setAttribute('cx', x);
       dot.setAttribute('cy', y);
-      dot.style.opacity = '0';
       svg.appendChild(dot);
       dots.push({
         el: dot,
         x,
         y,
+        baseX: x,
+        baseY: y,
         vx: (Math.random() - 0.5) * 8,
         vy: -15 - Math.random() * 10,
         gravity: 0.8,
         bounce: 0.45,
         delay: i * 0.015,
-        phase: 'wait'
+        phase: 'rest'
       });
     }
+  }
+
+  function updateDotsPosition(pullRatio) {
+    const midX = (rect.left + 4 + rect.right - 4) / 2;
+    const pullY = rect.bottom + (btnRect.top - rect.bottom - 8) * pullRatio;
+    dots.forEach(dot => {
+      if (dot.phase === 'rest' || dot.phase === 'pull') {
+        const t = (dot.x - (rect.left + 8)) / Math.max(1, rect.width - 16);
+        const lineY = pullRatio === 0 ? rect.bottom : rect.bottom + (pullY - rect.bottom) * (1 - 4 * Math.abs(t - 0.5));
+        dot.y = lineY;
+        dot.el.setAttribute('cy', dot.y);
+      }
+    });
   }
 
   function animateDots(timestamp) {
     let allDone = true;
     dots.forEach(dot => {
-      if (dot.phase === 'wait') {
-        if (timestamp >= dot.startTime + dot.delay * 1000) {
-          dot.phase = 'up';
-          dot.el.style.opacity = '1';
-        } else {
-          allDone = false;
-        }
-      } else if (dot.phase === 'up') {
+      if (dot.phase === 'rest' || dot.phase === 'pull') {
+        return;
+      }
+      if (dot.phase === 'fly') {
         dot.x += dot.vx;
         dot.y += dot.vy;
         dot.vy += dot.gravity;
@@ -113,7 +123,7 @@ export function slingshot(options) {
         } else {
           allDone = false;
         }
-      } else {
+      } else if (dot.phase !== 'done') {
         allDone = false;
       }
     });
@@ -126,8 +136,11 @@ export function slingshot(options) {
   let releaseStart = 0;
   let dotsStart = 0;
   let phase = 'pull';
+  let frameId = null;
+  let cancelled = false;
 
   function animateLine(timestamp) {
+    if (cancelled) return true;
     if (!lineAnimStart) lineAnimStart = timestamp;
     const elapsed = timestamp - lineAnimStart;
 
@@ -136,19 +149,31 @@ export function slingshot(options) {
         const ratio = Math.min(1, elapsed / 400);
         const eased = 1 - Math.pow(1 - ratio, 3);
         line.setAttribute('d', getLinePath(eased));
+        updateDotsPosition(eased);
+        frameId = requestAnimationFrame(animateLine);
         return false;
       }
       phase = 'hold';
       holdStart = timestamp;
+      frameId = requestAnimationFrame(animateLine);
       return false;
     }
 
     if (phase === 'hold') {
-      if (timestamp - holdStart < 100) return false;
+      updateDotsPosition(1);
+      if (timestamp - holdStart < 100) {
+        frameId = requestAnimationFrame(animateLine);
+        return false;
+      }
       phase = 'release';
       releaseStart = timestamp;
       dotsStart = timestamp;
-      dots.forEach(d => { d.startTime = dotsStart; d.bounceTime = 0; });
+      dots.forEach(d => {
+        d.startTime = dotsStart;
+        d.bounceTime = 0;
+        d.phase = 'fly';
+      });
+      frameId = requestAnimationFrame(animateLine);
       return false;
     }
 
@@ -158,11 +183,13 @@ export function slingshot(options) {
         const ratio = 1 - Math.min(1, relElapsed / 200);
         const eased = ratio * ratio * ((1.7 + 1) * ratio - 1.7);
         line.setAttribute('d', getLinePath(eased));
-      } else {
-        line.setAttribute('d', getLinePath(0));
-        phase = 'wobble';
-        lineAnimStart = timestamp;
+        frameId = requestAnimationFrame(animateLine);
+        return false;
       }
+      line.setAttribute('d', getLinePath(0));
+      phase = 'wobble';
+      lineAnimStart = timestamp;
+      frameId = requestAnimationFrame(animateLine);
       return false;
     }
 
@@ -174,16 +201,19 @@ export function slingshot(options) {
         const midX = (rect.left + 4 + rect.right - 4) / 2;
         const y = rect.bottom + wobble;
         line.setAttribute('d', `M${rect.left + 4},${rect.bottom} Q${midX},${y} ${rect.right - 4},${rect.bottom}`);
+        frameId = requestAnimationFrame(animateLine);
         return false;
       }
       line.setAttribute('d', getLinePath(0));
       phase = 'dots';
+      frameId = requestAnimationFrame(animateLine);
       return false;
     }
 
     if (phase === 'dots') {
       const allDone = animateDots(timestamp);
       if (allDone) return true;
+      frameId = requestAnimationFrame(animateLine);
       return false;
     }
 
@@ -195,26 +225,36 @@ export function slingshot(options) {
     createDots();
     const frame = (ts) => {
       const done = animateLine(ts);
-      if (!done) requestAnimationFrame(frame);
-      else cleanup();
+      if (!done) return;
+      cleanup();
     };
-    requestAnimationFrame(frame);
+    frameId = requestAnimationFrame(frame);
   }
 
   function cleanup() {
+    if (frameId) {
+      cancelAnimationFrame(frameId);
+      frameId = null;
+    }
     svg.remove();
     submitBtn.disabled = false;
     if (onComplete) onComplete();
+  }
+
+  function cancel() {
+    cancelled = true;
+    cleanup();
   }
 
   if (reducedMotion) {
     submitBtn.disabled = false;
     svg.remove();
     if (onComplete) onComplete();
-    return;
+    return { cancel };
   }
 
   run();
+  return { cancel };
 }
 
 export function checkReducedMotion() {

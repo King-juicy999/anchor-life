@@ -9,6 +9,7 @@
   font: 16px system-ui, sans-serif;
   padding: 20px;
   box-sizing: border-box;
+  overflow-y: auto;
 }
 
 #account.required {
@@ -20,10 +21,11 @@
   grid-template-columns: 1fr 1fr;
   max-width: 720px;
   width: 100%;
-  max-height: 90vh;
   border-radius: 12px;
   overflow: hidden;
   background: #fff;
+  margin: auto;
+  max-height: none;
 }
 
 #account .left {
@@ -147,6 +149,9 @@
 }
 
 #account .pw-rules {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid #e8ebf0;
@@ -158,7 +163,6 @@
   gap: 8px;
   font-size: 13px;
   color: #444;
-  margin-bottom: 4px;
 }
 
 #account .pw-rule .tick {
@@ -173,26 +177,12 @@
   color: #2e7d32;
 }
 
-#account .pw-strength {
-  margin-top: 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-#account .pw-strength.weak {
-  color: #b3261e;
-}
-
-#account .pw-strength.good {
-  color: #e67e22;
-}
-
-#account .pw-strength.strong {
-  color: #2e7d32;
-}
-
 #account .password-wrapper {
   transition: border-color 0.15s ease;
+}
+
+#account .password-wrapper input {
+  border-bottom-width: 3px;
 }
 
 #account .message {
@@ -302,5 +292,9 @@
   #account .right h2 {
     font-size: 20px;
     margin-bottom: 20px;
+  }
+
+  #account .pw-rules {
+    grid-template-columns: 1fr;
   }
 }
