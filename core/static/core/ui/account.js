@@ -220,7 +220,7 @@ export function signIn({ required = false } = {}) {
   }
 
   function updatePasswordUI() {
-    pwRules.style.display = 'block';
+    pwRules.style.display = 'grid';
     const email = createEmail.value.trim().toLowerCase();
     const result = checkPasswordStrength(createPassword.value, email);
     pwRules.innerHTML = `
@@ -228,6 +228,7 @@ export function signIn({ required = false } = {}) {
       <div class="pw-rule ${result.rules.capital ? 'met' : ''}"><span class="tick">${result.rules.capital ? '✓' : '○'}</span> A capital letter</div>
       <div class="pw-rule ${result.rules.number ? 'met' : ''}"><span class="tick">${result.rules.number ? '✓' : '○'}</span> A number</div>
       <div class="pw-rule ${result.rules.special ? 'met' : ''}"><span class="tick">${result.rules.special ? '✓' : '○'}</span> A special character</div>
+      <div class="pw-strength ${result.strength}">${result.strength.charAt(0).toUpperCase() + result.strength.slice(1)}</div>
     `;
     pwInput.style.borderBottomColor = result.strength === 'weak' ? '#b3261e' : result.strength === 'good' ? '#e67e22' : '#2e7d32';
   }
@@ -285,6 +286,7 @@ export function signIn({ required = false } = {}) {
         finish(true);
       } else if (response.status === 401) {
         const reduced = checkReducedMotion();
+        root.dataset.slingshotActive = 'true';
         const slingshotController = slingshot({
           root,
           passwordEl: signinPassword,
@@ -298,7 +300,6 @@ export function signIn({ required = false } = {}) {
             root.dataset.slingshotActive = 'false';
           }
         });
-        root.dataset.slingshotActive = 'true';
         root._slingshotCancel = slingshotController.cancel;
       } else {
         setMessage('signin', Object.values(body).flat().join('\n'));
@@ -325,6 +326,7 @@ export function signIn({ required = false } = {}) {
       if (result.isCommon && result.metCount === 4) {
         msg = 'Incorrect password. It is too common.';
       }
+      root.dataset.slingshotActive = 'true';
       const slingshotController = slingshot({
         root,
         passwordEl: createPassword,
@@ -339,7 +341,6 @@ export function signIn({ required = false } = {}) {
           root.dataset.slingshotActive = 'false';
         }
       });
-      root.dataset.slingshotActive = 'true';
       root._slingshotCancel = slingshotController.cancel;
       return;
     }
@@ -453,7 +454,7 @@ export function signIn({ required = false } = {}) {
   createEmail.addEventListener('input', () => {
     updateStudentNameFromEmail(createEmail.value);
     clearMessage('create');
-    updatePasswordUI();
+    if (createPassword.value) updatePasswordUI();
   });
 
   createPassword.addEventListener('input', () => {

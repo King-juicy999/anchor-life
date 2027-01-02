@@ -298,3 +298,21 @@
     grid-template-columns: 1fr;
   }
 }
+
+#account .pw-strength {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#account .pw-strength.weak {
+  color: #b3261e;
+}
+
+#account .pw-strength.good {
+  color: #b45f06;
+}
+
+#account .pw-strength.strong {
+  color: #2e7d32;
+}

@@ -82,9 +82,8 @@ export function slingshot(options) {
     const pullY = rect.bottom + (btnRect.top - rect.bottom - 8) * pullRatio;
     dots.forEach(dot => {
       if (dot.phase === 'rest' || dot.phase === 'pull') {
-        const t = (dot.x - (rect.left + 8)) / Math.max(1, rect.width - 16);
-        const lineY = pullRatio === 0 ? rect.bottom : rect.bottom + (pullY - rect.bottom) * (1 - 4 * Math.abs(t - 0.5));
-        dot.y = lineY;
+        const t = (dot.x - (rect.left + 4)) / Math.max(1, rect.width - 8);
+        dot.y = rect.bottom + (pullY - rect.bottom) * 2 * t * (1 - t);
         dot.el.setAttribute('cy', dot.y);
       }
     });
@@ -212,7 +211,10 @@ export function slingshot(options) {
 
     if (phase === 'dots') {
       const allDone = animateDots(timestamp);
-      if (allDone) return true;
+      if (allDone) {
+        cleanup();
+        return true;
+      }
       frameId = requestAnimationFrame(animateLine);
       return false;
     }
@@ -243,7 +245,8 @@ export function slingshot(options) {
 
   function cancel() {
     cancelled = true;
-    cleanup();
+    cancelAnimationFrame(frameId);
+    svg.remove();
   }
 
   if (reducedMotion) {
