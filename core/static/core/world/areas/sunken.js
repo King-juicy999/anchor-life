@@ -1,6 +1,6 @@
 // The shops side of Back of Fac sits below the rest of the campus, from the gutter to the west wall.
 // Unscaled campus metres.
-export const SUNK = { minX: -102, maxX: -64.3, minZ: 71, maxZ: 161.7, y: -0.67 };
+export const SUNK = { minX: -140, maxX: -64.3, minZ: 44.34, maxZ: 161.7, y: -0.67 };
 
 const EDGE = '#8b9096';
 

@@ -248,3 +248,6 @@ Sunken shops side (31 Dec): owner said everything from the shops side goes down 
 
 ## Deeper shops side (1 January 2027, branch yard-seating)
 Owner approved a side view: the shops side sits 1 m below the faculty side (world metres, SUNK.y = -0.67 campus), and the step along the gutter is removed. He will say where the stairs go; do not add any until then. Until the stairs are in, a player walking off the lower ground is still lifted straight back to campus level. Guards now stand on the lower ground. Checked in a headless browser: two players, sitting and the Zenith ATM screen. Not checked: vaulting and guards on the lower ground.
+
+## Long building (2 January 2027, yard-seating)
+West wall now bends at z 90 to x -140 and runs to z 44.34, closing back to the old boundary. The sunken ground covers the bay. world/areas/longBuilding.js: lounge with low sitting walls and side openings, Indomie counter, shops opening outward on both sides. Shells only: no shop fittings, selling, or clothing system yet. No stairs yet.

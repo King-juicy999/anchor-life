@@ -989,6 +989,8 @@ const animate = () => {
     groundY = player.position.y;
     verticalVelocity = 0;
     isOnGround = false;
+  } else if (seating.sitting) {
+    verticalVelocity = 0;
   } else {
     verticalVelocity -= GAME_CONFIG.gravity * delta;
     player.position.y += verticalVelocity * delta;

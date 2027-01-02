@@ -4,6 +4,7 @@
 import { createPlants } from '../plants.js';
 import { buildShops } from './shops.js';
 import { buildGutter } from './gutter.js';
+import { buildLongBuilding } from './longBuilding.js';
 import { SUNK, buildSunken } from './sunken.js';
 import { pavingMaterial } from '../paving.js';
 
@@ -175,8 +176,16 @@ export function buildBackYard(THREE, kit) {
   colliders.push(...shops.colliders);
   for (const zone of shops.zones) zone.ceilingY += SUNK.y;
 
+  const long = buildLongBuilding(THREE, kit, SUNK.y);
+  group.add(long.group);
+  colliders.push(...long.colliders);
+  seats.push(...long.seats);
+  // The new stretch of campus wall stands on ground level, so close the drop under it
+  box(-102, SUNK.y / 2, 125.85, 1, -SUNK.y, 71.7, '#8b9096');
+  box(-121, SUNK.y / 2, 90, 39, -SUNK.y, 1, '#8b9096');
+
   // Built last, so the lowering above leaves them alone
   const surfaces = [buildGutter(THREE, group, box), buildSunken(THREE, group, box, pavingMaterial(THREE))];
 
-  return { surfaces, group, colliders, seats, atms, doors, zones: shops.zones, landmarks: [{ name: 'Back of Fac', x: -76, z: 134 }] };
+  return { surfaces, group, colliders, seats, atms, doors, zones: [...shops.zones, ...long.zones], landmarks: [{ name: 'Back of Fac', x: -76, z: 134 }] };
 }
