@@ -1,11 +1,13 @@
 // The H panel: sports controls and the rules. Rules come from the database, or from the same
 // file that fills the database when there is no server (the static site).
 import { SKILLS } from './sportsPlay.js';
+import { savedToken } from './account.js';
 
 const loadRules = async () => {
   for (const url of ['/api/sports/rules/', '/static/core/data/sportsRules.json']) {
     try {
-      const response = await fetch(url);
+      const token = savedToken();
+      const response = await fetch(url, token ? { headers: { Authorization: `Token ${token}` } } : {});
       if (!response.ok) continue;
       const rules = await response.json();
       if (rules.length) return rules;

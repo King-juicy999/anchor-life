@@ -156,10 +156,12 @@ export function createMultiplayer(THREE, scene, player, characters, url) {
       showCount();
     };
     // Lost internet or a sleeping server: clear the campus and try again
-    socket.onclose = () => {
+    socket.onclose = event => {
       [...others.keys()].forEach(remove);
-      status.textContent = banned ? 'Banned' : 'Offline, trying again';
-      if (!banned) setTimeout(connect, 3000);
+      // 4003: this account signed in somewhere else, so reconnecting would only push that one off
+      const replaced = event.code === 4003;
+      status.textContent = banned ? 'Banned' : replaced ? 'Signed in on another device' : 'Offline, trying again';
+      if (!banned && !replaced) setTimeout(connect, 3000);
     };
   }
 

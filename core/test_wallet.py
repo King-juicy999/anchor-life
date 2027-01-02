@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 from .models import Wallet, Transaction
 from .wallet import credit, debit, transfer, WalletError, BACKGROUND_ALLOCATION
 
+from .limits import blocked
 
 class WalletServiceTests(TestCase):
     def setUp(self):
@@ -256,7 +257,8 @@ class WalletAPITests(TestCase):
         self.assertIn(wallet.free_balance, valid_balances)
 
     def test_register_throttled(self):
-        for _ in range(10):
+        self.addCleanup(blocked.clear)
+        for _ in range(30):
             self.client.post('/api/auth/register/', {
                 'username': f'user{_}',
                 'password': 'testpass123'
@@ -283,10 +285,11 @@ class WalletAPITests(TestCase):
         user = User.objects.create_user(username='throttleuser', password='testpass123')
         Wallet.objects.create(user=user)
 
-        for _ in range(15):
+        self.addCleanup(blocked.clear)
+        for _ in range(5):
             self.client.post('/api/auth/login/', {
                 'username': 'throttleuser',
-                'password': 'testpass123'
+                'password': 'wrongpass123'
             }, format='json')
 
         response = self.client.post('/api/auth/login/', {

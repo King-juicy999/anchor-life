@@ -4,19 +4,16 @@ import json
 import math
 import re
 import time
-from collections import deque
+from collections import defaultdict, deque
 from uuid import uuid4
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.conf import settings
-from django.core.cache import cache
 from rest_framework.authtoken.models import Token
 
-from . import bank, match, security
-from .limits import check_rate_limit, check_bank_lookup_limits, check_bank_action_limits
-
-check_rate_limit_async = database_sync_to_async(check_rate_limit)
+from . import bank, match
+from .limits import check_bank_action_limits, check_bank_lookup_limits, get_client_ip
 
 ROOM = 'campus'
 MAX_PLAYERS = 50
@@ -27,9 +24,8 @@ seats = {}  # private: each player's connection and device, never sent to anyone
 banned = set()  # banned devices, cleared when the server restarts
 doors = {}  # doors that have been used, so everyone sees them the same way
 
-# Connection tracking for rate limiting
-user_connections = {}  # pid -> user_id
-connection_messages = {}  # pid -> deque of timestamps
+user_connections = {}  # user id -> the one connection that is signed in
+owner_misses = defaultdict(deque)  # wrong owner keys from each address
 
 
 class CampusConsumer(AsyncJsonWebsocketConsumer):
@@ -38,12 +34,15 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
         self.pid = uuid4().hex[:8]
         self.admin, self.tries = False, 0
         self.user = None
-        self.ip = self.scope.get('client')[0] if self.scope.get('client') else '0.0.0.0'
+        self.ip = get_client_ip(self.scope)
+        self.recent, self.chats, self.signins = deque(), deque(), deque()
         await self.accept()
         if len(players) >= MAX_PLAYERS:
             await self.close(code=4000)
 
     async def disconnect(self, code):
+        if self.user and user_connections.get(self.user.id) == self.channel_name:
+            del user_connections[self.user.id]
         seats.pop(self.pid, None)
         if match.leave(self.pid):
             await self.share_match()
@@ -60,7 +59,7 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
         return data if isinstance(data, dict) else {}
 
     async def receive_json(self, data):
-        if not security.check_message_rate(self.pid):
+        if too_fast(self.recent, 60, 1):
             return
 
         kind = data.get('type')
@@ -70,7 +69,7 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
                 return await self.removed({'banned': True})
             seats[self.pid] = (self.channel_name, device)
             name = str(data.get('name') or 'Student').strip()[:20]
-            self.admin = is_owner(name, str(data.get('key', '')))
+            self.admin = self.claim_owner(name, str(data.get('key', '')))
             # The owner's name is reserved for whoever holds the owner key
             if not self.admin and name.lower() == settings.ADMIN_NAME.lower():
                 name = 'Student'
@@ -95,25 +94,19 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             p = data.get('p')
             if isinstance(p, list) and len(p) == 3 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in p):
                 await self.share({'type': 'ball', 'p': p, 'held': bool(data.get('held'))})
-        elif kind == 'auth':
+        elif kind == 'auth' and not too_fast(self.signins, 10, 60):
             self.user = await database_sync_to_async(account_for)(str(data.get('token', '')))
             if self.user:
-                # One connection per user - disconnect old
-                old_pid = user_connections.get(self.user.id)
-                if old_pid and old_pid in seats:
-                    old_channel = seats[old_pid][0]
-                    await self.channel_layer.send(old_channel, {'type': 'removed', 'banned': False})
-                user_connections[self.user.id] = self.pid
+                old = user_connections.get(self.user.id)
+                if old and old != self.channel_name:
+                    await self.channel_layer.send(old, {'type': 'replaced'})
+                user_connections[self.user.id] = self.channel_name
         elif kind == 'bank':
             if self.user:
-                action = data.get('action')
-                if action in ('lookup', 'transfer'):
-                    allowed, _, _ = await database_sync_to_async(check_bank_lookup_limits)(self.user.id)
-                    if not allowed: return await self.send_json({'type': 'bank', 'ok': False, 'text': 'Too many lookups'})
-                else:
-                    allowed, _, _ = await database_sync_to_async(check_bank_action_limits)(self.user.id)
-                    if not allowed: return await self.send_json({'type': 'bank', 'ok': False, 'text': 'Too many bank actions'})
-                answer = await database_sync_to_async(bank.atm)(self.user, data)
+                lookup = data.get('action') in ('lookup', 'transfer')
+                check = check_bank_lookup_limits if lookup else check_bank_action_limits
+                allowed, _, message = await database_sync_to_async(check)(self.user.id)
+                answer = await database_sync_to_async(bank.atm)(self.user, data) if allowed else {'ok': False, 'text': message}
             else:
                 answer = {'ok': False, 'signin': True, 'text': 'Sign in to use the bank'}
             await self.send_json({'type': 'bank', **answer})
@@ -130,10 +123,7 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
         elif kind == 'move':
             players[self.pid].update(position(data))
             await self.share({'type': 'move', **position(data)})
-        elif kind == 'chat' and (text := str(data.get('text', '')).strip()[:200]):
-            if self.user:
-                allowed, _, _ = await check_rate_limit_async(f'user:chat:{self.user.id}', 5, 10)
-                if not allowed: return
+        elif kind == 'chat' and (text := str(data.get('text', '')).strip()[:200]) and not too_fast(self.chats, 5, 10):
             await self.share({'type': 'chat', 'name': players[self.pid]['name'], 'text': text}, echo=True)
 
     async def share_match(self):
@@ -146,11 +136,22 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
             await self.share_match()
 
     async def login(self, key):
-        self.admin = is_owner(players[self.pid]['name'], key)
+        self.admin = self.claim_owner(players[self.pid]['name'], key)
         await self.send_json({'type': 'admin', 'ok': self.admin})
         self.tries += not self.admin
         if self.tries >= 5:
             await self.close(code=4001)
+
+    def claim_owner(self, name, key):
+        misses = owner_misses[self.ip]
+        while misses and time.monotonic() - misses[0] >= 900:
+            misses.popleft()
+        if len(misses) >= 5:
+            return False
+        found = is_owner(name, key)
+        if key and not found:
+            misses.append(time.monotonic())
+        return found
 
     async def moderate(self, kind, name):
         if kind == 'unban':
@@ -168,12 +169,25 @@ class CampusConsumer(AsyncJsonWebsocketConsumer):
         await self.send_json({'type': 'removed', 'banned': event['banned']})
         await self.close()
 
+    async def replaced(self, event):
+        await self.close(code=4003)
+
     async def share(self, message, echo=False):
         await self.channel_layer.group_send(ROOM, {'type': 'relay', 'echo': echo, 'message': {**message, 'id': self.pid}})
 
     async def relay(self, event):
         if event['echo'] or event['message']['id'] != self.pid:
             await self.send_json(event['message'])
+
+
+def too_fast(stamps, limit, seconds):
+    now = time.monotonic()
+    while stamps and now - stamps[0] >= seconds:
+        stamps.popleft()
+    if len(stamps) >= limit:
+        return True
+    stamps.append(now)
+    return False
 
 
 def account_for(token):
