@@ -1,4 +1,5 @@
 // The eight security guards. Their rounds depend only on the clock, so every player sees the same.
+import { groundAt } from '../world/areas/sunken.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { WORLD_SCALE, characterScale } from './config.js';
 import { paint, loadLook } from './skin.js';
@@ -211,7 +212,8 @@ export function createGuards(THREE, scene, notify, characters, { colliders, door
 
   // Puts the shadow under the guard and moves them on, if they are close enough to be seen
   const settle = ({ body, shadow, mixer }, position, delta) => {
-    shadow.position.set(body.position.x, 0.02, body.position.z);
+    body.position.y = groundAt(body.position.x, body.position.z);
+    shadow.position.set(body.position.x, body.position.y + 0.02, body.position.z);
     const far = Math.hypot(position.x - body.position.x * WORLD_SCALE, position.z - body.position.z * WORLD_SCALE);
     if (far < SIGHT) mixer.update(delta);
   };

@@ -176,7 +176,7 @@ export function buildBackYard(THREE, kit) {
   for (const zone of shops.zones) zone.ceilingY += SUNK.y;
 
   // Built last, so the lowering above leaves them alone
-  const surfaces = [buildGutter(THREE, group, box), ...buildSunken(THREE, group, box, pavingMaterial(THREE))];
+  const surfaces = [buildGutter(THREE, group, box), buildSunken(THREE, group, box, pavingMaterial(THREE))];
 
   return { surfaces, group, colliders, seats, atms, doors, zones: shops.zones, landmarks: [{ name: 'Back of Fac', x: -76, z: 134 }] };
 }

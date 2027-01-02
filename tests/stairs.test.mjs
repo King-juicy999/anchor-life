@@ -126,8 +126,8 @@ report(behind.walkTo(-99, 148) && !behind.walkTo(-106, 148), 'the west wall stan
 
 const drain = new Player(-60, 100);
 report(drain.walkTo(-63.6, 100) && Math.abs(drain.pos.y - 0.2 * S) < 0.01, 'a player can step up onto the gutter');
-report(drain.walkTo(-64.6, 100) && Math.abs(drain.pos.y + 0.1 * S) < 0.01, 'then down onto the block step');
-report(drain.walkTo(-68, 100) && Math.abs(drain.pos.y + 0.4 * S) < 0.01, 'and down to the lower ground of the shops');
+report(drain.walkTo(-64.6, 100) && Math.abs(drain.pos.y + 0.67 * S) < 0.01, 'then straight down, with no step along the gutter');
+report(drain.walkTo(-68, 100) && Math.abs(drain.pos.y + 0.67 * S) < 0.01, 'and stay on the lower ground of the shops');
 report(drain.walkTo(-60, 100) && Math.abs(drain.pos.y) < 0.01, 'and climb back up again');
 
 // The shops: into one on each side through its doorway, and along the walkway behind

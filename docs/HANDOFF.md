@@ -245,3 +245,6 @@ Owner approved top view: the three tree tables stand beside the shops side wall 
 Gutter (31 Dec): owner approved the top view. world/areas/gutter.js, x -63.6 from D Block to the yard wall, 0.3 m high, flowing water under gapped slabs. Still to do: Back of Fac ground 0.3 m below the faculty side, yard wall to 6 m, character about 1.65 m (suggested, not yet confirmed).
 
 Sunken shops side (31 Dec): owner said everything from the shops side goes down a lot, not just a raised gutter. world/areas/sunken.js: x -102 to -64.3, z 71 to 161.7, 0.6 m below the campus, with a block step along the gutter. Wall height and character size still open.
+
+## Deeper shops side (1 January 2027, branch yard-seating)
+Owner approved a side view: the shops side sits 1 m below the faculty side (world metres, SUNK.y = -0.67 campus), and the step along the gutter is removed. He will say where the stairs go; do not add any until then. Until the stairs are in, a player walking off the lower ground is still lifted straight back to campus level. Guards now stand on the lower ground. Checked in a headless browser: two players, sitting and the Zenith ATM screen. Not checked: vaulting and guards on the lower ground.

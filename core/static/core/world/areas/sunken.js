@@ -1,10 +1,11 @@
 // The shops side of Back of Fac sits below the rest of the campus, from the gutter to the west wall.
 // Unscaled campus metres.
-export const SUNK = { minX: -102, maxX: -64.3, minZ: 71, maxZ: 161.7, y: -0.4 };
+export const SUNK = { minX: -102, maxX: -64.3, minZ: 71, maxZ: 161.7, y: -0.67 };
 
-// One block step along the gutter, half way down
-const STEP = { minX: SUNK.maxX - 0.7, maxX: SUNK.maxX, minZ: SUNK.minZ, maxZ: 144, y: -0.1 };
 const EDGE = '#8b9096';
+
+export const groundAt = (x, z) =>
+  x > SUNK.minX && x < SUNK.maxX && z > SUNK.minZ && z < SUNK.maxZ ? SUNK.y : 0;
 
 // The hole the flat campus ground needs here. A shape's y runs the opposite way to the world's z.
 export function cutGround(THREE, size) {
@@ -32,9 +33,5 @@ export function buildSunken(THREE, group, box, paving) {
   for (const z of [minZ - 0.05, maxZ + 0.05]) box(midX, y / 2, z, width, -y, 0.1, EDGE);
   for (const x of [minX - 0.05, maxX + 0.05]) box(x, y / 2 - 0.01, midZ, 0.1, -y, depth, EDGE);
 
-  const tall = STEP.y - y;
-  box((STEP.minX + STEP.maxX) / 2, y + tall / 2, (STEP.minZ + STEP.maxZ) / 2,
-    STEP.maxX - STEP.minX, tall, STEP.maxZ - STEP.minZ, '#b9b6ae');
-
-  return [{ minX, maxX, minZ, maxZ, y }, STEP];
+  return { minX, maxX, minZ, maxZ, y };
 }
